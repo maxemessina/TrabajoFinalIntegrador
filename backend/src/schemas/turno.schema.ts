@@ -159,8 +159,8 @@ export function parseTurnoListQuery(value: unknown): TurnoListQuery {
     ? undefined
     : parseInstant(query.hasta, 'hasta');
 
-  if (desde && hasta && Date.parse(desde) > Date.parse(hasta)) {
-    validationError('hasta', 'Debe ser posterior o igual a desde');
+  if (desde && hasta && Date.parse(desde) >= Date.parse(hasta)) {
+    validationError('hasta', 'Debe ser posterior a desde');
   }
 
   let estado: TurnoEstado | undefined;

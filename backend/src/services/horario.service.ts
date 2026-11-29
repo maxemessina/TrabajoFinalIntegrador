@@ -1,5 +1,6 @@
 
 
+import moment from 'moment-timezone';
 import { Op } from 'sequelize';
 import type { Transaction } from 'sequelize';
 import { HttpError } from '../http-error.ts';
@@ -78,6 +79,7 @@ export function createHorarioService(models: ApplicationModels) {
 
   async function ensureNoReservedAppointments(
     profesionalId: string,
+    zonaHoraria: string,
     horario: {
       dia_semana: number;
       hora_inicio: string;
@@ -87,42 +89,35 @@ export function createHorarioService(models: ApplicationModels) {
     },
     transaction: Transaction,
   ) {
+    if (!moment.tz.zone(zonaHoraria)) {
+      throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'La zona horaria del profesional no es válida');
+    }
     const reservedAppointments = await Turno.findAll({
       where: {
         profesional_id: profesionalId,
         estado: 'reservado',
         inicio: {
-          [Op.gte]: new Date(`${horario.vigente_desde}T00:00:00.000Z`),
+          [Op.gte]: moment.tz(horario.vigente_desde, zonaHoraria).startOf('day').toDate(),
+          ...(horario.vigente_hasta
+            ? { [Op.lt]: moment.tz(horario.vigente_hasta, zonaHoraria).add(1, 'day').startOf('day').toDate() }
+            : {}),
         },
-        ...(horario.vigente_hasta
-          ? {
-              inicio: {
-                [Op.between]: [
-                  new Date(`${horario.vigente_desde}T00:00:00.000Z`),
-                  new Date(`${horario.vigente_hasta}T23:59:59.999Z`),
-                ],
-              },
-            }
-          : {}),
       },
       attributes: ['inicio', 'fin'],
       transaction,
     });
 
     for (const turno of reservedAppointments) {
-      const inicio = turno.inicio;
-      const fin = turno.fin;
-
-      const diaSemana = inicio.getUTCDay() === 0
-        ? 7
-        : inicio.getUTCDay();
-
-      if (diaSemana !== horario.dia_semana) {
+      const inicio = moment.tz(turno.inicio, zonaHoraria);
+      const fin = moment.tz(turno.fin, zonaHoraria);
+      if (inicio.isoWeekday() !== horario.dia_semana) {
         continue;
       }
 
-      const horaInicio = inicio.toISOString().slice(11, 19);
-      const horaFin = fin.toISOString().slice(11, 19);
+      const horaInicio = inicio.format('HH:mm:ss');
+      const horaFin = fin.format('YYYY-MM-DD') !== inicio.format('YYYY-MM-DD')
+        ? '24:00:00'
+        : fin.format('HH:mm:ss');
 
       if (
         horaInicio < horario.hora_fin &&
@@ -286,7 +281,7 @@ export function createHorarioService(models: ApplicationModels) {
           transaction,
         );
 
-        await getOwnedProfessional(
+        const profesional = await getOwnedProfessional(
           horario.profesional_id,
           identity,
           transaction,
@@ -351,6 +346,7 @@ export function createHorarioService(models: ApplicationModels) {
         if (afectaAgenda) {
           await ensureNoReservedAppointments(
             horarioActual.profesional_id,
+            profesional.zona_horaria,
             {
               dia_semana: horarioActual.dia_semana,
               hora_inicio: horarioActual.hora_inicio,
@@ -394,7 +390,7 @@ export function createHorarioService(models: ApplicationModels) {
           transaction,
         );
 
-        await getOwnedProfessional(
+        const profesional = await getOwnedProfessional(
           horario.profesional_id,
           identity,
           transaction,
@@ -419,6 +415,7 @@ export function createHorarioService(models: ApplicationModels) {
 
         await ensureNoReservedAppointments(
           horarioActual.profesional_id,
+          profesional.zona_horaria,
           {
             dia_semana: horarioActual.dia_semana,
             hora_inicio: horarioActual.hora_inicio,

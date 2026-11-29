@@ -26,6 +26,17 @@ export function createFichaService(models: ApplicationModels) {
     return ficha;
   }
 
+  function serializeNote(note: InstanceType<typeof NotaClinica>) {
+    return {
+      id: note.id,
+      ficha_id: note.ficha_id,
+      turno_id: note.turno_id,
+      contenido: note.contenido,
+      creado_en: note.creado_en,
+      actualizado_en: note.actualizado_en,
+    };
+  }
+
   return {
     async list(query: FichaListQuery, identity: AuthIdentity) {
       const profesionalId = await professionalId(identity);
@@ -36,7 +47,7 @@ export function createFichaService(models: ApplicationModels) {
         },
         limit: query.limit,
         offset: (query.page - 1) * query.limit,
-        order: [[query.sortBy, query.order.toUpperCase()], ['id', 'ASC']],
+        order: [[query.sortBy, query.order.toUpperCase()], ['id', query.order.toUpperCase()]],
       });
       return {
         data: result.rows,
@@ -88,17 +99,17 @@ export function createFichaService(models: ApplicationModels) {
       if (query.desde || query.hasta) {
         where.creado_en = {
           ...(query.desde ? { [Op.gte]: query.desde } : {}),
-          ...(query.hasta ? { [Op.lte]: query.hasta } : {}),
+          ...(query.hasta ? { [Op.lt]: query.hasta } : {}),
         };
       }
       const result = await NotaClinica.findAndCountAll({
         where,
         limit: query.limit,
         offset: (query.page - 1) * query.limit,
-        order: [[query.sortBy, query.order.toUpperCase()], ['id', 'ASC']],
+        order: [[query.sortBy, query.order.toUpperCase()], ['id', query.order.toUpperCase()]],
       });
       return {
-        data: result.rows,
+        data: result.rows.map(serializeNote),
         meta: {
           page: query.page,
           limit: query.limit,
@@ -132,13 +143,14 @@ export function createFichaService(models: ApplicationModels) {
         }
       }
 
-      return NotaClinica.create({
+      const note = await NotaClinica.create({
         ficha_id: ficha.id,
         paciente_id: ficha.paciente_id,
         profesional_id: profesionalId,
         turno_id: input.turno_id ?? null,
         contenido: input.contenido,
       });
+      return serializeNote(note);
     },
 
     async getNote(id: string, notaId: string, identity: AuthIdentity) {
@@ -148,7 +160,7 @@ export function createFichaService(models: ApplicationModels) {
         where: { id: notaId, ficha_id: id, profesional_id: profesionalId },
       });
       if (!nota) throw new HttpError(404, 'NOT_FOUND', 'Nota clínica no encontrada');
-      return nota;
+      return serializeNote(nota);
     },
   };
 }
