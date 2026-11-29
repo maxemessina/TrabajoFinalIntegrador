@@ -12,7 +12,7 @@ Portal para buscar profesionales por zona y especialidad, gestionar turnos y aco
 - `postman/`: colecciones parciales de pruebas de la API; falta consolidar la colección del prototipo.
 - [DER.md](docs/DER.md): propuesta de modelo de datos para PostgreSQL.
 
-El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend cuenta con una base navegable, aún sin integración con API ni flujos de identidad. El backend existente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
+El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend cuenta con una base navegable y flujos iniciales de sesión y perfil; la integración con la API mock está pendiente. El backend existente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
 
 ## Alcance por entrega
 
