@@ -41,6 +41,8 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createDisponibilidadRouter({ models }));
     app.use('/api/v1', createTurnosRouter({ models, authService }));
     app.use('/api/v1', createFichasRouter({ models, authService }));
+    app.use('/api/v1', createCatalogosRouter({ models, authService }));
+    app.use('/api/v1', createProfesionalesRouter({ models, authService }));
   } else {
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
@@ -49,11 +51,6 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createUnavailableDisponibilidadRouter());
     app.use('/api/v1', createUnavailableTurnosRouter());
     app.use('/api/v1', createUnavailableFichasRouter());
-    app.use('/api/v1', createCatalogosRouter({ models, authService }));
-    app.use('/api/v1', createProfesionalesRouter({ models, authService }));
-  } else {
-    app.use('/api/v1', createUnavailableAuthRouter());
-    app.use('/api/v1', createUnavailablePacientesRouter());
     app.use('/api/v1', createUnavailableCatalogosRouter());
     app.use('/api/v1', createUnavailableProfesionalesRouter());
   }
