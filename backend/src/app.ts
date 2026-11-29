@@ -10,6 +10,7 @@ import { createAuthService } from './services/auth.service.ts';
 import { createMockEmailService } from './services/email.service.ts';
 import { defineModels } from './models/index.ts';
 import { createCatalogosRouter, createUnavailableCatalogosRouter,} from './routes/catalogos.routes.ts';
+import { createProfesionalesRouter, createUnavailableProfesionalesRouter,} from './routes/profesionales.routes.ts';
 
 export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRouteDependencies) {
   const app = express();
@@ -31,10 +32,12 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createAuthRouter(auth, authService));
     app.use('/api/v1', createPacientesRouter({ models, authService }));
     app.use('/api/v1', createCatalogosRouter({ models, authService }));
+    app.use('/api/v1', createProfesionalesRouter({ models, authService }));
   } else {
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
     app.use('/api/v1', createUnavailableCatalogosRouter());
+    app.use('/api/v1', createUnavailableProfesionalesRouter());
   }
   app.use(notFound);
   app.use(errorHandler);
