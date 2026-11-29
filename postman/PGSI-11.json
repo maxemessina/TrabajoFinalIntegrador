@@ -1,0 +1,272 @@
+﻿{
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:3000/api/v1"
+                     },
+                     {
+                         "key":  "adminToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "patientToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "usuarioId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "profesionalId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "emailPrueba",
+                         "value":  "prueba@example.invalid"
+                     },
+                     {
+                         "key":  "desde",
+                         "value":  "2026-11-01T00:00:00Z"
+                     },
+                     {
+                         "key":  "hasta",
+                         "value":  "2026-12-01T00:00:00Z"
+                     }
+                 ],
+    "info":  {
+                 "description":  "Endpoints administrativos de usuarios, roles y metricas.",
+                 "name":  "PGSI-11 - Administracion y metricas",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "item":  [
+                 {
+                     "name":  "Listar usuarios",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/usuarios",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Buscar usuarios",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/usuarios?q=Juan",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Filtrar usuarios",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/usuarios?estado=activo\u0026rol=paciente\u0026page=1\u0026limit=10\u0026sortBy=apellido\u0026order=asc",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Detalle de usuario",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/usuarios/{{usuarioId}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Crear usuario",
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"nombre\":\"Juan\",\"apellido\":\"Prueba\",\"email\":\"{{emailPrueba}}\",\"password\":\"Prueba123456!\",\"roles\":[\"paciente\"]}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/usuarios",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Modificar usuario",
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"nombre\":\"Juan Actualizado\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PATCH",
+                                     "url":  "{{baseUrl}}/usuarios/{{usuarioId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Modificar roles",
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"roles\":[\"paciente\"]}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/usuarios/{{usuarioId}}/roles",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Desactivar usuario",
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "url":  "{{baseUrl}}/usuarios/{{usuarioId}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Ausentismo general",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/admin/metricas/ausentismo?desde={{desde}}\u0026hasta={{hasta}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Ausentismo por profesional",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/admin/metricas/ausentismo?desde={{desde}}\u0026hasta={{hasta}}\u0026profesional_id={{profesionalId}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Ocupacion general",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/admin/metricas/ocupacion?desde={{desde}}\u0026hasta={{hasta}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Ocupacion por profesional",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/admin/metricas/ocupacion?desde={{desde}}\u0026hasta={{hasta}}\u0026profesional_id={{profesionalId}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Trafico deshabilitado - 503",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/admin/metricas/trafico?desde={{desde}}\u0026hasta={{hasta}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Sin autenticacion - 401",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/usuarios",
+                                     "header":  [
+
+                                                ],
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "Paciente sin permisos - 403",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/usuarios",
+                                     "header":  [
+
+                                                ],
+                                     "auth":  {
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "type":  "string",
+                                                                     "value":  "{{patientToken}}"
+                                                                 }
+                                                             ],
+                                                  "type":  "bearer"
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "Periodo invalido - 400",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/admin/metricas/ocupacion?desde=incorrecto\u0026hasta={{hasta}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Usuario invalido - 400",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/usuarios/123",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 }
+             ],
+    "auth":  {
+                 "bearer":  [
+                                {
+                                    "key":  "token",
+                                    "type":  "string",
+                                    "value":  "{{adminToken}}"
+                                }
+                            ],
+                 "type":  "bearer"
+             }
+}
