@@ -59,6 +59,22 @@ test('sin base configurada auth devuelve 503 y health sigue disponible', async (
   assert.equal(patientDelete.status, 503);
 });
 
+test('sin base configurada las rutas de agenda, fichas, catálogos y profesionales devuelven 503', async () => {
+  for (const path of [
+    '/profesionales/11111111-1111-4111-8111-111111111111/bloqueos',
+    '/profesionales/11111111-1111-4111-8111-111111111111/horarios',
+    '/profesionales/11111111-1111-4111-8111-111111111111/disponibilidad',
+    '/turnos',
+    '/fichas',
+    '/zonas',
+    '/especialidades',
+    '/profesionales',
+  ]) {
+    const response = await fetch(`${baseUrl}/api/v1${path}`);
+    assert.equal(response.status, 503, path);
+  }
+});
+
 test('CORS permite el origen configurado incluso en preflight', async () => {
   const response = await fetch(`${baseUrl}/api/v1/health`, {
     method: 'OPTIONS',

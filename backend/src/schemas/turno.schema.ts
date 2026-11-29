@@ -208,7 +208,7 @@ export function parseTurnoListQuery(value: unknown): TurnoListQuery {
   if (order !== 'asc' && order !== 'desc') {
     validationError('order', 'Debe ser asc o desc');
   }
-  
+
 const pacienteId = optionalUuid('paciente_id');
 const profesionalId = optionalUuid('profesional_id');
 

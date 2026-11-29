@@ -1,4 +1,5 @@
 
+
 import express from 'express';
 import cors from 'cors';
 import healthRoutes from './routes/health.routes.ts';
@@ -29,6 +30,14 @@ import {
   createProfesionalesRouter,
   createUnavailableProfesionalesRouter,
 } from './routes/profesionales.routes.ts';
+import {
+  createUsuariosRouter,
+  createUnavailableUsuariosRouter,
+} from './routes/usuarios.routes.ts';
+import {
+  createMetricasRouter,
+  createUnavailableMetricasRouter,
+} from './routes/metricas.routes.ts';
 
 export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRouteDependencies) {
   const app = express();
@@ -58,6 +67,8 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createFichasRouter({ models, authService }));
     app.use('/api/v1', createCatalogosRouter({ models, authService }));
     app.use('/api/v1', createProfesionalesRouter({ models, authService }));
+    app.use('/api/v1', createUsuariosRouter({ models, authService }));
+    app.use('/api/v1', createMetricasRouter({ models, authService }));
   } else {
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
@@ -68,6 +79,8 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createUnavailableFichasRouter());
     app.use('/api/v1', createUnavailableCatalogosRouter());
     app.use('/api/v1', createUnavailableProfesionalesRouter());
+    app.use('/api/v1', createUnavailableUsuariosRouter());
+    app.use('/api/v1', createUnavailableMetricasRouter());
   }
 
   app.use(notFound);
