@@ -24,6 +24,7 @@
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "jose": "^6.2.18",
+    "moment-timezone": "^0.6.6",
     "pg": "^8.23.1",
     "sequelize": "^6.37.8"
   },
