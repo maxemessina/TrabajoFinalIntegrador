@@ -24,10 +24,10 @@ Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rut
 
 ## Estado y siguientes bloques
 
-La API mock aislada corresponde a PGSI-29 y está pendiente; el backend actual puede escribir en PostgreSQL y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que el inicio de sesión no está disponible y no envía peticiones.
+La API mock aislada corresponde a PGSI-29 y está pendiente; el backend actual puede escribir en PostgreSQL y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
 
 Cuando exista el perfil mock, copiar `frontend/sample.env` a `frontend/.env` y completar `VITE_API_BASE_URL` con la URL base de esa API, incluido `/api/v1`; reiniciar Vite. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
 
-El cliente usa el [contrato compartido](../docs/contrato-api.md): login con `POST /auth/login` y perfil con `GET /me`. La sesión vive solo en memoria: se pierde al recargar o cerrar la pestaña, y cerrar sesión no revoca el token en el servidor. El guard de rutas es una ayuda de navegación, no reemplaza la autorización de la API. La integración con PGSI-29 aún no está verificada.
+El cliente usa el [contrato compartido](../docs/contrato-api.md): `POST /auth/login`, `POST /auth/registro`, `POST /auth/recuperacion`, `POST /auth/restablecimiento` y `GET /me`. La recuperación no muestra tokens ni confirma si existe una cuenta; la pantalla de restablecimiento acepta manualmente un token. El mecanismo para entregarlo mediante un enlace o correo queda pendiente y no está integrado. La sesión vive solo en memoria: se pierde al recargar o cerrar la pestaña, y cerrar sesión no revoca el token en el servidor. El guard de rutas es una ayuda de navegación, no reemplaza la autorización de la API. La integración con PGSI-29 aún no está verificada.
 
-En PGSI-13 quedan pendientes registro, recuperación, edición del perfil y navegación por rol. Las pantallas de directorio y administración corresponden a Priscila; agenda, turnos e historial, a Valentina. No se consideran implementadas ni integradas.
+En PGSI-13 quedan pendientes edición del perfil, navegación por rol y la integración y verificación con PGSI-29. Las pantallas de directorio y administración corresponden a Priscila; agenda, turnos e historial, a Valentina. No se consideran implementadas ni integradas.

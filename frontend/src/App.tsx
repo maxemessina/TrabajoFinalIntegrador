@@ -1,6 +1,8 @@
 import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { Login } from './auth/Login'
 import { Profile } from './auth/Profile'
+import { Recovery, ResetPassword } from './auth/Recovery'
+import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
 
 function Layout() {
@@ -79,6 +81,9 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="prototipo" element={<Prototype />} />
         <Route path="login" element={<Login />} />
+        <Route path="registro" element={<Register />} />
+        <Route path="recuperar" element={<Recovery />} />
+        <Route path="restablecer" element={<ResetPassword />} />
         <Route element={<ProtectedRoute />}>
           <Route path="perfil" element={<Profile />} />
         </Route>

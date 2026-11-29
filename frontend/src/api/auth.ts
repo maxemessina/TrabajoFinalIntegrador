@@ -1,4 +1,4 @@
-import { api, ApiError, isRecord } from './client'
+import { api, ApiError, createApiClient, isRecord } from './client.ts'
 
 export type Role = 'paciente' | 'profesional' | 'administrador'
 
@@ -45,17 +45,80 @@ function isUserResponse(value: unknown): value is UserResponse {
   return isRecord(value) && isUser(value.data)
 }
 
-export async function login(email: string, password: string) {
-  const response = await api.request('/auth/login', isLoginResponse, {
-    method: 'POST',
-    body: { email, password },
-  })
-  if (!response) throw new ApiError('La API devolvió una respuesta inválida.', 'INVALID_RESPONSE', 204)
-  return response.data
+type Patient = {
+  id: string
+  usuario_id: string
+  nombre: string
+  apellido: string
+  fecha_nacimiento: string | null
+  activo: boolean
+  creado_en: string
+  actualizado_en: string
 }
 
-export async function getMe(token: string, signal?: AbortSignal) {
-  const response = await api.request('/me', isUserResponse, { token, signal })
-  if (!response) throw new ApiError('La API devolvió una respuesta inválida.', 'INVALID_RESPONSE', 204)
-  return response.data
+type Registration = {
+  nombre: string
+  apellido: string
+  email: string
+  password: string
+  telefono?: string
+  fecha_nacimiento?: string
 }
+
+type RegistrationResponse = { data: { usuario: User; paciente: Patient } }
+function isRegistrationResponse(value: unknown): value is RegistrationResponse {
+  if (!isRecord(value) || !isRecord(value.data) || !isUser(value.data.usuario)) return false
+  const patient = value.data.paciente
+  return isRecord(patient) &&
+    typeof patient.id === 'string' && typeof patient.usuario_id === 'string' &&
+    typeof patient.nombre === 'string' && typeof patient.apellido === 'string' &&
+    (typeof patient.fecha_nacimiento === 'string' || patient.fecha_nacimiento === null) &&
+    typeof patient.activo === 'boolean' &&
+    typeof patient.creado_en === 'string' && typeof patient.actualizado_en === 'string'
+}
+
+type MessageResponse = { data: { message: string } }
+function isMessageResponse(value: unknown): value is MessageResponse {
+  return isRecord(value) && isRecord(value.data) &&
+    typeof value.data.message === 'string' && value.data.message.trim().length > 0
+}
+
+function requireResponse<T>(response: T | null): T {
+  if (response === null) throw new ApiError('La API devolvió una respuesta inválida.', 'INVALID_RESPONSE', 204)
+  return response
+}
+
+export function createAuthApi(client: ReturnType<typeof createApiClient>) {
+  return {
+    async login(email: string, password: string) {
+      const response = await client.request('/auth/login', isLoginResponse, {
+        method: 'POST', body: { email, password },
+      })
+      return requireResponse(response).data
+    },
+    async getMe(token: string, signal?: AbortSignal) {
+      const response = await client.request('/me', isUserResponse, { token, signal })
+      return requireResponse(response).data
+    },
+    async register(input: Registration) {
+      const response = await client.request('/auth/registro', isRegistrationResponse, {
+        method: 'POST', body: input,
+      })
+      return requireResponse(response).data
+    },
+    async requestRecovery(email: string) {
+      const response = await client.request('/auth/recuperacion', isMessageResponse, {
+        method: 'POST', body: { email },
+      })
+      return requireResponse(response).data.message
+    },
+    async resetPassword(token: string, password: string) {
+      const response = await client.request('/auth/restablecimiento', isMessageResponse, {
+        method: 'POST', body: { token, password },
+      })
+      return requireResponse(response).data.message
+    },
+  }
+}
+
+export const { login, getMe, register, requestRecovery, resetPassword } = createAuthApi(api)
