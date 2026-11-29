@@ -9,10 +9,17 @@ Portal para buscar profesionales por zona y especialidad, gestionar turnos y aco
 - `backend/`: base de la API con Node.js, TypeScript y Express; ver [instrucciones de instalación y ejecución](backend/README.md).
 - `frontend/`: futura aplicación con React y TypeScript.
 - `docs/`: documentación compartida y [contrato API v1 propuesto](docs/contrato-api.md).
-- `postman/`: futura colección de pruebas de la API.
+- `postman/`: colecciones parciales de pruebas de la API; falta consolidar la colección del prototipo.
 - [DER.md](docs/DER.md): propuesta de modelo de datos para PostgreSQL.
 
-El backend cuenta con un servidor inicial, una ruta de salud y la base de persistencia PostgreSQL con Sequelize: conexión, migraciones y modelos iniciales de usuarios, roles, pacientes, catálogos y profesionales. Aún no implementa endpoints de dominio ni datos demo. El frontend todavía no está implementado. Para el prototipo se usarán respuestas simuladas sin escrituras persistentes; la aplicación final utilizará PostgreSQL y Sequelize.
+El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend todavía no está implementado. El backend existente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
+
+## Alcance por entrega
+
+- **Prototipo (30/11):** frontend navegable y API con datos ficticios y respuestas mock, sin movimientos en la base. El perfil aislado de evaluación está pendiente en [PGSI-29](https://messinamaximo.atlassian.net/browse/PGSI-29); sin `DATABASE_URL` la API actual solo ofrece health, no es un modo mock. El frontend debe consumir el mismo contrato de respuestas que se utilizará para la aplicación final.
+- **Entrega final (antes del 08/02/2027 para aprobación directa):** frontend conectado al backend con lectura y escritura en PostgreSQL, JWT y roles. Además quedan pendientes, entre otros, reCAPTCHA en login y registro, correo de registro y recuperación, búsquedas con debounce, exportación PDF y XLSX/CSV por entidad, pruebas de componentes/E2E, gráfico estadístico y despliegue desde `main`.
+
+El trabajo de persistencia y lógica real ya realizado se conserva para la entrega final; no sustituye al perfil mock del prototipo. Hay que preservar la rama del prototipo antes de continuar con la versión productiva.
 
 El repositorio es público: utilizar únicamente datos ficticios y no versionar datos de pacientes ni credenciales.
 
