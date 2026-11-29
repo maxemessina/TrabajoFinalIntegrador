@@ -9,6 +9,11 @@ import { createPacientesRouter, createUnavailablePacientesRouter } from './route
 import { createAuthService } from './services/auth.service.ts';
 import { createMockEmailService } from './services/email.service.ts';
 import { defineModels } from './models/index.ts';
+import { createBloqueoRouter, createUnavailableBloqueoRouter } from './routes/bloqueo.routes.ts';
+import { createHorarioRouter, createUnavailableHorarioRouter } from './routes/horario.routes.ts';
+import {createDisponibilidadRouter, createUnavailableDisponibilidadRouter,} from './routes/disponibilidad.routes.ts';
+import {createTurnosRouter,createUnavailableTurnosRouter,} from './routes/turnos.routes.ts';
+import { createFichasRouter, createUnavailableFichasRouter } from './routes/fichas.routes.ts';
 import { createCatalogosRouter, createUnavailableCatalogosRouter,} from './routes/catalogos.routes.ts';
 import { createProfesionalesRouter, createUnavailableProfesionalesRouter,} from './routes/profesionales.routes.ts';
 import { createUsuariosRouter, createUnavailableUsuariosRouter,} from './routes/usuarios.routes.ts';
@@ -33,6 +38,11 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     );
     app.use('/api/v1', createAuthRouter(auth, authService));
     app.use('/api/v1', createPacientesRouter({ models, authService }));
+    app.use('/api/v1', createBloqueoRouter({ models, authService }));
+    app.use('/api/v1', createHorarioRouter({ models, authService }));
+    app.use('/api/v1', createDisponibilidadRouter({ models }));
+    app.use('/api/v1', createTurnosRouter({ models, authService }));
+    app.use('/api/v1', createFichasRouter({ models, authService }));
     app.use('/api/v1', createCatalogosRouter({ models, authService }));
     app.use('/api/v1', createProfesionalesRouter({ models, authService }));
     app.use('/api/v1', createUsuariosRouter({ models, authService }));
@@ -40,6 +50,11 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
   } else {
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
+    app.use('/api/v1', createUnavailableBloqueoRouter());
+    app.use('/api/v1', createUnavailableHorarioRouter());
+    app.use('/api/v1', createUnavailableDisponibilidadRouter());
+    app.use('/api/v1', createUnavailableTurnosRouter());
+    app.use('/api/v1', createUnavailableFichasRouter());
     app.use('/api/v1', createUnavailableCatalogosRouter());
     app.use('/api/v1', createUnavailableProfesionalesRouter());
     app.use('/api/v1', createUnavailableUsuariosRouter());
