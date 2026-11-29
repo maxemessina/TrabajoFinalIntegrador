@@ -139,7 +139,9 @@ Para producción, configurar una conexión cifrada y certificados verificados de
 
 Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio 24 horas antes. Por ahora se omite el recordatorio cuando restan 24 horas o menos; esta política es provisional. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
 
-Todavía no hay trabajador ni envío de estas notificaciones; reclamación atómica, reintentos, comprobación de versión antes del envío y proveedor configurable quedan pendientes. Los fallos del futuro envío no deben revertir una reserva ya confirmada. No se programa ni envía el aviso profesional mientras se define su horario y el tratamiento seguro del contenido clínico.
+La cola interna permite reclamar trabajos vencidos de forma atómica, recuperar reclamaciones que llevan cinco minutos sin finalizar y registrar hasta tres intentos con una espera de cinco minutos entre fallos. Solo guarda errores genéricos, sin datos del proveedor. El número de intento impide que una reclamación antigua cambie el estado de otra más reciente.
+
+Todavía no hay proceso que consuma la cola ni envío de estas notificaciones; falta integrar un proveedor configurable y comprobar nuevamente estado y versión inmediatamente antes del envío. Una reclamación vencida puede haber llegado al proveedor antes de que el proceso se interrumpiera: recuperar el trabajo puede duplicar la entrega, salvo que el proveedor admita una clave de idempotencia. Los fallos del futuro envío no deben revertir una reserva ya confirmada. No se programa ni envía el aviso profesional mientras se define su horario y el tratamiento seguro del contenido clínico.
 
 ## Profesionales, catálogos y trabajos (PGSI-7)
 
