@@ -7,12 +7,12 @@ Portal para buscar profesionales por zona y especialidad, gestionar turnos y aco
 ## Estructura
 
 - `backend/`: base de la API con Node.js, TypeScript y Express; ver [instrucciones de instalación y ejecución](backend/README.md).
-- `frontend/`: futura aplicación con React y TypeScript.
+- `frontend/`: base de la aplicación React y TypeScript; ver [instrucciones de instalación y ejecución](frontend/README.md).
 - `docs/`: documentación compartida y [contrato API v1 propuesto](docs/contrato-api.md).
 - `postman/`: colecciones parciales de pruebas de la API; falta consolidar la colección del prototipo.
 - [DER.md](docs/DER.md): propuesta de modelo de datos para PostgreSQL.
 
-El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend todavía no está implementado. El backend existente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
+El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend cuenta con una base navegable, aún sin integración con API ni flujos de identidad. El backend existente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
 
 ## Alcance por entrega
 
@@ -39,7 +39,7 @@ El repositorio es público: utilizar únicamente datos ficticios y no versionar 
    Copy-Item sample.env .env
    ```
 
-   No subir `.env` ni credenciales al repositorio. Seguir las [instrucciones del backend](backend/README.md) para instalarlo, iniciarlo y ejecutar sus comprobaciones. El frontend aún no tiene comandos de instalación ni ejecución.
+   No subir `.env` ni credenciales al repositorio. Seguir las instrucciones del [backend](backend/README.md) y del [frontend](frontend/README.md) para instalarlos, iniciarlos y ejecutar sus comprobaciones. No se necesita iniciar el backend para navegar la base del frontend.
 
 ## Ramas y contribuciones
 
