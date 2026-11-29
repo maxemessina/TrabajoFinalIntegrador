@@ -11,6 +11,7 @@ import type {
   TurnoStateInput,
 } from '../schemas/turno.schema.ts';
 import type { ApplicationModels } from './auth.service.ts';
+import { createNotificacionService } from './notificacion.service.ts';
 
 const DATE_FORMAT = 'YYYY-MM-DD';
 const TIME_FORMAT = 'HH:mm:ss';
@@ -64,6 +65,7 @@ function overlaps(
 }
 
 export function createTurnoService(models: ApplicationModels) {
+  const notifications = createNotificacionService(models);
   const {
     Profesional,
     Paciente,
@@ -382,6 +384,7 @@ export function createTurnoService(models: ApplicationModels) {
 
       await turno.save({ transaction });
       await turno.reload({ transaction });
+      await notifications.cancelPending(turno.id, transaction);
 
       return serialize(turno);
     });
@@ -411,6 +414,7 @@ export function createTurnoService(models: ApplicationModels) {
           cancelado_en: null,
         }, { transaction });
 
+        await notifications.schedulePatient(turno, transaction);
         return serialize(turno);
       });
     },
@@ -526,6 +530,8 @@ export function createTurnoService(models: ApplicationModels) {
 
         await turno.save({ transaction });
         await turno.reload({ transaction });
+        await notifications.cancelPending(turno.id, transaction);
+        await notifications.schedulePatient(turno, transaction);
 
         return serialize(turno);
       });

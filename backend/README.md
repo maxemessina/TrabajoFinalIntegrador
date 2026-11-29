@@ -107,7 +107,7 @@ La octava migración crea `eventos_visita`: admite visitas anónimas y distingue
 
 La novena migración crea `turnos` y la extensión `btree_gist` si no existe. Una restricción impide solapar turnos reservados del mismo profesional y permite intervalos contiguos `[inicio, fin)`; los demás estados no ocupan la franja. Esto no sustituye los servicios: PGSI-8 y PGSI-9 deberán serializar las operaciones de horarios, bloqueos y turnos por profesional, controlar permisos, disponibilidad, transiciones y versiones. Coordinar con Valentina la integración y revisión de estas reglas.
 
-La décima migración crea `notificaciones`, asociadas a un turno y su versión, con tipos y estados restringidos. La unicidad por turno, versión y tipo evita registros duplicados, pero no garantiza entrega exactamente una vez. No se programan ni envían notificaciones: el futuro servicio deberá coordinar versiones, reclamación atómica, reintentos y errores sanitizados, y definir las políticas de envío pendientes.
+La décima migración crea `notificaciones`, asociadas a un turno y su versión, con tipos y estados restringidos. La unicidad por turno, versión y tipo evita registros duplicados, pero no garantiza entrega exactamente una vez. El procesamiento y envío quedan pendientes de PGSI-12.
 
 La undécima migración crea `fichas_clinicas`, con una ficha por paciente y profesional y referencias que restringen el borrado de ambos perfiles.
 
@@ -134,6 +134,12 @@ Solo un administrador puede dar de alta un perfil para un usuario activo existen
 La baja lógica solo puede realizarla un administrador: conserva el perfil y su historial, retira el rol paciente y desactiva al usuario únicamente si no quedan otros roles. Se rechaza con `409` si hay turnos reservados cuyo fin aún no pasó. El campo y filtro `activo` indican que el usuario está activo **y** mantiene el rol paciente. Para coordinar la reserva con la baja, ambas bloquean usuario y perfil de paciente en ese orden; la reserva vuelve a comprobar estado y rol dentro de la transacción.
 
 Para producción, configurar una conexión cifrada y certificados verificados de acuerdo con el proveedor PostgreSQL antes de desplegar; no desactivar la verificación de certificados. La configuración de despliegue se completará en PGSI-20.
+
+## Notificaciones (PGSI-12, en desarrollo)
+
+Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio 24 horas antes. Por ahora se omite el recordatorio cuando restan 24 horas o menos; esta política es provisional. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
+
+Todavía no hay trabajador ni envío de estas notificaciones; reclamación atómica, reintentos, comprobación de versión antes del envío y proveedor configurable quedan pendientes. Los fallos del futuro envío no deben revertir una reserva ya confirmada. No se programa ni envía el aviso profesional mientras se define su horario y el tratamiento seguro del contenido clínico.
 
 ## Profesionales, catálogos y trabajos (PGSI-7)
 

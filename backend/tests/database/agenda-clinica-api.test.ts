@@ -19,7 +19,7 @@ const adminDatabase = new Sequelize(url, { logging: false });
 const database = new Sequelize(url, options);
 const appDatabase = new Sequelize(url, options);
 const models = defineModels(database);
-const { Usuario, Rol, UsuarioRol, Paciente, Zona, Especialidad, Profesional, ProfesionalEspecialidad, Turno } = models;
+const { Usuario, Rol, UsuarioRol, Paciente, Zona, Especialidad, Profesional, ProfesionalEspecialidad, Turno, Notificacion } = models;
 const secret = 'agenda-api-test-secret-with-more-than-thirty-two-bytes';
 const tokens = createAccessTokenService(secret);
 const zone = 'America/Argentina/Buenos_Aires';
@@ -116,6 +116,12 @@ test('agenda y turnos: disponibilidad, permisos, reserva, reprogramación y canc
   const created = await request('POST', '/turnos', f.patientUser.token, { profesional_id: f.professional.id, inicio: first });
   assert.equal(created.status, 201);
   const appointment = await data<{ id: string; version: number }>(created);
+  const firstNotifications = await Notificacion.findAll({ where: { turno_id: appointment.id }, order: [['tipo', 'ASC']] });
+  assert.deepEqual(firstNotifications.map((item) => [item.tipo, item.turno_version, item.estado]), [
+    ['confirmacion_paciente', 1, 'pendiente'],
+    ['recordatorio_paciente', 1, 'pendiente'],
+  ]);
+  assert.equal(firstNotifications[1]?.programada_para.toISOString(), new Date(Date.parse(first) - 24 * 60 * 60 * 1000).toISOString());
   assert.equal((await request('POST', `/profesionales/${f.professional.id}/bloqueos`, f.professionalUser.token, {
     inicio: first, fin: f.day.clone().hour(9).minute(30).toISOString(),
   })).status, 409);
@@ -123,10 +129,88 @@ test('agenda y turnos: disponibilidad, permisos, reserva, reprogramación y canc
   const changed = await request('PATCH', `/turnos/${appointment.id}`, f.patientUser.token, { inicio: second, version: 1 });
   assert.equal(changed.status, 200);
   assert.equal((await data<{ version: number }>(changed)).version, 2);
+  const rescheduledNotifications = await Notificacion.findAll({ where: { turno_id: appointment.id }, order: [['turno_version', 'ASC'], ['tipo', 'ASC']] });
+  assert.deepEqual(rescheduledNotifications.map((item) => [item.turno_version, item.estado]), [
+    [1, 'cancelada'], [1, 'cancelada'], [2, 'pendiente'], [2, 'pendiente'],
+  ]);
+  assert.equal(rescheduledNotifications[3]?.programada_para.toISOString(), new Date(Date.parse(second) - 24 * 60 * 60 * 1000).toISOString());
   assert.equal((await request('DELETE', `/turnos/${appointment.id}?version=1`, f.patientUser.token)).status, 409);
   const cancelled = await request('DELETE', `/turnos/${appointment.id}?version=2`, f.patientUser.token);
   assert.equal(cancelled.status, 200);
   assert.equal((await data<{ estado: string; version: number }>(cancelled)).estado, 'cancelado');
+  assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'pendiente' } }), 0);
+  assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'cancelada' } }), 4);
+});
+
+test('un fallo al registrar trabajos revierte el turno en la misma transacción', async () => {
+  const f = await fixture();
+  const first = f.day.clone().hour(10).toISOString();
+  const created = await request('POST', '/turnos', f.patientUser.token, {
+    profesional_id: f.professional.id, inicio: first,
+  });
+  assert.equal(created.status, 201);
+  const appointment = await data<{ id: string }>(created);
+  await database.query(`
+    CREATE FUNCTION fail_notification_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'fallo de prueba'; END $$`);
+  await database.query(`
+    CREATE TRIGGER fail_notification_insert BEFORE INSERT ON notificaciones
+    FOR EACH ROW EXECUTE FUNCTION fail_notification_insert()`);
+  try {
+    const response = await request('POST', '/turnos', f.patientUser.token, {
+      profesional_id: f.professional.id, inicio: f.day.clone().hour(11).toISOString(),
+    });
+    assert.equal(response.status, 500);
+    assert.equal(await Turno.count({ where: { paciente_id: f.patient.id } }), 1);
+    const changed = await request('PATCH', `/turnos/${appointment.id}`, f.patientUser.token, {
+      inicio: f.day.clone().hour(12).toISOString(), version: 1,
+    });
+    assert.equal(changed.status, 500);
+    const unchanged = await Turno.findByPk(appointment.id);
+    assert.equal(unchanged?.version, 1);
+    assert.equal(unchanged?.inicio.toISOString(), first);
+    assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'pendiente', turno_version: 1 } }), 2);
+  } finally {
+    await database.query('DROP TRIGGER fail_notification_insert ON notificaciones');
+    await database.query('DROP FUNCTION fail_notification_insert()');
+  }
+});
+
+test('una reserva con menos de 24 horas solo registra confirmación', async () => {
+  const f = await fixture();
+  const start = moment.tz(zone).add(2, 'hours').startOf('hour');
+  const date = start.format('YYYY-MM-DD');
+  const schedule = await request('POST', `/profesionales/${f.professional.id}/horarios`, f.professionalUser.token, {
+    dia_semana: start.isoWeekday(), hora_inicio: start.format('HH:mm:ss'),
+    hora_fin: start.clone().add(30, 'minutes').format('HH:mm:ss'),
+    vigente_desde: date, vigente_hasta: date,
+  });
+  assert.equal(schedule.status, 201);
+  const created = await request('POST', '/turnos', f.patientUser.token, {
+    profesional_id: f.professional.id, inicio: start.toISOString(),
+  });
+  assert.equal(created.status, 201);
+  const appointment = await data<{ id: string }>(created);
+  const notifications = await Notificacion.findAll({ where: { turno_id: appointment.id } });
+  assert.deepEqual(notifications.map((item) => item.tipo), ['confirmacion_paciente']);
+});
+
+test('la cancelación conserva trabajos ya enviados y cancela solo los pendientes', async () => {
+  const f = await fixture();
+  const created = await request('POST', '/turnos', f.patientUser.token, {
+    profesional_id: f.professional.id, inicio: f.day.clone().hour(11).toISOString(),
+  });
+  assert.equal(created.status, 201);
+  const appointment = await data<{ id: string }>(created);
+  await Notificacion.update(
+    { estado: 'enviada', enviada_en: new Date() },
+    { where: { turno_id: appointment.id, tipo: 'confirmacion_paciente' } },
+  );
+  assert.equal((await request('DELETE', `/turnos/${appointment.id}?version=1`, f.patientUser.token)).status, 200);
+  const notifications = await Notificacion.findAll({ where: { turno_id: appointment.id }, order: [['tipo', 'ASC']] });
+  assert.deepEqual(notifications.map((item) => [item.tipo, item.estado]), [
+    ['confirmacion_paciente', 'enviada'], ['recordatorio_paciente', 'cancelada'],
+  ]);
 });
 
 test('un horario local con turno reservado al día UTC siguiente no puede modificarse ni darse de baja', async () => {
