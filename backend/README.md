@@ -135,6 +135,103 @@ La baja lógica solo puede realizarla un administrador: conserva el perfil y su 
 
 Para producción, configurar una conexión cifrada y certificados verificados de acuerdo con el proveedor PostgreSQL antes de desplegar; no desactivar la verificación de certificados. La configuración de despliegue se completará en PGSI-20.
 
+## Profesionales, catálogos y trabajos (PGSI-7)
+
+Se implementan los endpoints establecidos en la sección 7 del contrato API.
+
+### Profesionales
+
+| Método | Endpoint | Acceso |
+|---|---|---|
+| GET | /api/v1/profesionales | Público |
+| GET | /api/v1/profesionales/:id | Público |
+| GET | /api/v1/admin/profesionales | Administrador |
+| GET | /api/v1/admin/profesionales/:id | Administrador |
+| POST | /api/v1/admin/profesionales | Administrador |
+| PATCH | /api/v1/admin/profesionales/:id | Administrador |
+| DELETE | /api/v1/admin/profesionales/:id | Administrador |
+
+El listado permite búsqueda por nombre y apellido, filtros por zona y especialidad, ordenamiento y paginación. El listado administrativo también permite filtrar por visibilidad.
+
+El directorio público muestra únicamente profesionales visibles cuyo usuario y zona estén activos y tengan al menos una especialidad activa.
+
+El alta del perfil, la asociación de especialidades y la asignación del rol profesional se realizan dentro de una transacción.
+
+La baja es lógica: oculta el perfil sin eliminar el usuario, el rol ni el historial.
+
+### Catálogos
+
+| Método | Endpoint | Acceso |
+|---|---|---|
+| GET | /api/v1/zonas | Público |
+| GET | /api/v1/zonas/:id | Público |
+| GET | /api/v1/especialidades | Público |
+| GET | /api/v1/especialidades/:id | Público |
+| GET | /api/v1/admin/zonas | Administrador |
+| GET | /api/v1/admin/zonas/:id | Administrador |
+| POST | /api/v1/admin/zonas | Administrador |
+| PATCH | /api/v1/admin/zonas/:id | Administrador |
+| DELETE | /api/v1/admin/zonas/:id | Administrador |
+| GET | /api/v1/admin/especialidades | Administrador |
+| GET | /api/v1/admin/especialidades/:id | Administrador |
+| POST | /api/v1/admin/especialidades | Administrador |
+| PATCH | /api/v1/admin/especialidades/:id | Administrador |
+| DELETE | /api/v1/admin/especialidades/:id | Administrador |
+
+Los catálogos admiten búsqueda, filtros, ordenamiento y paginación. Las consultas públicas solo muestran registros activos.
+
+La desactivación conserva las relaciones existentes.
+
+### Trabajos profesionales
+
+| Método | Endpoint | Acceso |
+|---|---|---|
+| POST | /api/v1/admin/profesionales/:id/trabajos | Administrador |
+| GET | /api/v1/admin/profesionales/:id/trabajos/:trabajoId | Administrador |
+| PATCH | /api/v1/admin/profesionales/:id/trabajos/:trabajoId | Administrador |
+| DELETE | /api/v1/admin/profesionales/:id/trabajos/:trabajoId | Administrador |
+
+Los trabajos deben pertenecer al profesional indicado en la ruta. Su baja es lógica y únicamente los trabajos visibles se incluyen en el directorio público.
+
+### Seguridad y validaciones
+
+- Autenticación mediante JWT.
+- Autorización por rol administrador.
+- Validación de identificadores UUID.
+- Validación de cuerpos y parámetros de consulta.
+- Restricción de campos desconocidos.
+- Protección de datos privados en respuestas públicas.
+- Transacciones para operaciones relacionadas.
+- Respuestas HTTP según el contrato API.
+
+### Ejemplo de consulta
+
+GET /api/v1/profesionales?page=1&limit=10&sortBy=apellido&order=asc
+
+### Pruebas automatizadas
+
+Se incorporan 24 pruebas unitarias y 26 pruebas de integración correspondientes a catálogos, profesionales y trabajos.
+
+Archivos:
+
+- tests/unit/catalogo-schema.test.ts
+- tests/unit/profesional-schema.test.ts
+- tests/database/catalogos-api.test.ts
+- tests/database/profesionales-api.test.ts
+
+Ejecutar desde backend:
+
+```powershell
+npm run lint
+npm run typecheck
+npm test
+npm run test:db
+```
+
+Las pruebas de base de datos requieren TEST_DATABASE_URL y utilizan esquemas aislados dentro de una base exclusiva para testing.
+
+
+
 ## Datos de demostración
 
 Solo en una base local o de pruebas sin datos reales, con `NODE_ENV=development` o `NODE_ENV=test`, ejecutar primero `npm run db:migrate` y luego:

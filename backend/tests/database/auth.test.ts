@@ -289,4 +289,3 @@ test('recuperación no enumera cuentas y consume tokens de manera atómica', asy
   ]);
   assert.deepEqual(credentials.map((credential) => credential.status).sort(), [200, 401]);
 });
-
