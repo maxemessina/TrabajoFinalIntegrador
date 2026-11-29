@@ -13,6 +13,8 @@ import { createBloqueoRouter, createUnavailableBloqueoRouter } from './routes/bl
 import { createHorarioRouter, createUnavailableHorarioRouter } from './routes/horario.routes.ts';
 import {createDisponibilidadRouter, createUnavailableDisponibilidadRouter,} from './routes/disponibilidad.routes.ts';
 import {createTurnosRouter,createUnavailableTurnosRouter,} from './routes/turnos.routes.ts';
+import { createFichasRouter, createUnavailableFichasRouter } from './routes/fichas.routes.ts';
+
 export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRouteDependencies) {
   const app = express();
 
@@ -36,6 +38,7 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createHorarioRouter({ models, authService }));
     app.use('/api/v1', createDisponibilidadRouter({ models }));
     app.use('/api/v1', createTurnosRouter({ models, authService }));
+    app.use('/api/v1', createFichasRouter({ models, authService }));
   } else {
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
@@ -43,6 +46,7 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createUnavailableHorarioRouter());
     app.use('/api/v1', createUnavailableDisponibilidadRouter());
     app.use('/api/v1', createUnavailableTurnosRouter());
+    app.use('/api/v1', createUnavailableFichasRouter());
   }
   app.use(notFound);
   app.use(errorHandler);
