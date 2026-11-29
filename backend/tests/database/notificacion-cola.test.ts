@@ -6,6 +6,8 @@ import { readDatabaseUrl } from '../../src/database/connection.ts';
 import { runMigrations } from '../../src/database/migrator.ts';
 import { defineModels } from '../../src/models/index.ts';
 import { createNotificacionColaService } from '../../src/services/notificacion-cola.service.ts';
+import { createNotificacionWorker } from '../../src/services/notificacion-worker.service.ts';
+import type { AppointmentEmail } from '../../src/services/email.service.ts';
 
 if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL debe apuntar a una base exclusiva para pruebas');
 const url = readDatabaseUrl({ DATABASE_URL: process.env.TEST_DATABASE_URL });
@@ -60,8 +62,115 @@ async function fixture() {
     turno_id: turno.id, turno_version: 1, tipo: 'confirmacion_paciente',
     estado: 'pendiente', programada_para: new Date(Date.now() - 60_000),
   });
-  return { turno, notification };
+  return { turno, notification, user };
 }
+
+test('el consumidor entrega al adaptador datos mínimos y registra la confirmación', async () => {
+  const { turno, notification, user } = await fixture();
+  const messages: AppointmentEmail[] = [];
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async (message) => { messages.push(message); },
+  });
+  assert.equal(await worker.processNext(), 'sent');
+  assert.equal(messages.length, 1);
+  assert.deepEqual(messages[0], {
+    recipient: user.email,
+    tipo: 'confirmacion_paciente',
+    inicio: turno.inicio,
+    idempotencyKey: notification.id,
+  });
+  assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'enviada');
+  assert.equal(await worker.processNext(), 'empty');
+});
+
+test('el consumidor entrega también los recordatorios pendientes', async () => {
+  const { notification } = await fixture();
+  await notification.update({ tipo: 'recordatorio_paciente' });
+  const messages: AppointmentEmail[] = [];
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async (message) => { messages.push(message); },
+  });
+  assert.equal(await worker.processNext(), 'sent');
+  assert.equal(messages[0]?.tipo, 'recordatorio_paciente');
+});
+
+test('un fallo del adaptador queda sanitizado y no modifica la reserva', async () => {
+  const { turno, notification } = await fixture();
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async () => { throw new Error('dato privado del proveedor'); },
+  });
+  assert.equal(await worker.processNext(), 'failed');
+  const saved = await Notificacion.findByPk(notification.id);
+  assert.equal(saved?.estado, 'pendiente');
+  assert.equal(saved?.ultimo_error, 'No se pudo enviar la notificación');
+  assert.equal((await Turno.findByPk(turno.id))?.estado, 'reservado');
+});
+
+test('antes de enviar se descarta un turno cancelado después de la reclamación', async () => {
+  const { turno, notification } = await fixture();
+  let sends = 0;
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async () => { sends += 1; },
+  });
+  const result = await queue.claimNext();
+  assert.equal(result.status, 'claimed');
+  if (result.status !== 'claimed') throw new Error('Se esperaba una reclamación');
+  await turno.update({ estado: 'cancelado', cancelado_en: new Date(), version: 2 });
+  assert.equal(await worker.deliverClaim(result.claim), 'cancelled');
+  assert.equal(sends, 0);
+  assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'cancelada');
+});
+
+test('antes de enviar se descarta una versión reemplazada después de la reclamación', async () => {
+  const { turno, notification } = await fixture();
+  let sends = 0;
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async () => { sends += 1; },
+  });
+  const result = await queue.claimNext();
+  assert.equal(result.status, 'claimed');
+  if (result.status !== 'claimed') throw new Error('Se esperaba una reclamación');
+  await turno.update({ version: 2 });
+  assert.equal(await worker.deliverClaim(result.claim), 'cancelled');
+  assert.equal(sends, 0);
+  assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'cancelada');
+});
+
+test('no se envía un aviso atrasado cuando el turno ya comenzó', async () => {
+  const { turno, notification } = await fixture();
+  await turno.update({
+    inicio: new Date(Date.now() - 60 * 60 * 1000),
+    fin: new Date(Date.now() - 30 * 60 * 1000),
+  });
+  let sends = 0;
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async () => { sends += 1; },
+  });
+  assert.equal(await worker.processNext(), 'cancelled');
+  assert.equal(sends, 0);
+  assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'cancelada');
+});
+
+test('el consumidor no envía una reclamación vencida o reemplazada', async () => {
+  const { notification } = await fixture();
+  let sends = 0;
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async () => { sends += 1; },
+  });
+  const first = await queue.claimNext();
+  assert.equal(first.status, 'claimed');
+  if (first.status !== 'claimed') throw new Error('Se esperaba una reclamación');
+  await database.query(`UPDATE notificaciones SET actualizado_en = CURRENT_TIMESTAMP - INTERVAL '6 minutes' WHERE id = $id`, {
+    bind: { id: notification.id },
+  });
+  assert.equal(await worker.deliverClaim(first.claim), 'lost');
+  const second = await queue.claimNext();
+  assert.equal(second.status, 'claimed');
+  if (second.status !== 'claimed') throw new Error('Se esperaba una reclamación');
+  assert.equal(await worker.deliverClaim(first.claim), 'lost');
+  assert.equal(await worker.deliverClaim(second.claim), 'sent');
+  assert.equal(sends, 1);
+});
 
 test('dos trabajadores no reclaman el mismo trabajo y se registra el envío', async () => {
   const { notification } = await fixture();

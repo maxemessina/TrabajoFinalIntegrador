@@ -1,5 +1,6 @@
 import { Op, QueryTypes, literal } from 'sequelize';
 import type { ApplicationModels } from './auth.service.ts';
+import type { AppointmentEmail } from './email.service.ts';
 
 const MAX_ATTEMPTS = 3;
 
@@ -16,7 +17,7 @@ export type ClaimResult =
   | { status: 'claimed'; claim: NotificationClaim };
 
 export function createNotificacionColaService(models: ApplicationModels) {
-  const { Notificacion, Turno } = models;
+  const { Notificacion, Turno, Paciente, Usuario } = models;
   const database = Turno.sequelize;
   if (!database) throw new Error('El modelo de turnos no tiene conexión Sequelize');
 
@@ -76,6 +77,55 @@ export function createNotificacionColaService(models: ApplicationModels) {
             turnoVersion: notification.turno_version,
             tipo: notification.tipo,
             attempt,
+          },
+        };
+      });
+    },
+
+    async prepareDelivery(claim: NotificationClaim): Promise<
+      { status: 'lost' | 'cancelled' } | { status: 'ready'; message: AppointmentEmail }
+    > {
+      return database.transaction(async (transaction) => {
+        const turno = await Turno.findByPk(claim.turnoId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!turno) return { status: 'lost' };
+        const notification = await Notificacion.findOne({
+          where: {
+            id: claim.id,
+            turno_id: claim.turnoId,
+            turno_version: claim.turnoVersion,
+            tipo: claim.tipo,
+            estado: 'enviando',
+            intentos: claim.attempt,
+            actualizado_en: { [Op.gt]: literal("clock_timestamp() - INTERVAL '5 minutes'") },
+          },
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        if (!notification) return { status: 'lost' };
+        const [clock] = await database.query<{ now: Date }>('SELECT clock_timestamp() AS now', {
+          type: QueryTypes.SELECT, transaction,
+        });
+        if (!clock) throw new Error('No se pudo obtener la hora de la base de datos');
+        if (turno.estado !== 'reservado' || turno.version !== notification.turno_version ||
+            turno.inicio.getTime() <= clock.now.getTime()) {
+          await notification.update({ estado: 'cancelada' }, { transaction });
+          return { status: 'cancelled' };
+        }
+        const patient = await Paciente.findByPk(turno.paciente_id, {
+          attributes: ['usuario_id'], transaction,
+        });
+        if (!patient) throw new Error('El turno no tiene paciente asociado');
+        const user = await Usuario.findByPk(patient.usuario_id, {
+          attributes: ['email'], transaction,
+        });
+        if (!user) throw new Error('El paciente no tiene usuario asociado');
+        return {
+          status: 'ready',
+          message: {
+            recipient: user.email,
+            tipo: claim.tipo,
+            inicio: turno.inicio,
+            idempotencyKey: notification.id,
           },
         };
       });
