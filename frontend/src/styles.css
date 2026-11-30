@@ -230,3 +230,78 @@ dd { margin-left: 0; }
     opacity: 0.4;
     cursor: not-allowed;
 }
+
+
+/* Administración de catálogos */
+
+.admin-formulario {
+    display: grid;
+    gap: 16px;
+    background: white;
+    border: 1px solid #d5e0e4;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+}
+
+.admin-formulario label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.admin-formulario input:not([type="checkbox"]) {
+    padding: 12px;
+    border: 1px solid #c5d4da;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.admin-formulario input[type="checkbox"] {
+    align-self: flex-start;
+}
+
+.admin-tabla-contenedor {
+    overflow-x: auto;
+    border: 1px solid #d5e0e4;
+    border-radius: 12px;
+    background: white;
+}
+
+.admin-tabla {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.admin-tabla th,
+.admin-tabla td {
+    padding: 16px;
+    text-align: left;
+    border-bottom: 1px solid #d5e0e4;
+}
+
+.admin-tabla th {
+    background: #e8f1f3;
+    color: #164b60;
+}
+
+.admin-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.admin-acciones button {
+    background: #095b6d;
+    color: white;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.admin-acciones button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
