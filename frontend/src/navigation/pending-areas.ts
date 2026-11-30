@@ -1,4 +1,3 @@
-
 import type { Role } from '../api/auth'
 
 type PendingArea = {
@@ -27,11 +26,6 @@ const pendingAreas: readonly PendingArea[] = [
         title: 'Agenda e historial',
         description: 'Agenda propia y fichas del profesional.',
         roles: ['profesional']
-    },
-    {
-        title: 'Administración y reportes',
-        description: 'Gestión de usuarios y métricas del portal.',
-        roles: ['administrador']
     }
 ]
 

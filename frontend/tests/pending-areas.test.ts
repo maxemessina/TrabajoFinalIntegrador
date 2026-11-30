@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getPendingAreas } from '../src/navigation/pending-areas.ts'
@@ -16,10 +15,15 @@ test('el directorio ya no aparece como pendiente', () => {
     assert.ok(!areas.includes('Directorio de profesionales'))
 })
 
+test('administración y reportes ya no aparecen como pendientes', () => {
+    const areas = titles(['administrador'])
+
+    assert.ok(!areas.includes('Administración y reportes'))
+})
+
 test('administrador no hereda agenda clínica ni turnos propios', () => {
     const areas = titles(['administrador'])
 
-    assert.ok(areas.includes('Administración y reportes'))
     assert.ok(areas.includes('Pacientes'))
     assert.ok(!areas.includes('Mis turnos'))
     assert.ok(!areas.includes('Agenda e historial'))
@@ -44,6 +48,6 @@ test('roles combinados muestran la unión de áreas sin duplicados', () => {
     assert.ok(areas.includes('Mi perfil de paciente'))
     assert.ok(areas.includes('Mis turnos'))
     assert.ok(areas.includes('Agenda e historial'))
-    assert.ok(areas.includes('Administración y reportes'))
+    assert.ok(areas.includes('Pacientes'))
     assert.equal(areas.length, new Set(areas).size)
 })
