@@ -1,0 +1,64 @@
+                                                                                                                                                                                              USUARIOS
+
+                                                                                                                                                                                     uuid id                 PK
+
+                                                                                                                                                                                     string email            UK
+
+        ZONAS                                                                                                                                                                        string password_hash
+
+uuid id               PK                                                                                                                                                             string nombre                                                                                      ROLES
+
+string nombre                                                                                                                                                                        string apellido                                                                         smallint id       PK
+
+string provincia                                                                                                                                                                     string estado                                                                           string codigo UK
+
+        agrupa                                                                                             posee                                                                                  posee                     solicita                                         tiene asigna
+
+                                                                                                PROFESIONALES                                                                                                             TOKENS_RECUPERACION                                USUARIO_ROLES
+
+                                                                                          uuid id                 PK                                                                          PACIENTES             uuid    id                 PK                      uuid  usuario_id PK,FK
+
+                                                                                          uuid usuario_id FK,UK                                                                      uuid id                 PK     uuid    usuario_id FK                              smallint rol_id         PK,FK
+
+         realiza
+
+                                                                                          uuid zona_id            FK                                                                 uuid usuario_id         FK,UK  string  token_hash UK          ESPECIALIDADES
+
+                                                                                          string matricula        UK                                                                 date fecha_nacimiento          timestamptz expira_en          uuid id         PK
+
+                                                                                          string zona_horaria                                                                                                                                      string nombre UK
+
+                      recibe       publica                         define                          registra               atiende              administra          ofrece reserva                     tiene                                        clasifica
+
+        EVENTOS_VISITA             TRABAJOS_PROFESIONAL            HORARIOS_ATENCION            BLOQUEOS_AGENDA                    TURNOS                                                                             PROFESIONAL_ESPECIALIDADES
+                                                                                                                                                                                                                    uuid profesional_id PK,FK
+uuid            id            PK   uuid id               PK  uuid  id                 PK  uuid     id                 PK  uuid     id              PK              FICHAS_CLINICAS                                  uuid especialidad_id PK,FK
+
+uuid            usuario_id    FK   uuid profesional_id FK    uuid  profesional_id FK      uuid     profesional_id FK      uuid     paciente_id     FK              uuid id            PK
+
+uuid            profesional_id FK  string titulo             smallint dia_semana          timestamptz inicio              uuid     profesional_id FK               uuid paciente_id   FK
+
+string          tipo                                         time  hora_inicio            timestamptz fin                 timestamptz inicio                       uuid profesional_id FK
+
+timestamptz ocurrido_en                                      time  hora_fin                                               timestamptz fin
+
+                                                                                                                          string   estado
+
+                                                                                                                          integer  version
+
+                                                                                                                                contextualiza          genera            contiene
+
+                                                                                                                                               NOTAS_CLINICAS               NOTIFICACIONES
+
+                                                                                                                                   uuid id                     PK  uuid     id                PK
+
+                                                                                                                                   uuid ficha_id               FK  uuid     turno_id          FK
+
+                                                                                                                                   uuid turno_id               FK  integer turno_version
+
+                                                                                                                                   uuid paciente_id            FK  string tipo
+
+                                                                                                                                   uuid profesional_id FK          string estado
+
+                                                                                                                                   text contenido
+
