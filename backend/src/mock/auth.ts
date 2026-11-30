@@ -1,14 +1,25 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import type { Request } from 'express';
 import { HttpError } from '../http-error.ts';
-import { parseLogin, parseProfileUpdate } from '../schemas/auth.schema.ts';
+import {
+  parseLogin, parsePasswordReset, parseProfileUpdate, parseRecoveryRequest, parseRegistration,
+} from '../schemas/auth.schema.ts';
 import type { PublicUser } from '../services/auth.service.ts';
 import { accessTokenLifetimeSeconds } from '../services/access-token.service.ts';
+import { createMockEmailService } from '../services/email.service.ts';
+import type { EmailService } from '../services/email.service.ts';
 
-type MockAccount = { user: PublicUser; password: string };
+type MockPatient = {
+  id: string;
+  usuario_id: string;
+  fecha_nacimiento: string | null;
+  creado_en: Date;
+  actualizado_en: Date;
+};
+type MockAccount = { user: PublicUser; password: string; patient?: MockPatient };
 
-export function createMockAuthRouter() {
+export function createMockAuthRouter(emailService: EmailService = createMockEmailService()) {
   const router = Router();
   const now = new Date();
   const accounts: MockAccount[] = ([
@@ -23,6 +34,13 @@ export function createMockAuthRouter() {
     password: 'Demo123456',
   }));
   const sessions = new Map<string, { account: MockAccount; expiresAt: number }>();
+  const recoveryTokens = new Map<string, { account: MockAccount; expiresAt: number }>();
+
+  function invalidateRecoveryTokens(account: MockAccount) {
+    for (const [token, recovery] of recoveryTokens) {
+      if (recovery.account === account) recoveryTokens.delete(token);
+    }
+  }
 
   function authenticatedAccount(request: Request): MockAccount {
     const token = request.get('authorization')?.match(/^Bearer ([A-Za-z0-9._~-]+)$/)?.[1];
@@ -35,6 +53,28 @@ export function createMockAuthRouter() {
     return session.account;
   }
 
+  router.post('/auth/registro', (request, response) => {
+    const input = parseRegistration(request.body);
+    const email = input.email.toLowerCase();
+    if (accounts.some((account) => account.user.email === email)) {
+      throw new HttpError(409, 'CONFLICT', 'Ya existe una cuenta con ese email');
+    }
+    const now = new Date();
+    const user: PublicUser = {
+      id: randomUUID(), nombre: input.nombre, apellido: input.apellido, email,
+      telefono: input.telefono ?? null, estado: 'activo', roles: ['paciente'],
+      creado_en: now, actualizado_en: now,
+    };
+    const patient: MockPatient = {
+      id: randomUUID(), usuario_id: user.id,
+      fecha_nacimiento: input.fecha_nacimiento ?? null, creado_en: now, actualizado_en: now,
+    };
+    accounts.push({ user, password: input.password, patient });
+    response.status(201).location(`/api/v1/pacientes/${patient.id}`).json({
+      data: { usuario: user, paciente: { ...patient, nombre: user.nombre, apellido: user.apellido, activo: true } },
+    });
+  });
+
   router.post('/auth/login', (request, response) => {
     const input = parseLogin(request.body);
     const account = accounts.find((item) =>
@@ -45,6 +85,36 @@ export function createMockAuthRouter() {
     response.json({
       data: { access_token: token, token_type: 'Bearer', expires_in: accessTokenLifetimeSeconds, usuario: account.user },
     });
+  });
+
+  router.post('/auth/recuperacion', async (request, response) => {
+    const input = parseRecoveryRequest(request.body);
+    const account = accounts.find((item) => item.user.email === input.email.toLowerCase());
+    if (account) {
+      invalidateRecoveryTokens(account);
+      const token = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+      recoveryTokens.set(token, { account, expiresAt: expiresAt.getTime() });
+      await emailService.sendPasswordReset({ recipient: account.user.email, token, expiresAt });
+    }
+    response.status(202).json({
+      data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
+    });
+  });
+
+  router.post('/auth/restablecimiento', (request, response) => {
+    const input = parsePasswordReset(request.body);
+    const recovery = recoveryTokens.get(input.token);
+    if (!recovery || recovery.expiresAt <= Date.now()) {
+      recoveryTokens.delete(input.token);
+      throw new HttpError(400, 'VALIDATION_ERROR', 'El token no es válido o expiró', [
+        { field: 'token', message: 'El token no es válido o expiró' },
+      ]);
+    }
+    recovery.account.password = input.password;
+    recovery.account.user = { ...recovery.account.user, actualizado_en: new Date() };
+    invalidateRecoveryTokens(recovery.account);
+    response.json({ data: { message: 'La contraseña se restableció correctamente.' } });
   });
 
   router.get('/me', (request, response) => {

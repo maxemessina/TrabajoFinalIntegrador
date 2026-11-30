@@ -1,7 +1,11 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
+import express from 'express';
 import { createApp } from '../../src/app.ts';
+import { errorHandler } from '../../src/middleware/errors.ts';
+import { createMockAuthRouter } from '../../src/mock/auth.ts';
+import type { PasswordResetEmail } from '../../src/services/email.service.ts';
 
 let server: Server;
 let base: string;
@@ -72,8 +76,102 @@ test('perfil mock valida credenciales y permite editar solo el perfil autenticad
 });
 
 test('las rutas todavía no simuladas devuelven 503 y nunca usan persistencia', async () => {
-  const response = await fetch(`${base}/auth/registro`, { method: 'POST' });
-  assert.equal(response.status, 503);
   const patient = await fetch(`${base}/pacientes`, { method: 'POST' });
   assert.equal(patient.status, 503);
+});
+
+test('el registro simulado crea un paciente con el contrato y permite iniciar sesión', async () => {
+  const input = {
+    nombre: ' Ana ', apellido: ' Ejemplo ', email: ' ANA@ejemplo.invalid ',
+    password: 'ClaveFicticia1', fecha_nacimiento: '1995-04-10',
+  };
+  const headers = { 'Content-Type': 'application/json' };
+  const response = await fetch(`${base}/auth/registro`, {
+    method: 'POST', headers, body: JSON.stringify(input),
+  });
+  assert.equal(response.status, 201);
+  const { data } = await response.json();
+  assert.equal(response.headers.get('location'), `/api/v1/pacientes/${data.paciente.id}`);
+  assert.equal(data.usuario.email, 'ana@ejemplo.invalid');
+  assert.equal(data.usuario.nombre, 'Ana');
+  assert.deepEqual(data.usuario.roles, ['paciente']);
+  assert.equal(data.paciente.usuario_id, data.usuario.id);
+  assert.equal(data.paciente.fecha_nacimiento, '1995-04-10');
+  assert.equal('password' in data.usuario, false);
+  const login = await fetch(`${base}/auth/login`, {
+    method: 'POST', headers, body: JSON.stringify({ email: input.email, password: input.password }),
+  });
+  assert.equal(login.status, 200);
+  assert.equal((await login.json()).data.usuario.id, data.usuario.id);
+  const duplicate = await fetch(`${base}/auth/registro`, {
+    method: 'POST', headers, body: JSON.stringify(input),
+  });
+  assert.equal(duplicate.status, 409);
+  const invalid = await fetch(`${base}/auth/registro`, {
+    method: 'POST', headers, body: JSON.stringify({ ...input, roles: ['administrador'] }),
+  });
+  assert.equal(invalid.status, 400);
+  const recovery = await fetch(`${base}/auth/recuperacion`, {
+    method: 'POST', headers, body: JSON.stringify({ email: input.email }),
+  });
+  assert.equal(recovery.status, 202);
+  assert.deepEqual(await recovery.json(), {
+    data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
+  });
+});
+
+test('recuperación mock no revela cuentas y consume el token simulado una sola vez', async (context) => {
+  const emails: PasswordResetEmail[] = [];
+  const app = express();
+  app.use(express.json());
+  app.use('/api/v1', createMockAuthRouter({
+    sendPasswordReset: async (message) => { emails.push(message); },
+  }));
+  app.use(errorHandler);
+  const isolated = await new Promise<Server>((resolve, reject) => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+    listener.on('error', reject);
+  });
+  try {
+    const address = isolated.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene puerto TCP');
+    const url = `http://127.0.0.1:${address.port}/api/v1`;
+    const post = (path: string, body: object) => fetch(`${url}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const missing = await post('/auth/recuperacion', { email: 'no-existe@ejemplo.invalid' });
+    const existing = await post('/auth/recuperacion', { email: 'PACIENTE@ejemplo.invalid' });
+    assert.equal(missing.status, 202);
+    assert.equal(existing.status, 202);
+    assert.deepEqual(await existing.json(), await missing.json());
+    assert.equal(emails.length, 1);
+    const first = emails[0];
+    if (!first) throw new Error('Se esperaba un correo simulado');
+    assert.equal(first.recipient, 'paciente@ejemplo.invalid');
+    await post('/auth/recuperacion', { email: 'paciente@ejemplo.invalid' });
+    const second = emails[1];
+    if (!second) throw new Error('Se esperaba un segundo correo simulado');
+    const reset = (token: string) => post('/auth/restablecimiento', { token, password: 'NuevaClave123' });
+    assert.equal((await reset(first.token)).status, 400);
+    assert.equal((await reset(second.token)).status, 200);
+    assert.equal((await reset(second.token)).status, 400);
+    assert.equal((await post('/auth/login', {
+      email: 'paciente@ejemplo.invalid', password: 'Demo123456',
+    })).status, 401);
+    assert.equal((await post('/auth/login', {
+      email: 'paciente@ejemplo.invalid', password: 'NuevaClave123',
+    })).status, 200);
+    await post('/auth/recuperacion', { email: 'paciente@ejemplo.invalid' });
+    const third = emails[2];
+    if (!third) throw new Error('Se esperaba un tercer correo simulado');
+    const now = Date.now();
+    const clock = context.mock.method(Date, 'now', () => now + 31 * 60 * 1000);
+    try {
+      assert.equal((await reset(third.token)).status, 400);
+    } finally {
+      clock.mock.restore();
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) => isolated.close((error) => error ? reject(error) : resolve()));
+  }
 });
