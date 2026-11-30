@@ -28,12 +28,13 @@ test('disponibilidad y turnos mock comparten agenda, pacientes y permisos', asyn
       return (await response.json()).data.access_token as string;
     };
     const admin = await login('admin@ejemplo.invalid');
-    const patient = await login('paciente@ejemplo.invalid');
+    const demoPatient = await login('paciente@ejemplo.invalid');
     const professional = await login('profesional@ejemplo.invalid');
     assert.equal((await request('/auth/registro', 'POST', undefined, {
       nombre: 'Otro', apellido: 'Paciente', email: 'otro@ejemplo.invalid', password: 'Demo123456',
     })).status, 201);
-    const otherPatient = await login('otro@ejemplo.invalid');
+    const patient = await login('otro@ejemplo.invalid');
+    const otherPatient = demoPatient;
     const demo = (await (await request('/profesionales')).json()).data[0];
     const patientProfile = (await (await request('/pacientes', 'GET', patient)).json()).data[0];
     const schedule = (await (await request(`/profesionales/${demo.id}/horarios?dia_semana=1`, 'GET', professional)).json()).data[0];
@@ -55,7 +56,7 @@ test('disponibilidad y turnos mock comparten agenda, pacientes y permisos', asyn
     assert.equal((await request(`/turnos/${turno.id}`, 'GET', otherPatient)).status, 404);
     assert.equal((await availability()).length, 7);
     assert.equal((await request(`/pacientes/${patientProfile.id}`, 'GET', professional)).status, 200);
-    assert.equal((await (await request('/turnos', 'GET', professional)).json()).meta.total, 1);
+    assert.equal((await (await request('/turnos?estado=reservado', 'GET', professional)).json()).meta.total, 1);
     assert.equal((await request(`/pacientes/${patientProfile.id}`, 'DELETE', admin)).status, 409);
     assert.equal((await request(`/horarios/${schedule.id}`, 'DELETE', professional)).status, 409);
     assert.equal((await request(`/horarios/${schedule.id}`, 'PATCH', professional, { hora_fin: '12:00' })).status, 409);

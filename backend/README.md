@@ -51,7 +51,7 @@ En modo `database`, sin `DATABASE_URL`, el servidor solo ofrece health; las ruta
 
 En `.env` de la raíz, configurar `API_MODE=mock` y dejar `DATABASE_URL` vacía o ausente. El servidor rechaza el arranque si ambas están configuradas; no se conecta a PostgreSQL ni requiere `JWT_SECRET`. Iniciar con `npm run dev`. Para conectar el frontend, configurar `VITE_API_BASE_URL=http://localhost:3000/api/v1` en su `.env`.
 
-Por ahora funcionan registro, inicio de sesión, solicitud de recuperación, restablecimiento, consulta/edición del perfil y las rutas de pacientes, catálogos, profesionales con sus trabajos, agenda, disponibilidad y turnos. Las demás rutas de dominio responden 503 y se incorporarán en próximos bloques. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
+Por ahora funcionan registro, inicio de sesión, solicitud de recuperación, restablecimiento, consulta/edición del perfil y las rutas de pacientes, catálogos, profesionales con sus trabajos, agenda, disponibilidad, turnos y fichas con notas. Las demás rutas de dominio responden 503 y se incorporarán en próximos bloques. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
 
 Las cuentas registradas, el perfil, las sesiones y los tokens de recuperación se guardan solo en memoria y se pierden al reiniciar el proceso; las sesiones del mock no sirven en el modo persistente. No envía correos ni expone tokens: la solicitud de recuperación se puede simular desde la interfaz, pero allí todavía no se puede obtener un token para completar el restablecimiento. Las pruebas inyectan un servicio de correo ficticio para verificar ese flujo. Para volver al perfil de aplicación final, configurar `API_MODE=database`, `DATABASE_URL` y `JWT_SECRET` propios de ese entorno.
 
@@ -60,6 +60,8 @@ El paciente demo tiene un perfil ficticio y los registros nuevos crean el suyo. 
 Los catálogos mock incluyen zonas y especialidades ficticias. Sus consultas públicas muestran solo elementos activos; el administrador puede consultar y modificar todos. El directorio incluye un profesional ficticio asociado a la cuenta profesional demo; su visibilidad pública depende del estado de su cuenta y catálogos. El administrador puede gestionar perfiles y trabajos. Los cambios se guardan en memoria y se pierden al reiniciar.
 
 El profesional demo tiene horarios de lunes a viernes de 09:00 a 13:00 y puede administrar sus horarios y bloqueos en memoria. La disponibilidad descuenta bloqueos y turnos reservados; la reserva, reprogramación y cancelación solo afectan memoria. Los cambios de agenda que afecten reservas se rechazan. El perfil mock no envía confirmaciones ni recordatorios.
+
+El paciente y el profesional demo comparten un turno atendido antiguo, una ficha y una nota ficticios para mostrar el historial sin esperar una nueva atención. Solo el profesional dueño accede a sus fichas y notas; crear una ficha requiere un turno atendido y las notas no se editan ni eliminan. Usar exclusivamente contenido ficticio.
 
 La configuración se lee del `.env` en la raíz, independientemente del directorio desde donde se inicie el proceso. Las variables del entorno tienen prioridad sobre el archivo. No compartir `.env` ni incluir datos reales.
 

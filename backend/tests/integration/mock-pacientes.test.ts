@@ -37,8 +37,8 @@ test('pacientes mock comparte identidad, aplica permisos y modifica solo memoria
     assert.equal(own.nombre, 'Paciente');
     assert.equal(own.activo, true);
     assert.equal('email' in own, false);
-    assert.equal((await request(`/pacientes/${own.id}`, 'GET', professional)).status, 404);
-    assert.deepEqual((await (await request('/pacientes', 'GET', professional)).json()).data, []);
+    assert.equal((await request(`/pacientes/${own.id}`, 'GET', professional)).status, 200);
+    assert.deepEqual((await (await request('/pacientes', 'GET', professional)).json()).data.map((item: { id: string }) => item.id), [own.id]);
     assert.equal((await request(`/pacientes/${own.id}`, 'GET', patient)).status, 200);
     assert.equal((await request('/pacientes?activo=incorrecto', 'GET', admin)).status, 400);
     assert.equal((await request('/pacientes/no-es-uuid', 'GET', admin)).status, 400);
@@ -48,6 +48,7 @@ test('pacientes mock comparte identidad, aplica permisos y modifica solo memoria
     });
     assert.equal(registration.status, 201);
     const registered = (await registration.json()).data;
+    assert.equal((await request(`/pacientes/${registered.paciente.id}`, 'GET', professional)).status, 404);
     const ana = await login('ana@ejemplo.invalid');
     assert.equal((await request(`/pacientes/${registered.paciente.id}`, 'GET', patient)).status, 404);
     assert.equal((await request(`/pacientes/${own.id}`, 'PATCH', ana, { fecha_nacimiento: null })).status, 404);

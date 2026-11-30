@@ -29,6 +29,19 @@ export type MockTurno = {
   actualizado_en: Date;
 };
 
+export const demoTurnoId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+export function createMockTurnosState(): MockTurno[] {
+  const inicio = new Date('2020-01-06T12:00:00.000Z');
+  const fin = new Date('2020-01-06T12:30:00.000Z');
+  return [{
+    id: demoTurnoId, paciente_id: '44444444-4444-4444-8444-444444444444',
+    profesional_id: '99999999-9999-4999-8999-999999999999',
+    inicio, fin, estado: 'atendido', version: 2, cancelado_en: null,
+    creado_en: inicio, actualizado_en: fin,
+  }];
+}
+
 export function createMockTurnosRouter(
   state: MockState,
   catalogos: ReturnType<typeof createMockCatalogState>,
