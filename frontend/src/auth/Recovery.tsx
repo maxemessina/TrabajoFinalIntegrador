@@ -27,7 +27,7 @@ export function Recovery() {
   return (
     <section className="content">
       <h1>Recuperar contraseña</h1>
-      <p>Ingresá tu correo para solicitar instrucciones. El envío de correo está pendiente para la entrega final.</p>
+      <p>Ingresá tu correo para solicitar instrucciones. En el prototipo la solicitud es simulada: el mock no envía correos ni entrega un token para restablecer la contraseña.</p>
       {message ? <p role="status">{message}</p> : (
         <form className="form" onSubmit={handleSubmit}>
           <label htmlFor="recuperacion-email">Correo electrónico</label>

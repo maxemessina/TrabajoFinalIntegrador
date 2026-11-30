@@ -24,7 +24,7 @@ Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rut
 
 ## Estado y siguientes bloques
 
-La API mock aislada de PGSI-29 está en desarrollo: permite registrarse, iniciar sesión, solicitar recuperación y consultar y editar el perfil con cuentas ficticias; también simula las rutas de usuarios, pacientes, catálogos, profesionales, agenda, disponibilidad, turnos, fichas y métricas. El tráfico usa eventos ficticios fijos, no visitas reales. No entrega correos ni tokens de recuperación al frontend, por lo que el restablecimiento solo puede probarse por ahora con un adaptador inyectado en las pruebas del backend. El backend en modo PostgreSQL puede escribir en la base y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
+La API mock aislada de PGSI-29 permite registrarse, iniciar sesión, solicitar recuperación y consultar y editar el perfil con cuentas ficticias; también simula las rutas de usuarios, pacientes, catálogos, profesionales, agenda, disponibilidad, turnos, fichas y métricas. El tráfico usa eventos ficticios fijos, no visitas reales. No entrega correos ni tokens de recuperación al frontend, por lo que el restablecimiento exitoso solo puede probarse por ahora con un adaptador inyectado en las pruebas del backend. El backend en modo PostgreSQL puede escribir en la base y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
 
 Activar el perfil mock como indica el [README del backend](../backend/README.md), copiar `frontend/sample.env` a `frontend/.env` y completar `VITE_API_BASE_URL` con la URL base de esa API, incluido `/api/v1`; reiniciar Vite. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
 
@@ -32,4 +32,6 @@ El cliente usa el [contrato compartido](../docs/contrato-api.md): `POST /auth/lo
 
 Inicio ofrece accesos existentes y muestra, sin enlaces, módulos pendientes según los roles de la última respuesta de identidad. Un usuario con varios roles ve la unión de sus áreas; el administrador no recibe acceso clínico o a turnos por ese rol. La navegación y el guard de sesión son ayudas de interfaz, no reemplazan la autorización de la API. No hay rutas de módulos protegidas por rol hasta que esos módulos se implementen.
 
-En PGSI-13 quedan pendientes la integración y verificación con PGSI-29. Las pantallas de directorio y administración corresponden a Priscila; agenda, turnos e historial, a Valentina. No se consideran implementadas ni integradas.
+Para verificar la integración de identidad, instalar también las dependencias del backend y ejecutar `npm run test:mock` desde `frontend/`. La prueba inicia una instancia HTTP mock aislada en un puerto libre, sin leer `.env` ni conectarse a PostgreSQL. Se verificaron además los flujos navegables con el servidor configurado con `API_MODE=mock`; no se ha verificado el restablecimiento exitoso desde el navegador por la limitación indicada.
+
+Las pantallas de directorio y administración corresponden a Priscila; agenda, turnos e historial, a Valentina. No se consideran implementadas ni integradas.

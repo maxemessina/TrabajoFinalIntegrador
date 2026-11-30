@@ -45,7 +45,7 @@ function Home() {
         <p className="eyebrow">Trabajo Final Integrador · Grupo 28</p>
         <h1>Portal de Gestión para Profesionales de la Salud</h1>
         <p>Un espacio para conectar pacientes y profesionales y acompañar la gestión de turnos.</p>
-        <p className="notice">Estamos construyendo el prototipo. La API mock y los módulos todavía no están integrados.</p>
+        <p className="notice">Estamos construyendo el prototipo. Los flujos de identidad requieren configurar la API mock; los módulos siguen en desarrollo.</p>
       </section>
       <section className="home-section" aria-labelledby="access-heading">
         <h2 id="access-heading">Accesos rápidos</h2>
@@ -89,7 +89,7 @@ function Prototype() {
       <p className="eyebrow">Estado del proyecto</p>
       <h1>Sobre el prototipo</h1>
       <p>La entrega prevista es una aplicación navegable conectada a una API con datos ficticios, sin escrituras en PostgreSQL.</p>
-      <p>La API mock y los módulos de pacientes, profesionales y turnos están pendientes de integración. El inicio de sesión requiere configurar una API compatible.</p>
+      <p>Los flujos de identidad pueden utilizar la API mock configurada. Los módulos de pacientes, profesionales y turnos siguen pendientes de integración.</p>
       <Link to="/">Volver al inicio</Link>
     </section>
   )

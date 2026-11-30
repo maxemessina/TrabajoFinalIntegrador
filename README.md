@@ -12,7 +12,7 @@ Portal para buscar profesionales por zona y especialidad, gestionar turnos y aco
 - `postman/`: colecciones parciales de pruebas de la API; falta consolidar la colección del prototipo.
 - [DER.md](docs/DER.md): propuesta de modelo de datos para PostgreSQL.
 
-El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend cuenta con una base navegable y flujos iniciales de sesión y perfil; la integración con la API mock está pendiente. El backend existente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
+El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend cuenta con una base navegable y flujos de identidad verificados con la API mock, salvo el restablecimiento exitoso desde el navegador; los módulos de entidades siguen pendientes. El backend persistente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
 
 ## Alcance por entrega
 
@@ -25,7 +25,7 @@ El repositorio es público: utilizar únicamente datos ficticios y no versionar 
 
 ## Preparación local
 
-1. Instalar Git. Para desarrollar los componentes se necesitarán Node.js con npm y PostgreSQL.
+1. Instalar Git y Node.js con npm. PostgreSQL solo es necesario para el backend persistente, no para el prototipo mock.
 2. Clonar el repositorio y entrar en él:
 
    ```sh
