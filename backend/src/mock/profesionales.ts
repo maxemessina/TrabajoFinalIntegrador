@@ -15,17 +15,16 @@ type MockTrabajo = ReturnType<typeof parseTrabajoCreate> & {
   creado_en: Date;
   actualizado_en: Date;
 };
-type MockProfesional = ReturnType<typeof parseProfesionalCreate> & {
+export type MockProfesional = ReturnType<typeof parseProfesionalCreate> & {
   id: string;
   creado_en: Date;
   actualizado_en: Date;
   trabajos: MockTrabajo[];
 };
 
-export function createMockProfesionalesRouter(state: MockState, catalogos: ReturnType<typeof createMockCatalogState>) {
-  const router = Router();
+export function createMockProfesionalesState(): MockProfesional[] {
   const now = new Date();
-  const profesionales: MockProfesional[] = [{
+  return [{
     id: '99999999-9999-4999-8999-999999999999',
     usuario_id: '22222222-2222-4222-8222-222222222222',
     zona_id: '55555555-5555-4555-8555-555555555555',
@@ -35,6 +34,14 @@ export function createMockProfesionalesRouter(state: MockState, catalogos: Retur
     zona_horaria: 'America/Argentina/Buenos_Aires', duracion_consulta_min: 30,
     visible: true, creado_en: now, actualizado_en: now, trabajos: [],
   }];
+}
+
+export function createMockProfesionalesRouter(
+  state: MockState,
+  catalogos: ReturnType<typeof createMockCatalogState>,
+  profesionales: MockProfesional[],
+) {
+  const router = Router();
 
   function accountFor(profesional: MockProfesional): MockAccount {
     const account = state.accounts.find((item) => item.user.id === profesional.usuario_id);

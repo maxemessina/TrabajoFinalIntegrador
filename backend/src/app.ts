@@ -21,7 +21,8 @@ import { createMetricasRouter, createUnavailableMetricasRouter,} from './routes/
 import { createMockAuthRouter, createMockState } from './mock/auth.ts';
 import { createMockPacientesRouter } from './mock/pacientes.ts';
 import { createMockCatalogosRouter, createMockCatalogState } from './mock/catalogos.ts';
-import { createMockProfesionalesRouter } from './mock/profesionales.ts';
+import { createMockProfesionalesRouter, createMockProfesionalesState } from './mock/profesionales.ts';
+import { createMockAgendaRouter, createMockAgendaState } from './mock/agenda.ts';
 
 export function createApp(
   config: Pick<AppConfig, 'corsOrigin'>,
@@ -60,10 +61,13 @@ export function createApp(
     if (mode === 'mock') {
       const mockState = createMockState();
       const catalogos = createMockCatalogState();
+      const profesionales = createMockProfesionalesState();
+      const agenda = createMockAgendaState();
       app.use('/api/v1', createMockAuthRouter(undefined, mockState));
       app.use('/api/v1', createMockPacientesRouter(mockState));
       app.use('/api/v1', createMockCatalogosRouter(mockState, catalogos));
-      app.use('/api/v1', createMockProfesionalesRouter(mockState, catalogos));
+      app.use('/api/v1', createMockProfesionalesRouter(mockState, catalogos, profesionales));
+      app.use('/api/v1', createMockAgendaRouter(mockState, profesionales, agenda));
     }
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
