@@ -1,6 +1,6 @@
 # Backend
 
-API con Node.js, TypeScript, Express y Sequelize. Incluye persistencia PostgreSQL, autenticación, recursos de dominio y un seed demo opcional. El perfil mock sin escrituras para el prototipo está en desarrollo en PGSI-29.
+API con Node.js, TypeScript, Express y Sequelize. Incluye persistencia PostgreSQL, autenticación, recursos de dominio y un seed demo opcional. El prototipo dispone de un perfil mock aislado sin escrituras en PostgreSQL.
 
 ## Arquitectura inicial
 
@@ -47,11 +47,11 @@ npm run dev
 
 En modo `database`, sin `DATABASE_URL`, el servidor solo ofrece health; las rutas de dominio responden `503 SERVICE_UNAVAILABLE`. Esto no es el perfil mock. Para habilitar la API con persistencia, completar `DATABASE_URL` y `JWT_SECRET`, ejecutar `npm run db:migrate` desde `backend/` y luego iniciar la API. El servidor comprueba la conexión al arrancar.
 
-### Perfil mock del prototipo (parcial)
+### Perfil mock del prototipo
 
 El `sample.env` de la raíz configura `API_MODE=mock` y deja `DATABASE_URL` vacía. El servidor rechaza el arranque si ambas están configuradas; no se conecta a PostgreSQL ni requiere `JWT_SECRET`. Iniciar con `npm run dev`. Para conectar el frontend, copiar también `frontend/sample.env` a `frontend/.env` y seguir las instrucciones de arranque del frontend.
 
-Para publicar el prototipo, compilar con `npm run build` e iniciar con `npm run start:mock`: este comando exige explícitamente `API_MODE=mock` y rechaza una base configurada. Consultar la [guía de preparación del despliegue](../docs/despliegue-prototipo.md).
+Para publicar el prototipo, compilar con `npm run build` e iniciar con `npm run start:mock`: este comando exige explícitamente `API_MODE=mock` y rechaza una base configurada. Consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 
 Por ahora funcionan registro, inicio de sesión, solicitud de recuperación, restablecimiento, consulta/edición del perfil y las rutas de usuarios, pacientes, catálogos, profesionales con sus trabajos, agenda, disponibilidad, turnos, fichas con notas y métricas. Ausentismo y ocupación se calculan sobre el estado ficticio en memoria; tráfico usa dos eventos ficticios fechados al iniciar cada instancia y no registra visitas reales. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
 
@@ -88,7 +88,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 
 Guardar el resultado solo en `.env` como `JWT_SECRET`; no usar el valor vacío de `sample.env`, una contraseña humana ni el mismo secreto en distintos entornos.
 
-## Conexión a PostgreSQL
+## Conexión a PostgreSQL (en desarrollo para entrega final)
 
 Instalar PostgreSQL 13 o superior con soporte ICU y la extensión `btree_gist` disponible, y crear una base local vacía con un usuario autorizado para crear tablas, índices y la extensión. La migración de catálogos requiere la intercalación `und-x-icu`, disponible en instalaciones PostgreSQL con ICU. En el `.env` de la raíz, completar `DATABASE_URL` con una URL `postgres://` o `postgresql://` que incluya host y nombre de base. Ejemplo de formato, con marcadores que deben reemplazarse localmente:
 
@@ -136,7 +136,7 @@ La duodécima migración crea `notas_clinicas`. Sus columnas técnicas `paciente
 
 Agregar futuras migraciones a `src/database/migrations/` y registrarlas al final de la lista en `src/database/migrator.ts`, con nombres crecientes y únicos. No modificar ni renombrar migraciones ya aplicadas: agregar otra. No usar `sequelize.sync()` para crear el esquema de la aplicación. `defineModels` inicializa los modelos y sus asociaciones para una conexión Sequelize; las respuestas nunca deben exponer `password_hash`.
 
-## Autenticación con PostgreSQL
+## Autenticación con PostgreSQL (en desarrollo para entrega final)
 
 PGSI-5 implementa `POST /api/v1/auth/registro`, `POST /api/v1/auth/login`, `POST /api/v1/auth/recuperacion`, `POST /api/v1/auth/restablecimiento`, `GET /api/v1/me` y `PATCH /api/v1/me`, según el contrato. El registro público crea solo el rol paciente y el perfil correspondiente dentro de una transacción; no puede autoasignarse roles profesionales o administrador. Los cuerpos rechazan campos desconocidos.
 
@@ -156,7 +156,7 @@ La baja lógica solo puede realizarla un administrador: conserva el perfil y su 
 
 Para producción, configurar una conexión cifrada y certificados verificados de acuerdo con el proveedor PostgreSQL antes de desplegar; no desactivar la verificación de certificados. La configuración de despliegue se completará en PGSI-20.
 
-## Notificaciones (PGSI-12, en desarrollo)
+## Notificaciones (en desarrollo para entrega final)
 
 Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio 24 horas antes. Por ahora se omite el recordatorio cuando restan 24 horas o menos; esta política es provisional. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
 

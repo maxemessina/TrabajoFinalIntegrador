@@ -23,7 +23,7 @@ npm test
 
 Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rutas de la aplicación que no correspondan a archivos estáticos. `npm run preview` permite revisar localmente el build.
 
-Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [guía de preparación del despliegue](../docs/despliegue-prototipo.md).
+Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 
 ## Módulos disponibles y modo prototipo
 
