@@ -5,6 +5,8 @@ import { Recovery, ResetPassword } from './auth/Recovery'
 import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
 import { getPendingAreas } from './navigation/pending-areas'
+import { MisTurnos } from './features/turnos/MisTurnos'
+import { Agenda } from './features/agenda/Agenda'
 
 function Layout() {
   const { session, signOut } = useSession()
@@ -21,6 +23,12 @@ function Layout() {
               <>
                 <NavLink to="/perfil">Mi perfil</NavLink>
                 <button className="nav-button" onClick={() => signOut()}>Cerrar sesión</button>
+                {session.user.roles.some((role) => role === 'paciente' || role === 'profesional') && (
+  <NavLink to="/mis-turnos">Mis turnos</NavLink>
+)}
+                {session?.user.roles.includes('profesional') && (
+  <NavLink to="/agenda">Mi agenda</NavLink>
+)}
               </>
             ) : <NavLink to="/login">Iniciar sesión</NavLink>}
           </nav>
@@ -107,8 +115,23 @@ function NotFound() {
 
 function ProtectedRoute() {
   const { session } = useSession()
-  return session ? <Outlet /> : <Navigate to="/login" replace />
+  return session ? <Outlet /> : <Navigate to="/login" replace /> 
+  
 }
+function RoleProtectedRoute({
+  roles,
+}: {
+  roles: ('paciente' | 'profesional' | 'administrador')[]
+}) {
+  const { session } = useSession()
+
+  if (!session) return <Navigate to="/login" replace />
+
+  const hasAccess = roles.some((role) => session.user.roles.includes(role))
+
+  return hasAccess ? <Outlet /> : <Navigate to="/" replace />
+}
+
 
 export default function App() {
   return (
@@ -120,11 +143,26 @@ export default function App() {
         <Route path="registro" element={<Register />} />
         <Route path="recuperar" element={<Recovery />} />
         <Route path="restablecer" element={<ResetPassword />} />
+
         <Route element={<ProtectedRoute />}>
           <Route path="perfil" element={<Profile />} />
+
+          <Route
+            element={
+              <RoleProtectedRoute roles={['paciente', 'profesional']} />
+            }
+          >
+            <Route path="mis-turnos" element={<MisTurnos />} />
+          </Route>
         </Route>
+        <Route element={<RoleProtectedRoute roles={['profesional']} />}>
+  <Route path="/agenda" element={<Agenda />} />
+</Route>
+
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   )
 }
+
+

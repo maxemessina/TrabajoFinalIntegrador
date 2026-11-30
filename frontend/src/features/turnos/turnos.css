@@ -1,0 +1,177 @@
+
+.mis-turnos {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.mis-turnos-heading {
+  margin-bottom: 0.5rem;
+}
+
+.mis-turnos-heading h1 {
+  margin: 0.35rem 0;
+}
+
+.mis-turnos-heading > p:last-child {
+  color: #53636d;
+  margin-top: 0.5rem;
+}
+
+.turnos-filtros {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 320px;
+}
+
+.turnos-filtros label {
+  font-weight: 600;
+  color: #263b46;
+}
+
+.turnos-filtros select {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #cbd5da;
+  border-radius: 8px;
+  background: #fff;
+  color: #263b46;
+  font: inherit;
+}
+
+.turnos-filtros select:focus-visible {
+  outline: 3px solid #9bcbd0;
+  outline-offset: 2px;
+}
+
+.turnos-lista {
+  display: grid;
+  gap: 1rem;
+}
+
+.turno-card {
+  padding: 1.25rem;
+  border: 1px solid #dce4e8;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(28 55 68 / 5%);
+}
+
+.turno-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.turno-fecha {
+  margin: 0;
+  color: #263b46;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.turno-horario {
+  margin: 0.4rem 0 0;
+  color: #53636d;
+}
+
+.turno-estado {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.turno-estado-reservado {
+  background: #e3f0fa;
+  color: #245b83;
+}
+
+.turno-estado-cancelado {
+  background: #fbe8e8;
+  color: #9a3434;
+}
+
+.turno-estado-atendido {
+  background: #e4f3eb;
+  color: #286644;
+}
+
+.turno-estado-ausente {
+  background: #fff1dc;
+  color: #8a5a19;
+}
+
+.turno-card-details {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #edf0f2;
+}
+
+.turno-card-details p {
+  margin: 0;
+  color: #53636d;
+  overflow-wrap: anywhere;
+}
+
+.turno-card-details strong {
+  color: #263b46;
+}
+
+.turnos-vacio,
+.turnos-error {
+  padding: 1.5rem;
+  border: 1px solid #dce4e8;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.turnos-vacio h2 {
+  margin-top: 0;
+  color: #263b46;
+}
+
+.turnos-vacio p,
+.turnos-error p {
+  color: #53636d;
+}
+
+.turnos-paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.turnos-paginacion span {
+  color: #53636d;
+  font-size: 0.9rem;
+}
+
+.turnos-paginacion button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.turnos-error .button {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 600px) {
+  .turno-card-header {
+    flex-direction: column;
+  }
+
+  .turnos-paginacion {
+    gap: 0.6rem;
+  }
+}
