@@ -81,3 +81,22 @@ test('respuestas HTTP respetan estados, Location y forma de error', async () => 
   assert.equal(deniedBody.error.code, 'UNAUTHENTICATED')
   assert.equal(typeof deniedBody.error.message, 'string')
 })
+
+test('el frontend completa recuperación y cambio de contraseña con el buzón mock', async () => {
+  const auth = createAuthApi(createApiClient(base))
+  const email = 'recuperacion-frontend@ejemplo.invalid'
+  await auth.register({
+    nombre: 'Recuperación', apellido: 'Frontend', email, password: 'ClaveFicticia1',
+  })
+  const message = await auth.requestRecovery(email)
+  assert.match(message, /Si la cuenta existe/)
+  const delivery = await auth.getMockRecoveryEmail(email)
+  assert.ok(Date.parse(delivery.expires_at) > Date.now())
+
+  assert.match(await auth.resetPassword(delivery.token, 'NuevaClave123'), /se restableció/)
+  await assert.rejects(auth.resetPassword(delivery.token, 'OtraClave123'), (error) =>
+    error instanceof ApiError && error.status === 400 && error.code === 'VALIDATION_ERROR')
+  await assert.rejects(auth.login(email, 'ClaveFicticia1'), (error) =>
+    error instanceof ApiError && error.status === 401)
+  assert.equal((await auth.login(email, 'NuevaClave123')).usuario.email, email)
+})

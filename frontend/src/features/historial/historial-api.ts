@@ -83,11 +83,11 @@ function requireData<T>(response: T | null, message: string): T {
   return response
 }
 
-export async function getFichas(token: string): Promise<Ficha[]> {
+export async function getFichas(token: string, signal?: AbortSignal): Promise<Ficha[]> {
   const response = await api.request(
     '/fichas',
     isFichaList,
-    { token },
+    { token, signal },
   )
 
   return requireData(
@@ -119,11 +119,12 @@ export async function crearFicha(
 export async function getNotas(
   token: string,
   fichaId: string,
+  signal?: AbortSignal,
 ): Promise<Nota[]> {
   const response = await api.request(
     `/fichas/${encodeURIComponent(fichaId)}/notas`,
     isNotaList,
-    { token },
+    { token, signal },
   )
 
   return requireData(

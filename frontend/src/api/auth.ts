@@ -1,4 +1,6 @@
 import { api, ApiError, createApiClient, isRecord } from './client.ts'
+import { isPatient } from './patients.ts'
+import type { Patient } from './patients.ts'
 
 export type Role = 'paciente' | 'profesional' | 'administrador'
 
@@ -14,7 +16,7 @@ export type User = {
   actualizado_en: string
 }
 
-function isUser(value: unknown): value is User {
+export function isUser(value: unknown): value is User {
   return isRecord(value) &&
     typeof value.id === 'string' &&
     typeof value.nombre === 'string' &&
@@ -47,17 +49,6 @@ function isUserResponse(value: unknown): value is UserResponse {
 
 export type ProfileChanges = { nombre?: string; apellido?: string; telefono?: string | null }
 
-type Patient = {
-  id: string
-  usuario_id: string
-  nombre: string
-  apellido: string
-  fecha_nacimiento: string | null
-  activo: boolean
-  creado_en: string
-  actualizado_en: string
-}
-
 type Registration = {
   nombre: string
   apellido: string
@@ -70,19 +61,21 @@ type Registration = {
 type RegistrationResponse = { data: { usuario: User; paciente: Patient } }
 function isRegistrationResponse(value: unknown): value is RegistrationResponse {
   if (!isRecord(value) || !isRecord(value.data) || !isUser(value.data.usuario)) return false
-  const patient = value.data.paciente
-  return isRecord(patient) &&
-    typeof patient.id === 'string' && typeof patient.usuario_id === 'string' &&
-    typeof patient.nombre === 'string' && typeof patient.apellido === 'string' &&
-    (typeof patient.fecha_nacimiento === 'string' || patient.fecha_nacimiento === null) &&
-    typeof patient.activo === 'boolean' &&
-    typeof patient.creado_en === 'string' && typeof patient.actualizado_en === 'string'
+  return isPatient(value.data.paciente)
 }
 
 type MessageResponse = { data: { message: string } }
 function isMessageResponse(value: unknown): value is MessageResponse {
   return isRecord(value) && isRecord(value.data) &&
     typeof value.data.message === 'string' && value.data.message.trim().length > 0
+}
+
+type MockRecoveryEmailResponse = { data: { token: string; expires_at: string } }
+function isMockRecoveryEmailResponse(value: unknown): value is MockRecoveryEmailResponse {
+  if (!isRecord(value) || !isRecord(value.data)) return false
+  const { token, expires_at: expiresAt } = value.data
+  return typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token) &&
+    typeof expiresAt === 'string' && Number.isFinite(Date.parse(expiresAt))
 }
 
 function requireResponse<T>(response: T | null): T {
@@ -120,6 +113,13 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
       })
       return requireResponse(response).data.message
     },
+    async getMockRecoveryEmail(email: string) {
+      const response = await client.request(
+        `/mock/buzon/recuperacion?email=${encodeURIComponent(email)}`,
+        isMockRecoveryEmailResponse,
+      )
+      return requireResponse(response).data
+    },
     async resetPassword(token: string, password: string) {
       const response = await client.request('/auth/restablecimiento', isMessageResponse, {
         method: 'POST', body: { token, password },
@@ -129,4 +129,6 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
   }
 }
 
-export const { login, getMe, updateMe, register, requestRecovery, resetPassword } = createAuthApi(api)
+export const {
+  login, getMe, updateMe, register, requestRecovery, getMockRecoveryEmail, resetPassword,
+} = createAuthApi(api)

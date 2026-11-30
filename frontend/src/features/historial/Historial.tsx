@@ -27,18 +27,13 @@ export default function Historial() {
   const [mensaje, setMensaje] = useState('')
 
   const cargarFichas = useCallback(async () => {
-    if (!token) {
-      setCargando(false)
-      return
-    }
-
-    setCargando(true)
-    setError('')
+    if (!token) return
 
     try {
       const resultado = await getFichas(token)
 
       setFichas(resultado)
+      setError('')
 
       if (
         resultado.length > 0 &&
@@ -63,15 +58,12 @@ export default function Historial() {
   }, [token, fichaSeleccionada])
 
   const cargarNotas = useCallback(async () => {
-    if (!token || !fichaSeleccionada) {
-      setNotas([])
-      return
-    }
+    if (!token || !fichaSeleccionada) return
 
     try {
-      setError('')
       const resultado = await getNotas(token, fichaSeleccionada)
       setNotas(resultado)
+      setError('')
     } catch (e) {
       setError(
         e instanceof Error
@@ -82,12 +74,52 @@ export default function Historial() {
   }, [token, fichaSeleccionada])
 
   useEffect(() => {
-    void cargarFichas()
-  }, [cargarFichas])
+    const accessToken = token
+    if (!accessToken) return
+    const controller = new AbortController()
+    void getFichas(accessToken, controller.signal)
+      .then((resultado) => {
+        if (controller.signal.aborted) return
+        setFichas(resultado)
+        setError('')
+        setFichaSeleccionada((actual) => {
+          if (resultado.length === 0) return ''
+          const primera = resultado[0]
+          if (!primera) return ''
+          return resultado.some((ficha) => ficha.id === actual) ? actual : primera.id
+        })
+        if (resultado.length === 0) setNotas([])
+      })
+      .catch((e: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(e instanceof Error ? e.message : 'No se pudieron cargar las fichas.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCargando(false)
+      })
+
+    return () => controller.abort()
+  }, [token])
 
   useEffect(() => {
-    void cargarNotas()
-  }, [cargarNotas])
+    const accessToken = token
+    if (!accessToken || !fichaSeleccionada) return
+    const controller = new AbortController()
+    void getNotas(accessToken, fichaSeleccionada, controller.signal)
+      .then((resultado) => {
+        if (controller.signal.aborted) return
+        setNotas(resultado)
+        setError('')
+      })
+      .catch((e: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(e instanceof Error ? e.message : 'No se pudieron cargar las notas.')
+        }
+      })
+
+    return () => controller.abort()
+  }, [token, fichaSeleccionada])
 
   async function agregarFicha(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -104,6 +136,7 @@ export default function Historial() {
       setMensaje('Ficha creada correctamente.')
 
       await cargarFichas()
+      setNotas([])
       setFichaSeleccionada(nueva.id)
     } catch (e) {
       setError(
@@ -204,7 +237,10 @@ export default function Historial() {
 
             <select
               value={fichaSeleccionada}
-              onChange={(e) => setFichaSeleccionada(e.target.value)}
+              onChange={(e) => {
+                setNotas([])
+                setFichaSeleccionada(e.target.value)
+              }}
             >
               {fichas.map((ficha) => (
                 <option key={ficha.id} value={ficha.id}>

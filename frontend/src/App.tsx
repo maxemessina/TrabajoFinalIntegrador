@@ -15,6 +15,9 @@ import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
 
 import { getPendingAreas } from './navigation/pending-areas'
+import { PatientList } from './patients/PatientList'
+import { PatientDetail } from './patients/PatientDetail'
+import { PatientCreate } from './patients/PatientCreate'
 
 import { MisTurnos } from './features/turnos/MisTurnos'
 import { Agenda } from './features/agenda/Agenda'
@@ -51,6 +54,10 @@ function Layout() {
                   Mi perfil
                 </NavLink>
 
+                <NavLink to="/pacientes">
+                  Pacientes
+                </NavLink>
+
                 <button
                   className="nav-button"
                   onClick={() => signOut()}
@@ -81,6 +88,7 @@ function Layout() {
                     </NavLink>
                   </>
                 )}
+
               </>
             ) : (
               <NavLink to="/login">
@@ -124,7 +132,7 @@ function Home() {
         </p>
 
         <p className="notice">
-          Estamos construyendo el prototipo. Los flujos de identidad requieren configurar la API mock; los módulos siguen en desarrollo.
+          Estamos construyendo el prototipo. Los flujos de identidad requieren configurar la API mock; el directorio y la administración siguen en desarrollo.
         </p>
       </section>
 
@@ -140,12 +148,10 @@ function Home() {
             </p>
 
             <ul className="quick-links">
-              <li>
-                <Link to="/perfil">Mi perfil</Link>
-              </li>
-              <li>
-                <Link to="/prototipo">Estado del prototipo</Link>
-              </li>
+              <li><Link to="/perfil">Mi perfil</Link></li>
+              {session.user.roles.some((role) => ['paciente', 'profesional', 'administrador'].includes(role)) &&
+                <li><Link to="/pacientes">Listado de pacientes</Link></li>}
+              <li><Link to="/prototipo">Estado del prototipo</Link></li>
             </ul>
           </>
         ) : (
@@ -197,15 +203,8 @@ function Prototype() {
       </p>
 
       <h1>Sobre el prototipo</h1>
-
-      <p>
-        La entrega prevista es una aplicación navegable conectada a una API con datos ficticios, sin escrituras en PostgreSQL.
-      </p>
-
-      <p>
-        Los flujos de identidad pueden utilizar la API mock configurada. Los módulos de pacientes, profesionales y turnos siguen pendientes de integración.
-      </p>
-
+      <p>La entrega prevista es una aplicación navegable conectada a una API con datos ficticios, sin escrituras en PostgreSQL.</p>
+      <p>Los módulos de identidad, pacientes y turnos están conectados a la API mock. Agenda, disponibilidad e historial también usan datos simulados; el directorio público y las funciones de administración y reportes siguen pendientes.</p>
       <Link to="/">Volver al inicio</Link>
     </section>
   )
@@ -265,6 +264,9 @@ export default function App() {
         {/* Rutas para cualquier usuario autenticado */}
         <Route element={<ProtectedRoute />}>
           <Route path="perfil" element={<Profile />} />
+          <Route path="pacientes" element={<PatientList />} />
+          <Route path="pacientes/nuevo" element={<PatientCreate />} />
+          <Route path="pacientes/:id" element={<PatientDetail />} />
 
           {/* Turnos: paciente y profesional */}
           <Route element={

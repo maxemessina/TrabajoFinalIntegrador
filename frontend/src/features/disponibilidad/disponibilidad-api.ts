@@ -95,11 +95,11 @@ function requireData<T>(response: T | null, message: string): T {
   return response
 }
 
-export async function getHorarios(token: string): Promise<Horario[]> {
+export async function getHorarios(token: string, signal?: AbortSignal): Promise<Horario[]> {
   const response = await api.request(
     `${base}/horarios`,
     isHorarioList,
-    { token },
+    { token, signal },
   )
 
   return requireData(
@@ -108,11 +108,11 @@ export async function getHorarios(token: string): Promise<Horario[]> {
   ).data
 }
 
-export async function getBloqueos(token: string): Promise<Bloqueo[]> {
+export async function getBloqueos(token: string, signal?: AbortSignal): Promise<Bloqueo[]> {
   const response = await api.request(
     `${base}/bloqueos`,
     isBloqueoList,
-    { token },
+    { token, signal },
   )
 
   return requireData(

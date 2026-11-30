@@ -52,13 +52,7 @@ export default function Disponibilidad() {
   const [motivo, setMotivo] = useState('')
 
   const cargar = useCallback(async () => {
-    if (!token) {
-      setCargando(false)
-      return
-    }
-
-    setCargando(true)
-    setError('')
+    if (!token) return
 
     try {
       const [listaHorarios, listaBloqueos] = await Promise.all([
@@ -68,6 +62,7 @@ export default function Disponibilidad() {
 
       setHorarios(listaHorarios)
       setBloqueos(listaBloqueos)
+      setError('')
     } catch (e) {
       setError(
         e instanceof Error
@@ -80,8 +75,33 @@ export default function Disponibilidad() {
   }, [token])
 
   useEffect(() => {
-    void cargar()
-  }, [cargar])
+    if (!token) return
+    let vigente = true
+    const controller = new AbortController()
+    void Promise.all([
+      getHorarios(token, controller.signal),
+      getBloqueos(token, controller.signal),
+    ])
+      .then(([listaHorarios, listaBloqueos]) => {
+        if (!vigente) return
+        setHorarios(listaHorarios)
+        setBloqueos(listaBloqueos)
+        setError('')
+      })
+      .catch((e: unknown) => {
+        if (vigente && !controller.signal.aborted) {
+          setError(e instanceof Error ? e.message : 'No se pudo cargar la disponibilidad.')
+        }
+      })
+      .finally(() => {
+        if (vigente) setCargando(false)
+      })
+
+    return () => {
+      vigente = false
+      controller.abort()
+    }
+  }, [token])
 
   async function guardarHorario(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -107,6 +127,7 @@ export default function Disponibilidad() {
       })
 
       setMensaje('Horario agregado correctamente.')
+      setCargando(true)
       await cargar()
     } catch (e) {
       setError(
@@ -126,6 +147,7 @@ export default function Disponibilidad() {
     try {
       await desactivarHorario(token, id)
       setMensaje('Horario desactivado correctamente.')
+      setCargando(true)
       await cargar()
     } catch (e) {
       setError(
@@ -164,6 +186,7 @@ export default function Disponibilidad() {
       setBloqueoHasta('')
       setMotivo('')
 
+      setCargando(true)
       await cargar()
     } catch (e) {
       setError(
@@ -183,6 +206,7 @@ export default function Disponibilidad() {
     try {
       await eliminarBloqueo(token, id)
       setMensaje('Bloqueo eliminado correctamente.')
+      setCargando(true)
       await cargar()
     } catch (e) {
       setError(
