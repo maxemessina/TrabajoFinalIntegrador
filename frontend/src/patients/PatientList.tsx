@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { patientsApi } from '../api/patients'
 import type { PatientListQuery } from '../api/patients'
 import { ApiError } from '../api/client'
@@ -54,7 +55,8 @@ export function PatientList() {
   return (
     <section className="content">
       <h1>Pacientes</h1>
-      <p>Se muestran los perfiles disponibles para tu sesión. El detalle y la gestión de pacientes siguen en desarrollo.</p>
+      <p>Se muestran los perfiles disponibles para tu sesión.</p>
+      {session?.user.roles.includes('administrador') && <Link className="button" to="/pacientes/nuevo">Dar de alta paciente</Link>}
       <form className="form" onSubmit={applyFilters}>
         <label htmlFor="patient-search">Buscar por nombre o apellido</label>
         <input id="patient-search" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -96,7 +98,7 @@ export function PatientList() {
             <ul className="patient-list">
               {state.result.data.map((patient) => (
                 <li key={patient.id}>
-                  <strong>{patient.apellido}, {patient.nombre}</strong>
+                  <strong><Link to={`/pacientes/${patient.id}`}>{patient.apellido}, {patient.nombre}</Link></strong>
                   <span>{patient.activo ? 'Activo' : 'Inactivo'}</span>
                   <span>Fecha de nacimiento: {patient.fecha_nacimiento ?? 'No informada'}</span>
                 </li>

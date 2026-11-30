@@ -6,6 +6,8 @@ import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
 import { getPendingAreas } from './navigation/pending-areas'
 import { PatientList } from './patients/PatientList'
+import { PatientDetail } from './patients/PatientDetail'
+import { PatientCreate } from './patients/PatientCreate'
 
 function Layout() {
   const { session, signOut } = useSession()
@@ -92,7 +94,7 @@ function Prototype() {
       <p className="eyebrow">Estado del proyecto</p>
       <h1>Sobre el prototipo</h1>
       <p>La entrega prevista es una aplicación navegable conectada a una API con datos ficticios, sin escrituras en PostgreSQL.</p>
-      <p>Los flujos de identidad y el listado de pacientes pueden utilizar la API mock configurada. El resto del módulo de pacientes y los módulos de profesionales y turnos siguen en desarrollo.</p>
+      <p>Los flujos de identidad y la gestión de pacientes pueden utilizar la API mock configurada. La exportación de pacientes y los módulos de profesionales y turnos siguen en desarrollo.</p>
       <Link to="/">Volver al inicio</Link>
     </section>
   )
@@ -126,6 +128,8 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="perfil" element={<Profile />} />
           <Route path="pacientes" element={<PatientList />} />
+          <Route path="pacientes/nuevo" element={<PatientCreate />} />
+          <Route path="pacientes/:id" element={<PatientDetail />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

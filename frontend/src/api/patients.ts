@@ -44,6 +44,16 @@ function isPatientListResponse(value: unknown): value is PatientListResponse {
     totalPages === Math.ceil(total / limit)
 }
 
+type PatientResponse = { data: Patient }
+function isPatientResponse(value: unknown): value is PatientResponse {
+  return isRecord(value) && isPatient(value.data)
+}
+
+function requirePatient(response: PatientResponse | null): Patient {
+  if (response === null) throw new ApiError('La API devolvió una respuesta inválida.', 'INVALID_RESPONSE', 204)
+  return response.data
+}
+
 export function createPatientsApi(client: ReturnType<typeof createApiClient>) {
   return {
     async list(token: string, query: PatientListQuery, signal?: AbortSignal) {
@@ -55,6 +65,27 @@ export function createPatientsApi(client: ReturnType<typeof createApiClient>) {
       const response = await client.request(`/pacientes?${params}`, isPatientListResponse, { token, signal })
       if (response === null) throw new ApiError('La API devolvió una respuesta inválida.', 'INVALID_RESPONSE', 204)
       return response
+    },
+    async get(token: string, id: string, signal?: AbortSignal) {
+      return requirePatient(await client.request(`/pacientes/${encodeURIComponent(id)}`, isPatientResponse, { token, signal }))
+    },
+    async create(token: string, usuarioId: string, fechaNacimiento?: string, signal?: AbortSignal) {
+      return requirePatient(await client.request('/pacientes', isPatientResponse, {
+        method: 'POST', token, body: { usuario_id: usuarioId, ...(fechaNacimiento ? { fecha_nacimiento: fechaNacimiento } : {}) }, signal,
+      }))
+    },
+    async updateBirthDate(token: string, id: string, fechaNacimiento: string | null, signal?: AbortSignal) {
+      return requirePatient(await client.request(`/pacientes/${encodeURIComponent(id)}`, isPatientResponse, {
+        method: 'PATCH', token, body: { fecha_nacimiento: fechaNacimiento }, signal,
+      }))
+    },
+    async remove(token: string, id: string, signal?: AbortSignal) {
+      await client.request(`/pacientes/${encodeURIComponent(id)}`, (value): value is never => {
+        void value
+        return false
+      }, {
+        method: 'DELETE', token, signal,
+      })
     },
   }
 }

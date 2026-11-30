@@ -16,7 +16,7 @@ export type User = {
   actualizado_en: string
 }
 
-function isUser(value: unknown): value is User {
+export function isUser(value: unknown): value is User {
   return isRecord(value) &&
     typeof value.id === 'string' &&
     typeof value.nombre === 'string' &&

@@ -9,8 +9,7 @@ type PendingArea = {
 const pendingAreas: readonly PendingArea[] = [
   { title: 'Directorio de profesionales', description: 'Búsqueda y consulta pública de profesionales.' },
   { title: 'Mis turnos', description: 'Consulta y gestión de los turnos propios.', roles: ['paciente', 'profesional'] },
-  { title: 'Mi perfil de paciente', description: 'Datos específicos del perfil de paciente.', roles: ['paciente'] },
-  { title: 'Gestión de pacientes', description: 'Detalle, edición, alta, baja y exportación de perfiles.', roles: ['profesional', 'administrador'] },
+  { title: 'Exportación de pacientes', description: 'Exportación de perfiles con los filtros aplicados.', roles: ['paciente', 'profesional', 'administrador'] },
   { title: 'Agenda e historial', description: 'Agenda propia y fichas del profesional.', roles: ['profesional'] },
   { title: 'Administración y reportes', description: 'Administración del portal y métricas.', roles: ['administrador'] },
 ]

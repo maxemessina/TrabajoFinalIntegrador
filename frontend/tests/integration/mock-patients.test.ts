@@ -5,6 +5,7 @@ import { createApp } from '../../../backend/src/app.ts'
 import { createApiClient, ApiError } from '../../src/api/client.ts'
 import { createAuthApi } from '../../src/api/auth.ts'
 import { createPatientsApi } from '../../src/api/patients.ts'
+import { createUsersApi } from '../../src/api/users.ts'
 import type { PatientListQuery } from '../../src/api/patients.ts'
 
 let server: Server
@@ -62,4 +63,57 @@ test('el cliente rechaza respuestas de listado inválidas', async () => {
   }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
   await assert.rejects(createPatientsApi(client).list('token', query), (error) =>
     error instanceof ApiError && error.code === 'INVALID_RESPONSE')
+})
+
+test('detalle, edición y baja respetan el contrato y el alcance de la sesión', async () => {
+  const client = createApiClient(base)
+  const auth = createAuthApi(client)
+  const patients = createPatientsApi(client)
+  const users = createUsersApi(client)
+  const admin = await auth.login('admin@ejemplo.invalid', 'Demo123456')
+  const registered = await users.createPatient(admin.access_token, {
+    nombre: 'Detalle', apellido: 'Prueba', email: 'detalle@ejemplo.invalid',
+    password: 'ClaveFicticia1', fecha_nacimiento: '1990-01-02',
+  })
+  await assert.rejects(users.createPatient(admin.access_token, {
+    nombre: 'Duplicado', apellido: 'Prueba', email: 'detalle@ejemplo.invalid', password: 'ClaveFicticia1',
+  }), (error) => error instanceof ApiError && error.status === 409)
+  const patient = await auth.login('detalle@ejemplo.invalid', 'ClaveFicticia1')
+  const patientList = await patients.list(patient.access_token, query)
+  const patientId = patientList.data[0]?.id
+  assert.ok(patientId)
+  assert.equal(registered.id, patient.usuario.id)
+  assert.equal((await patients.get(admin.access_token, patientId)).usuario_id, patient.usuario.id)
+  assert.equal((await patients.updateBirthDate(patient.access_token, patientId, null)).fecha_nacimiento, null)
+  await assert.rejects(patients.updateBirthDate(patient.access_token, patientId, '2999-01-01'), (error) =>
+    error instanceof ApiError && error.status === 400)
+  assert.equal((await users.updateName(admin.access_token, patient.usuario.id, { nombre: 'Nombre nuevo', apellido: 'Prueba' })).nombre, 'Nombre nuevo')
+  assert.equal((await patients.get(admin.access_token, patientId)).nombre, 'Nombre nuevo')
+  await assert.rejects(users.createPatient(patient.access_token, {
+    nombre: 'No', apellido: 'Permitido', email: 'denegado@ejemplo.invalid', password: 'ClaveFicticia1',
+  }), (error) => error instanceof ApiError && error.status === 403)
+  await assert.rejects(users.updateName(patient.access_token, patient.usuario.id, { nombre: 'No', apellido: 'Permitido' }), (error) =>
+    error instanceof ApiError && error.status === 403)
+  await assert.rejects(patients.remove(patient.access_token, patientId), (error) =>
+    error instanceof ApiError && error.status === 403)
+  await patients.remove(admin.access_token, patientId)
+  assert.equal((await patients.get(admin.access_token, patientId)).activo, false)
+  await assert.rejects(auth.login('detalle@ejemplo.invalid', 'ClaveFicticia1'), (error) =>
+    error instanceof ApiError && error.status === 401)
+})
+
+test('alta para usuario existente y reactivación conservan la fecha omitida', async () => {
+  const client = createApiClient(base)
+  const auth = createAuthApi(client)
+  const patients = createPatientsApi(client)
+  const admin = await auth.login('admin@ejemplo.invalid', 'Demo123456')
+  const professional = await auth.login('profesional@ejemplo.invalid', 'Demo123456')
+  const created = await patients.create(admin.access_token, professional.usuario.id, '1980-03-04')
+  await assert.rejects(patients.create(admin.access_token, professional.usuario.id), (error) =>
+    error instanceof ApiError && error.status === 409)
+  await patients.remove(admin.access_token, created.id)
+  const restored = await patients.create(admin.access_token, professional.usuario.id)
+  assert.equal(restored.id, created.id)
+  assert.equal(restored.fecha_nacimiento, '1980-03-04')
+  assert.equal(restored.activo, true)
 })
