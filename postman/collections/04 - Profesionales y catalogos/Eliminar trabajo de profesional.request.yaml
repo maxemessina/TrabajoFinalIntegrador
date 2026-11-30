@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos/{{trabajo_id}}
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+order: 38000

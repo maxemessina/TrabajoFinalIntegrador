@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/zonas
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+body:
+  type: json
+  content: "{\n  \"nombre\": \"Zona Postman {{$guid}}\",\n  \"provincia\": \"Buenos Aires\"\n}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const r = pm.response.json(); if (r.data?.id) pm.collectionVariables.set('zona_id', r.data.id);
+    language: text/javascript
+order: 5000

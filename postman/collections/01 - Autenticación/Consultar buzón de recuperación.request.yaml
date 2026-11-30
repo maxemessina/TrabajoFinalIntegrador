@@ -1,0 +1,6 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/mock/buzon/recuperacion?email=paciente@ejemplo.invalid
+method: GET
+queryParams:
+  email: paciente@ejemplo.invalid
+order: 7000

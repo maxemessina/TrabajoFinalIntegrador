@@ -1,0 +1,7 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos
+method: POST
+body:
+  type: json
+  content: "{\n  \"titulo\": \"Trabajo sin autorización\",\n  \"visible\": true\n}"
+order: 40000

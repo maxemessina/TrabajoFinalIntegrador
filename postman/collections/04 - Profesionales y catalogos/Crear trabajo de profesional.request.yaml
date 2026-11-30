@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+body:
+  type: json
+  content: "{\n  \"titulo\": \"Trabajo ficticio {{$guid}}\",\n  \"descripcion\": \"Descripción de prueba\",\n  \"visible\": true\n}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const r = pm.response.json(); if (r.data?.id) pm.collectionVariables.set('trabajo_id', r.data.id);
+    language: text/javascript
+order: 35000

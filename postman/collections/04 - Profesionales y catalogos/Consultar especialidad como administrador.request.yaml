@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/especialidades/77777777-7777-4777-8777-777777777777
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+order: 15000

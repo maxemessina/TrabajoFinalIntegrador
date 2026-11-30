@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/zonas/55555555-5555-4555-8555-555555555555
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+order: 4000

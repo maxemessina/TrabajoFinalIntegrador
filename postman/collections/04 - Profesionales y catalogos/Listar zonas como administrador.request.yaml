@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/zonas?activa=true&page=1&limit=10&sortBy=nombre&order=asc
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+order: 3000
