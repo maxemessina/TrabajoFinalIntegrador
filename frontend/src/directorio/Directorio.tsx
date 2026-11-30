@@ -2,271 +2,273 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  obtenerProfesionales,
-  obtenerZonas,
-  obtenerEspecialidades
+    obtenerProfesionales,
+    obtenerZonas,
+    obtenerEspecialidades
 } from '../api/profesionales'
 import type {
-  Profesional,
-  Catalogo,
-  Paginacion
+    Profesional,
+    Catalogo,
+    Paginacion
 } from '../api/profesionales'
 
 export function Directorio() {
-  const [profesionales, setProfesionales] = useState<Profesional[]>([])
-  const [zonas, setZonas] = useState<Catalogo[]>([])
-  const [especialidades, setEspecialidades] = useState<Catalogo[]>([])
+    const [profesionales, setProfesionales] = useState<Profesional[]>([])
+    const [zonas, setZonas] = useState<Catalogo[]>([])
+    const [especialidades, setEspecialidades] = useState<Catalogo[]>([])
 
-  const [busqueda, setBusqueda] = useState('')
-  const [zona, setZona] = useState('')
-  const [especialidad, setEspecialidad] = useState('')
-  const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
-  const [pagina, setPagina] = useState(1)
+    const [busqueda, setBusqueda] = useState('')
+    const [zona, setZona] = useState('')
+    const [especialidad, setEspecialidad] = useState('')
+    const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
+    const [pagina, setPagina] = useState(1)
 
-  const [meta, setMeta] = useState<Paginacion>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0
-  })
+    const [meta, setMeta] = useState<Paginacion>({
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0
+    })
 
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState('')
-  const [errorCatalogos, setErrorCatalogos] = useState('')
+    const [cargando, setCargando] = useState(true)
+    const [error, setError] = useState('')
+    const [errorCatalogos, setErrorCatalogos] = useState('')
 
-  useEffect(() => {
-    const controller = new AbortController()
+    useEffect(() => {
+        const controller = new AbortController()
 
-    Promise.all([
-      obtenerZonas(1, controller.signal),
-      obtenerEspecialidades(1, controller.signal)
-    ])
-      .then(([zonas, especialidades]) => {
-        if (controller.signal.aborted) return
-        setZonas(zonas?.data ?? [])
-        setEspecialidades(especialidades?.data ?? [])
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setErrorCatalogos('No se pudieron cargar los filtros.')
-        }
-      })
+        Promise.all([
+            obtenerZonas(1, controller.signal),
+            obtenerEspecialidades(1, controller.signal)
+        ])
+            .then(([zonas, especialidades]) => {
+                if (controller.signal.aborted) return
+                setZonas(zonas?.data ?? [])
+                setEspecialidades(especialidades?.data ?? [])
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setErrorCatalogos('No se pudieron cargar los filtros.')
+                }
+            })
 
-    return () => controller.abort()
-  }, [])
+        return () => controller.abort()
+    }, [])
 
-  useEffect(() => {
-    const controller = new AbortController()
+    useEffect(() => {
+        const controller = new AbortController()
 
-    obtenerProfesionales({
-      q: busqueda.trim(),
-      zona_id: zona,
-      especialidad_id: especialidad,
-      page: pagina,
-      limit: 10,
-      sortBy: 'apellido',
-      order: orden
-    }, controller.signal)
-      .then(resultado => {
-        if (controller.signal.aborted) return
+        obtenerProfesionales({
+            q: busqueda.trim(),
+            zona_id: zona,
+            especialidad_id: especialidad,
+            page: pagina,
+            limit: 10,
+            sortBy: 'apellido',
+            order: orden
+        }, controller.signal)
+            .then(resultado => {
+                if (controller.signal.aborted) return
 
-        setProfesionales(resultado?.data ?? [])
+                setProfesionales(resultado?.data ?? [])
 
-        if (resultado) {
-          setMeta(resultado.meta)
-        }
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) {
-          setError(
-            error instanceof Error
-              ? error.message
-              : 'No se pudieron cargar los profesionales.'
-          )
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setCargando(false)
-        }
-      })
+                if (resultado) {
+                    setMeta(resultado.meta)
+                }
+            })
+            .catch(error => {
+                if (!controller.signal.aborted) {
+                    setError(
+                        error instanceof Error
+                            ? error.message
+                            : 'No se pudieron cargar los profesionales.'
+                    )
+                }
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) {
+                    setCargando(false)
+                }
+            })
 
-    return () => controller.abort()
-  }, [busqueda, zona, especialidad, pagina, orden])
+        return () => controller.abort()
+    }, [busqueda, zona, especialidad, pagina, orden])
 
-  function prepararConsulta() {
-    setCargando(true)
-    setError('')
-  }
+    function prepararConsulta() {
+        setCargando(true)
+        setError('')
+    }
 
-  function limpiarFiltros() {
-    if (!busqueda && !zona && !especialidad &&
-        pagina === 1 && orden === 'asc') return
+    function limpiarFiltros() {
+        if (!busqueda && !zona && !especialidad &&
+            pagina === 1 && orden === 'asc') return
 
-    prepararConsulta()
-    setBusqueda('')
-    setZona('')
-    setEspecialidad('')
-    setOrden('asc')
-    setPagina(1)
-  }
+        prepararConsulta()
+        setBusqueda('')
+        setZona('')
+        setEspecialidad('')
+        setOrden('asc')
+        setPagina(1)
+    }
 
-  return (
-    <section className="content">
-      <h1>Directorio de profesionales</h1>
+    return (
+        <section className="content">
+            <h1>Directorio de profesionales</h1>
 
-      <p>Encontrá profesionales de la salud según tu ubicación y especialidad.</p>
+            <p>Encontrá profesionales de la salud según tu ubicación y especialidad.</p>
 
-      <div className="directorio-filtros">
-        <label>
-          Buscar profesional
-          <input
-            type="search"
-            placeholder="Nombre o apellido"
-            value={busqueda}
-            onChange={e => {
-              prepararConsulta()
-              setBusqueda(e.target.value)
-              setPagina(1)
-            }}
-          />
-        </label>
+            <div className="directorio-filtros">
+                <label>
+                    Buscar profesional
+                    <input
+                        type="search"
+                        placeholder="Nombre o apellido"
+                        value={busqueda}
+                        onChange={e => {
+                            prepararConsulta()
+                            setBusqueda(e.target.value)
+                            setPagina(1)
+                        }}
+                    />
+                </label>
 
-        <label>
-          Zona
-          <select
-            value={zona}
-            onChange={e => {
-              prepararConsulta()
-              setZona(e.target.value)
-              setPagina(1)
-            }}
-          >
-            <option value="">Todas las zonas</option>
+                <label>
+                    Zona
+                    <select
+                        value={zona}
+                        onChange={e => {
+                            prepararConsulta()
+                            setZona(e.target.value)
+                            setPagina(1)
+                        }}
+                    >
+                        <option value="">Todas las zonas</option>
 
-            {zonas.map(z => (
-              <option key={z.id} value={z.id}>
-                {z.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
+                        {zonas.map(z => (
+                            <option key={z.id} value={z.id}>
+                                {z.nombre}
+                            </option>
+                        ))}
+                    </select>
+                </label>
 
-        <label>
-          Especialidad
-          <select
-            value={especialidad}
-            onChange={e => {
-              prepararConsulta()
-              setEspecialidad(e.target.value)
-              setPagina(1)
-            }}
-          >
-            <option value="">Todas las especialidades</option>
+                <label>
+                    Especialidad
+                    <select
+                        value={especialidad}
+                        onChange={e => {
+                            prepararConsulta()
+                            setEspecialidad(e.target.value)
+                            setPagina(1)
+                        }}
+                    >
+                        <option value="">Todas las especialidades</option>
 
-            {especialidades.map(e => (
-              <option key={e.id} value={e.id}>
-                {e.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
+                        {especialidades.map(e => (
+                            <option key={e.id} value={e.id}>
+                                {e.nombre}
+                            </option>
+                        ))}
+                    </select>
+                </label>
 
-        <label>
-          Ordenar por apellido
-          <select
-            value={orden}
-            onChange={e => {
-              prepararConsulta()
-              setOrden(e.target.value as 'asc' | 'desc')
-              setPagina(1)
-            }}
-          >
-            <option value="asc">A - Z</option>
-            <option value="desc">Z - A</option>
-          </select>
-        </label>
+                <label>
+                    Ordenar por apellido
+                    <select
+                        value={orden}
+                        onChange={e => {
+                            prepararConsulta()
+                            setOrden(e.target.value as 'asc' | 'desc')
+                            setPagina(1)
+                        }}
+                    >
+                        <option value="asc">A - Z</option>
+                        <option value="desc">Z - A</option>
+                    </select>
+                </label>
 
-        <button type="button" onClick={limpiarFiltros}>
-          Limpiar filtros
-        </button>
-      </div>
-
-      {errorCatalogos && <p role="alert">{errorCatalogos}</p>}
-      {cargando && <p role="status">Cargando profesionales...</p>}
-      {error && <p role="alert">{error}</p>}
-
-      {!cargando && !error && (
-        <>
-          <p>Profesionales encontrados: {meta.total}</p>
-
-          {profesionales.length === 0 && (
-            <p>No se encontraron profesionales.</p>
-          )}
-
-          <div className="directorio-listado">
-            {profesionales.map(p => (
-              <article key={p.id} className="profesional-card">
-
-                {p.foto_url && (
-                  <img
-                    src={p.foto_url}
-                    alt={`${p.nombre} ${p.apellido}`}
-                  />
-                )}
-
-                <h2>{p.nombre} {p.apellido}</h2>
-
-                <p>Matrícula: {p.matricula}</p>
-
-                <p>
-                  Zona: {zonas.find(z => z.id === p.zona_id)?.nombre
-                    ?? 'No informada'}
-                </p>
-
-                <p>
-                  Especialidades: {p.especialidad_ids.map(id =>
-                    especialidades.find(e => e.id === id)?.nombre
-                      ?? 'No informada'
-                  ).join(', ')}
-                </p>
-
-                <p>{p.descripcion}</p>
-
-                <Link to={`/profesionales/${p.id}`}>
-                  Ver perfil
-                </Link>
-              </article>
-            ))}
-          </div>
-
-          {meta.totalPages > 0 && (
-            <div className="directorio-paginacion">
-              <button
-                disabled={pagina <= 1}
-                onClick={() => {
-                  prepararConsulta()
-                  setPagina(pagina - 1)
-                }}
-              >
-                Anterior
-              </button>
-
-              <span>Página {pagina} de {meta.totalPages}</span>
-
-              <button
-                disabled={pagina >= meta.totalPages}
-                onClick={() => {
-                  prepararConsulta()
-                  setPagina(pagina + 1)
-                }}
-              >
-                Siguiente
-              </button>
+                <button type="button" onClick={limpiarFiltros}>
+                    Limpiar filtros
+                </button>
             </div>
-          )}
-        </>
-      )}
-    </section>
-  )
+
+            {errorCatalogos && <p role="alert">{errorCatalogos}</p>}
+            {cargando && <p role="status">Cargando profesionales...</p>}
+            {error && <p role="alert">{error}</p>}
+
+            {!cargando && !error && (
+                <>
+                    <p>Profesionales encontrados: {meta.total}</p>
+
+                    {profesionales.length === 0 && (
+                        <p>No se encontraron profesionales.</p>
+                    )}
+
+                    <div className="directorio-listado">
+                        {profesionales.map(p => (
+                            <article key={p.id} className="profesional-card">
+
+                                {p.foto_url && (
+                                    <img
+                                        src={p.foto_url}
+                                        alt={`${p.nombre} ${p.apellido}`}
+                                    />
+                                )}
+
+                                <h2>{p.nombre} {p.apellido}</h2>
+
+                                <p>Matrícula: {p.matricula}</p>
+
+                                <p>
+                                    Zona: {zonas.find(z => z.id === p.zona_id)?.nombre
+                                        ?? 'No informada'}
+                                </p>
+
+                                <p>
+                                    Especialidades: {p.especialidad_ids.map(id =>
+                                        especialidades.find(e => e.id === id)?.nombre
+                                        ?? 'No informada'
+                                    ).join(', ')}
+                                </p>
+
+                                <p>{p.descripcion}</p>
+
+                                <Link to={`/profesionales/${p.id}`}>
+                                    Ver perfil
+                                </Link>
+                            </article>
+                        ))}
+                    </div>
+
+                    {meta.totalPages > 0 && (
+                        <div className="directorio-paginacion">
+                            <button
+                                disabled={pagina <= 1}
+                                aria-label="Página anterior"
+                                onClick={() => {
+                                    prepararConsulta()
+                                    setPagina(pagina - 1)
+                                }}
+                            >
+                                ❮
+                            </button>
+
+                            <span>Página {pagina} de {meta.totalPages}</span>
+
+                            <button
+                                disabled={pagina >= meta.totalPages}
+                                aria-label="Página siguiente"
+                                onClick={() => {
+                                    prepararConsulta()
+                                    setPagina(pagina + 1)
+                                }}
+                            >
+                                ❯
+                            </button>
+                        </div>
+                    )}
+                </>
+            )}
+        </section>
+    )
 }
