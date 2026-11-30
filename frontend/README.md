@@ -45,7 +45,20 @@ Agenda, disponibilidad e historial usan la API configurada. Con el perfil mock r
 
 La CI del frontend ejecuta `npm ci`, lint, build, pruebas unitarias y pruebas de integración con la API mock. Para ejecutar localmente estas últimas, instalar también las dependencias del backend y correr `npm run test:mock` desde `frontend/`. Las pruebas levantan instancias HTTP mock aisladas en puertos libres, no leen `.env` ni se conectan a PostgreSQL; validan identidad, pacientes y el ciclo de reserva, consulta, reprogramación, cancelación y exportación XLSX de turnos. Son pruebas de integración de clientes HTTP, no reemplazan una prueba E2E visual en navegador.
 
-## Evidencia de pacientes e identidad (PGSI-24, prototipo)
+## Directorio y administración (prototipo)
+
+Para repetir los flujos, iniciar frontend y backend con el perfil mock como se indicó arriba. Usar únicamente datos ficticios: las modificaciones se conservan en memoria y se pierden al reiniciar.
+
+1. Abrir **Profesionales** sin iniciar sesión. Buscar por nombre o apellido, filtrar por zona y especialidad, cambiar el orden y recorrer las páginas. El total corresponde a los filtros aplicados. Desde el listado se puede imprimir o guardar como PDF, exportar XLSX y abrir el perfil o iniciar una reserva.
+2. En el perfil público se muestran la matrícula, zona, especialidades, dirección y duración de consulta; también la foto, el contacto autorizado y los trabajos visibles cuando están informados. Un perfil solo aparece si está publicado, su cuenta y zona están activas y tiene al menos una especialidad activa.
+3. Iniciar sesión con la cuenta administradora demo indicada en el [README del backend](../backend/README.md). En **Gestionar**, abrir **Zonas** o **Especialidades** para buscar, crear, editar o desactivar registros. En **Profesionales** se pueden filtrar perfiles, crear uno para un usuario activo sin perfil profesional, editarlo, ocultarlo y gestionar sus trabajos. En **Usuarios** se pueden administrar cuentas, estado y roles.
+4. En **Gestionar > Dashboard**, seleccionar fechas y opcionalmente un profesional, consultar las métricas e imprimir o exportar los resultados a XLSX. El tráfico del mock usa eventos ficticios por tipo y período: no son visitantes únicos ni indican el canal de origen.
+
+El directorio consulta `GET /profesionales` y `GET /profesionales/{id}`; las operaciones administrativas usan `/admin/profesionales`, sus `/trabajos`, `/admin/zonas`, `/admin/especialidades` y `/usuarios`. Las rutas de administración requieren el rol administrador. Los filtros, respuestas, ejemplos ficticios, permisos y reglas de publicación se detallan en el [contrato API](../docs/contrato-api.md#7-directorio-catálogos-y-trabajos); las métricas se describen en su [sección del contrato](../docs/contrato-api.md#11-métricas-y-notificaciones).
+
+Se incorporó capturas y exportaciones del directorio y administración. Entre ellas se encuentran el [directorio](https://github.com/maxemessina/TrabajoFinalIntegrador/blob/77e0f15838bf06d38d474c1c3bf14de593c4abc0/docs/evidencias-Priscila/01-listado-profesionales.png), el [dashboard](https://github.com/maxemessina/TrabajoFinalIntegrador/blob/77e0f15838bf06d38d474c1c3bf14de593c4abc0/docs/evidencias-Priscila/dashboard.png) y una [respuesta de acceso denegado](https://github.com/maxemessina/TrabajoFinalIntegrador/blob/77e0f15838bf06d38d474c1c3bf14de593c4abc0/docs/evidencias-Priscila/postman-permisos403.png). Son evidencia de los recorridos realizados y pueden mostrar una versión anterior de la interfaz. La documentación y estas evidencias describen el prototipo; la integración y los permisos reales con PostgreSQL deben verificarse para la entrega final.
+
+## Evidencia de pacientes e identidad (prototipo)
 
 El 30/11/2026 se verificaron en navegador los siguientes pasos con una API en `API_MODE=mock`, sin PostgreSQL y con datos ficticios. El estado mock se pierde al reiniciar el backend.
 
