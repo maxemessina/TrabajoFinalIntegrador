@@ -4,8 +4,9 @@ import { useSession } from '../../auth/session-context'
 import { getTurnos, turnosApi } from '../turnos/turnos'
 import type { Turno } from '../turnos/turnos'
 import { buildTurnosPdf, buildTurnosWorkbook, collectTurnosForExport, downloadFile } from '../turnos/export-turnos'
-import { getHorarios, getBloqueos } from './agenda-api'
-import type { Horario, Bloqueo } from './agenda-api'
+import { getHorarios, getBloqueos } from '../disponibilidad/disponibilidad-api'
+import type { Horario, Bloqueo } from '../disponibilidad/disponibilidad-api'
+import { tramoBloqueo } from './agenda-time'
 import './agenda.css'
 
 const DIAS = [
@@ -70,6 +71,11 @@ function fechaEnZona(fecha: string) {
   return `${parte('year')}-${parte('month')}-${parte('day')}`
 }
 
+function hoyEnZona() {
+  const [anio, mes, dia] = fechaEnZona(new Date().toISOString()).split('-').map(Number)
+  return new Date(anio, mes - 1, dia)
+}
+
 function diaSemana(fecha: Date) {
   return fecha.getDay() === 0 ? 7 : fecha.getDay()
 }
@@ -101,7 +107,7 @@ export function Agenda() {
   const { session } = useSession()
 
   const [semana, setSemana] = useState(() =>
-    inicioSemana(new Date()),
+    inicioSemana(hoyEnZona()),
   )
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [horarios, setHorarios] = useState<Horario[]>([])
@@ -185,8 +191,10 @@ export function Agenda() {
       try {
         const horariosData = await getHorarios(accessToken, controller.signal)
         const bloqueosData = await getBloqueos(accessToken, controller.signal)
+        if (controller.signal.aborted) return
         setHorarios(horariosData)
         setBloqueos(bloqueosData)
+        setErrorAgenda('')
       } catch (err) {
         if (!controller.signal.aborted) {
           setErrorAgenda(
@@ -278,7 +286,7 @@ export function Agenda() {
         <button
           className="agenda__today"
           onClick={() => {
-            setSemana(inicioSemana(new Date()))
+            setSemana(inicioSemana(hoyEnZona()))
             setTurnos([])
             setTotalTurnos(0)
             setTurnoSeleccionado(null)
@@ -384,8 +392,7 @@ export function Agenda() {
             const fecha = sumarDias(semana, indice)
             const fechaISO = fechaLocalISO(fecha)
 
-            const esHoy =
-              fecha.toDateString() === new Date().toDateString()
+            const esHoy = fechaISO === fechaEnZona(new Date().toISOString())
 
             const horariosDelDia = horarios.filter((horario) =>
               horario.activo &&
@@ -395,15 +402,11 @@ export function Agenda() {
                 !horario.vigente_hasta ||
                 horario.vigente_hasta >= fechaISO
               ),
-            )
+            ).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio) || a.hora_fin.localeCompare(b.hora_fin))
 
-            const bloqueosDelDia = bloqueos.filter((bloqueo) => {
-              const inicio = new Date(bloqueo.inicio)
-              const fin = new Date(bloqueo.fin)
-              const inicioDia = new Date(fecha)
-              const finDia = sumarDias(fecha, 1)
-
-              return inicio < finDia && fin > inicioDia
+            const bloqueosDelDia = bloqueos.flatMap((bloqueo) => {
+              const tramo = tramoBloqueo(bloqueo.inicio, bloqueo.fin, fechaISO)
+              return tramo ? [{ bloqueo, tramo }] : []
             })
 
             return (
@@ -429,15 +432,14 @@ export function Agenda() {
                     </div>
                   ))}
 
-                  {bloqueosDelDia.map((bloqueo) => (
+                  {bloqueosDelDia.map(({ bloqueo, tramo }) => (
                     <div
                       className="agenda__block"
                       key={bloqueo.id}
                     >
                       <strong>No disponible</strong>
                       <span>
-                        {formatoHora(bloqueo.inicio)} -{' '}
-                        {formatoHora(bloqueo.fin)}
+                        {tramo.desde} - {tramo.hasta}
                       </span>
                       {bloqueo.motivo && (
                         <small>{bloqueo.motivo}</small>

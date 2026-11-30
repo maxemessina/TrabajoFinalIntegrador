@@ -63,7 +63,7 @@ Los catálogos mock incluyen zonas y especialidades ficticias. Sus consultas pú
 
 El profesional demo tiene horarios de lunes a viernes de 09:00 a 13:00 y puede administrar sus horarios y bloqueos en memoria. La disponibilidad descuenta bloqueos y turnos reservados; la reserva, reprogramación y cancelación solo afectan memoria. Los cambios de agenda que afecten reservas se rechazan. El perfil mock no envía confirmaciones ni recordatorios.
 
-El paciente y el profesional demo comparten un turno atendido antiguo, una ficha y una nota ficticios para mostrar el historial sin esperar una nueva atención. Solo el profesional dueño accede a sus fichas y notas; crear una ficha requiere un turno atendido y las notas no se editan ni eliminan. Usar exclusivamente contenido ficticio.
+El paciente y el profesional demo comparten un turno atendido ficticio del 30/11/2026, una ficha y una nota para mostrar el historial sin esperar una nueva atención. Solo el profesional dueño accede a sus fichas y notas; crear una ficha requiere un turno atendido y las notas no se editan ni eliminan. Usar exclusivamente contenido ficticio.
 
 La configuración se lee del `.env` en la raíz, independientemente del directorio desde donde se inicie el proceso. Las variables del entorno tienen prioridad sobre el archivo. No compartir `.env` ni incluir datos reales.
 
