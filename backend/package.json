@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node dist/server.js",
+    "start:mock": "node dist/server-mock.js",
     "dev": "node --watch src/server.ts",
     "build": "tsc",
     "db:check": "node src/database/check.ts",

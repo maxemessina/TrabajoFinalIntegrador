@@ -170,3 +170,64 @@ test('recuperación mock no revela cuentas y consume el token simulado una sola 
     await new Promise<void>((resolve, reject) => isolated.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test('el buzón mock entrega instrucciones solo para cuentas ficticias y permite restablecer desde la UI', async () => {
+  const isolated = await new Promise<Server>((resolve, reject) => {
+    const listener = createApp({ corsOrigin: 'http://localhost:5173' }, undefined, 'mock')
+      .listen(0, '127.0.0.1', () => resolve(listener));
+    listener.on('error', reject);
+  });
+  try {
+    const address = isolated.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene puerto TCP');
+    const url = `http://127.0.0.1:${address.port}/api/v1`;
+    const post = (path: string, body: object) => fetch(`${url}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const email = 'recuperacion@ejemplo.invalid';
+    const registered = await post('/auth/registro', {
+      nombre: 'Recuperación', apellido: 'Mock', email, password: 'ClaveFicticia1',
+    });
+    assert.equal(registered.status, 201);
+    const requested = await post('/auth/recuperacion', { email });
+    assert.equal(requested.status, 202);
+    assert.deepEqual(await requested.json(), {
+      data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
+    });
+
+    const mailbox = await fetch(`${url}/mock/buzon/recuperacion?email=${encodeURIComponent(email)}`);
+    assert.equal(mailbox.status, 200);
+    const delivery = (await mailbox.json()).data;
+    assert.match(delivery.token, /^[A-Za-z0-9_-]{43}$/);
+    assert.ok(Date.parse(delivery.expires_at) > Date.now());
+    assert.equal((await fetch(`${url}/mock/buzon/recuperacion?email=ausente%40ejemplo.invalid`)).status, 404);
+    assert.equal((await fetch(`${url}/mock/buzon/recuperacion?email=real%40example.com`)).status, 404);
+
+    const reset = await post('/auth/restablecimiento', { token: delivery.token, password: 'NuevaClave123' });
+    assert.equal(reset.status, 200);
+    assert.equal((await post('/auth/restablecimiento', {
+      token: delivery.token, password: 'OtraClave123',
+    })).status, 400);
+    assert.equal((await post('/auth/login', { email, password: 'ClaveFicticia1' })).status, 401);
+    assert.equal((await post('/auth/login', { email, password: 'NuevaClave123' })).status, 200);
+    assert.equal((await fetch(`${url}/mock/buzon/recuperacion?email=${encodeURIComponent(email)}`)).status, 404);
+
+    const databaseProfile = await new Promise<Server>((resolve, reject) => {
+      const listener = createApp({ corsOrigin: 'http://localhost:5173' })
+        .listen(0, '127.0.0.1', () => resolve(listener));
+      listener.on('error', reject);
+    });
+    try {
+      const databaseAddress = databaseProfile.address();
+      if (!databaseAddress || typeof databaseAddress === 'string') throw new Error('El servidor no tiene puerto TCP');
+      assert.equal((await fetch(
+        `http://127.0.0.1:${databaseAddress.port}/api/v1/mock/buzon/recuperacion?email=${encodeURIComponent(email)}`,
+      )).status, 404);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        databaseProfile.close((error) => error ? reject(error) : resolve()));
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) => isolated.close((error) => error ? reject(error) : resolve()));
+  }
+});

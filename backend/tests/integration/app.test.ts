@@ -94,6 +94,26 @@ test('CORS no autoriza otros orígenes', async () => {
   assert.equal(response.headers.get('access-control-allow-origin'), null);
 });
 
+test('CORS permite preflight autenticado para escritura solo desde el frontend configurado', async () => {
+  const headers = {
+    'Access-Control-Request-Method': 'PATCH',
+    'Access-Control-Request-Headers': 'authorization,content-type',
+  };
+  const path = `${baseUrl}/api/v1/pacientes/11111111-1111-4111-8111-111111111111`;
+  const allowed = await fetch(path, {
+    method: 'OPTIONS', headers: { ...headers, Origin: 'http://localhost:5173' },
+  });
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.match(allowed.headers.get('access-control-allow-methods') ?? '', /\bPATCH\b/);
+  assert.match(allowed.headers.get('access-control-allow-headers') ?? '', /\bauthorization\b/i);
+  assert.match(allowed.headers.get('access-control-allow-headers') ?? '', /\bcontent-type\b/i);
+  const denied = await fetch(path, {
+    method: 'OPTIONS', headers: { ...headers, Origin: 'https://otro.example' },
+  });
+  assert.equal(denied.headers.get('access-control-allow-origin'), null);
+});
+
 test('rutas inexistentes tienen una respuesta de error uniforme', async () => {
   const response = await fetch(`${baseUrl}/api/v1/inexistente`);
   assert.equal(response.status, 404);

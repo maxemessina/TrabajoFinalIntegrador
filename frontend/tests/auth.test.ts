@@ -88,6 +88,23 @@ test('recuperación y restablecimiento envían el contrato y conservan el mensaj
   assert.equal(await auth.resetPassword('token-ficticio', 'nueva-clave-ficticia'), 'Contraseña restablecida.')
 })
 
+test('el buzón simulado valida y recupera las instrucciones sin alterar el contrato de recuperación', async () => {
+  const token = 'a'.repeat(43)
+  const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async (url, init) => {
+    assert.equal(init?.method, 'GET')
+    assert.equal(url, 'https://mock.example/api/v1/mock/buzon/recuperacion?email=ana%40ejemplo.invalid')
+    return Response.json({ data: { token, expires_at: '2026-11-30T00:00:00.000Z' } })
+  }))
+  assert.deepEqual(await auth.getMockRecoveryEmail('ana@ejemplo.invalid'), {
+    token, expires_at: '2026-11-30T00:00:00.000Z',
+  })
+
+  const invalid = createAuthApi(createApiClient('https://mock.example/api/v1', async () =>
+    Response.json({ data: { token: 'corto', expires_at: 'fecha-invalida' } })))
+  await assert.rejects(invalid.getMockRecoveryEmail('ana@ejemplo.invalid'), (error) =>
+    error instanceof ApiError && error.code === 'INVALID_RESPONSE')
+})
+
 test('restablecimiento comunica errores del servidor sin simular éxito', async () => {
   const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async () =>
     Response.json({ error: { code: 'VALIDATION_ERROR', message: 'Token inválido o expirado' } }, { status: 400 })))

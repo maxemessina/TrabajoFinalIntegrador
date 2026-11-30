@@ -81,3 +81,34 @@ test('respuestas HTTP respetan estados, Location y forma de error', async () => 
   assert.equal(deniedBody.error.code, 'UNAUTHENTICATED')
   assert.equal(typeof deniedBody.error.message, 'string')
 })
+
+test('el correo se normaliza al registrar y se evita duplicar la identidad', async () => {
+  const auth = createAuthApi(createApiClient(base))
+  const input = {
+    nombre: 'Correo', apellido: 'Prueba', email: '  Normalizado@Ejemplo.Invalid  ', password: 'ClaveFicticia1',
+  }
+  const registered = await auth.register(input)
+  assert.equal(registered.usuario.email, 'normalizado@ejemplo.invalid')
+  assert.equal((await auth.login('NORMALIZADO@EJEMPLO.INVALID', input.password)).usuario.id, registered.usuario.id)
+  await assert.rejects(auth.register({ ...input, email: 'normalizado@ejemplo.invalid' }), (error) =>
+    error instanceof ApiError && error.status === 409 && error.code === 'CONFLICT')
+})
+
+test('el frontend completa recuperación y cambio de contraseña con el buzón mock', async () => {
+  const auth = createAuthApi(createApiClient(base))
+  const email = 'recuperacion-frontend@ejemplo.invalid'
+  await auth.register({
+    nombre: 'Recuperación', apellido: 'Frontend', email, password: 'ClaveFicticia1',
+  })
+  const message = await auth.requestRecovery(email)
+  assert.match(message, /Si la cuenta existe/)
+  const delivery = await auth.getMockRecoveryEmail(email)
+  assert.ok(Date.parse(delivery.expires_at) > Date.now())
+
+  assert.match(await auth.resetPassword(delivery.token, 'NuevaClave123'), /se restableció/)
+  await assert.rejects(auth.resetPassword(delivery.token, 'OtraClave123'), (error) =>
+    error instanceof ApiError && error.status === 400 && error.code === 'VALIDATION_ERROR')
+  await assert.rejects(auth.login(email, 'ClaveFicticia1'), (error) =>
+    error instanceof ApiError && error.status === 401)
+  assert.equal((await auth.login(email, 'NuevaClave123')).usuario.email, email)
+})
