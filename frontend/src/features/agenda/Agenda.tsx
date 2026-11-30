@@ -1,0 +1,539 @@
+
+import { useEffect, useMemo, useState } from 'react'
+import { useSession } from '../../auth/session-context'
+import { getTurnos, turnosApi } from '../turnos/turnos'
+import type { Turno } from '../turnos/turnos'
+import { buildTurnosPdf, buildTurnosWorkbook, collectTurnosForExport, downloadFile } from '../turnos/export-turnos'
+import { getHorarios, getBloqueos } from './agenda-api'
+import type { Horario, Bloqueo } from './agenda-api'
+import './agenda.css'
+
+const DIAS = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+]
+
+function inicioSemana(fecha: Date) {
+  const inicio = new Date(fecha)
+  const dia = inicio.getDay()
+
+  inicio.setDate(inicio.getDate() + (dia === 0 ? -6 : 1 - dia))
+  inicio.setHours(0, 0, 0, 0)
+
+  return inicio
+}
+
+function sumarDias(fecha: Date, cantidad: number) {
+  const resultado = new Date(fecha)
+  resultado.setDate(resultado.getDate() + cantidad)
+  return resultado
+}
+
+// Formatea una fecha local como YYYY-MM-DD, sin convertirla a UTC.
+function fechaLocalISO(fecha: Date) {
+  const anio = fecha.getFullYear()
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0')
+  const dia = String(fecha.getDate()).padStart(2, '0')
+
+  return `${anio}-${mes}-${dia}`
+}
+
+function formatoFecha(fecha: Date) {
+  return new Intl.DateTimeFormat('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+  }).format(fecha)
+}
+
+function formatoHora(fecha: string) {
+  return new Intl.DateTimeFormat('es-AR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(new Date(fecha))
+}
+
+function fechaEnZona(fecha: string) {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(fecha))
+  const parte = (tipo: string) => partes.find((item) => item.type === tipo)?.value ?? ''
+  return `${parte('year')}-${parte('month')}-${parte('day')}`
+}
+
+function diaSemana(fecha: Date) {
+  return fecha.getDay() === 0 ? 7 : fecha.getDay()
+}
+
+function formatoSemana(inicio: Date, fin: Date) {
+  const opciones: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'long',
+  }
+
+  const desde = new Intl.DateTimeFormat('es-AR', opciones).format(inicio)
+  const hasta = new Intl.DateTimeFormat('es-AR', opciones).format(fin)
+
+  return `${desde} - ${hasta}`
+}
+
+function etiquetaEstado(estado: Turno['estado']) {
+  const etiquetas: Record<Turno['estado'], string> = {
+    reservado: 'Reservado',
+    atendido: 'Atendido',
+    cancelado: 'Cancelado',
+    ausente: 'Ausente',
+  }
+
+  return etiquetas[estado]
+}
+
+export function Agenda() {
+  const { session } = useSession()
+
+  const [semana, setSemana] = useState(() =>
+    inicioSemana(new Date()),
+  )
+  const [turnos, setTurnos] = useState<Turno[]>([])
+  const [horarios, setHorarios] = useState<Horario[]>([])
+  const [bloqueos, setBloqueos] = useState<Bloqueo[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+  const [errorAgenda, setErrorAgenda] = useState('')
+  const [totalTurnos, setTotalTurnos] = useState(0)
+  const [exportando, setExportando] = useState(false)
+  const [recargaAgenda, setRecargaAgenda] = useState(0)
+  const [estadoFiltro, setEstadoFiltro] = useState<Turno['estado'] | ''>('')
+  const [busqueda, setBusqueda] = useState('')
+  const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
+  const [turnoSeleccionado, setTurnoSeleccionado] =
+    useState<Turno | null>(null)
+
+  const finSemana = useMemo(
+    () => sumarDias(semana, 7),
+    [semana],
+  )
+
+  const token = session?.token
+
+  // Cargar turnos de la semana.
+  useEffect(() => {
+    const accessToken: string = token ?? ''
+    if (accessToken.length === 0) return
+
+    const controller = new AbortController()
+
+    async function cargarTurnos() {
+      try {
+        const filtros = {
+          desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
+          hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
+          ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+          page: 1,
+          limit: 100,
+          sortBy: 'inicio' as const,
+          order: 'asc' as const,
+        }
+        const respuesta = await getTurnos(
+          accessToken,
+          filtros,
+          controller.signal,
+        )
+
+        const listaCompleta = respuesta.data.length < respuesta.meta.total
+          ? await collectTurnosForExport(turnosApi, accessToken, filtros, respuesta.meta.total, controller.signal)
+          : respuesta.data
+        setTurnos(listaCompleta)
+        setTotalTurnos(respuesta.meta.total)
+      } catch (err) {
+        if (controller.signal.aborted) return
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron cargar los turnos.',
+        )
+      } finally {
+        if (!controller.signal.aborted) {
+          setCargando(false)
+        }
+      }
+    }
+
+    void cargarTurnos()
+
+    return () => controller.abort()
+  }, [token, semana, finSemana, estadoFiltro])
+
+  // Cargar horarios y bloqueos del profesional.
+  useEffect(() => {
+    const accessToken: string = token ?? ''
+    if (accessToken.length === 0) return
+
+    const controller = new AbortController()
+
+    async function cargarAgenda() {
+      try {
+        const horariosData = await getHorarios(accessToken, controller.signal)
+        const bloqueosData = await getBloqueos(accessToken, controller.signal)
+        setHorarios(horariosData)
+        setBloqueos(bloqueosData)
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setErrorAgenda(
+            err instanceof Error
+              ? err.message
+              : 'No se pudieron cargar los horarios y bloqueos.',
+          )
+        }
+      }
+    }
+
+    void cargarAgenda()
+
+    return () => controller.abort()
+  }, [token, recargaAgenda])
+
+  // Agrupar los turnos según el día de la semana.
+  const turnosFiltrados = useMemo(() => {
+    const termino = busqueda.trim().toLocaleLowerCase('es-AR')
+    return turnos
+      .filter((turno) => !termino ||
+        turno.id.toLowerCase().includes(termino) ||
+        turno.paciente_id.toLowerCase().includes(termino))
+      .sort((a, b) => {
+        const diferencia = Date.parse(a.inicio) - Date.parse(b.inicio)
+        return orden === 'asc' ? diferencia : -diferencia
+      })
+  }, [turnos, busqueda, orden])
+
+  const turnosPorDia = useMemo(() => {
+    return DIAS.map((_, indice) => {
+      const fecha = sumarDias(semana, indice)
+
+      return turnosFiltrados.filter((turno) => {
+        return fechaEnZona(turno.inicio) === fechaLocalISO(fecha)
+      })
+    })
+  }, [turnosFiltrados, semana])
+
+  function cambiarSemana(cantidad: number) {
+    setSemana((actual) => sumarDias(actual, cantidad * 7))
+    setTurnos([])
+    setTotalTurnos(0)
+    setTurnoSeleccionado(null)
+    setError('')
+    setCargando(true)
+  }
+
+  async function exportarAgenda(formato: 'pdf' | 'xlsx') {
+    if (!token || cargando) return
+    setExportando(true)
+    setError('')
+    try {
+      const filtros = {
+        desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
+        hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
+        ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+        sortBy: 'inicio' as const,
+        order: 'asc' as const,
+      }
+      const listaCompleta = await collectTurnosForExport(turnosApi, token, filtros, totalTurnos)
+      const termino = busqueda.trim().toLowerCase()
+      const turnosCompletos = listaCompleta.filter((turno) => !termino ||
+        turno.id.toLowerCase().includes(termino) ||
+        turno.paciente_id.toLowerCase().includes(termino))
+      const titulo = `Agenda ${formatoSemana(semana, sumarDias(finSemana, -1))}`
+      const archivo = formato === 'pdf'
+        ? await buildTurnosPdf(turnosCompletos, titulo)
+        : await buildTurnosWorkbook(turnosCompletos, titulo)
+      downloadFile(archivo, `agenda-${fechaLocalISO(semana)}.${formato}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo exportar la agenda.')
+    } finally {
+      setExportando(false)
+    }
+  }
+
+  return (
+    <section className="agenda">
+      <header className="agenda__header">
+        <div>
+          <p className="agenda__eyebrow">GESTIÓN PROFESIONAL</p>
+          <h1>Mi agenda</h1>
+          <p className="agenda__description">
+            Consultá tus turnos y organizá tu semana.
+          </p>
+        </div>
+
+        <button
+          className="agenda__today"
+          onClick={() => {
+            setSemana(inicioSemana(new Date()))
+            setTurnos([])
+            setTotalTurnos(0)
+            setTurnoSeleccionado(null)
+            setError('')
+            setCargando(true)
+          }}
+        >
+          Hoy
+        </button>
+        <button className="agenda__today" onClick={() => void exportarAgenda('xlsx')} disabled={cargando || exportando || turnosFiltrados.length === 0}>
+          {exportando ? 'Exportando...' : 'Exportar XLSX'}
+        </button>
+        <button className="agenda__today" onClick={() => void exportarAgenda('pdf')} disabled={cargando || exportando || turnosFiltrados.length === 0}>
+          {exportando ? 'Exportando...' : 'Exportar PDF'}
+        </button>
+      </header>
+
+      <div className="agenda__toolbar">
+        <div className="agenda__navigation">
+          <button
+            aria-label="Semana anterior"
+            onClick={() => cambiarSemana(-1)}
+          >
+            ‹
+          </button>
+
+          <button
+            aria-label="Semana siguiente"
+            onClick={() => cambiarSemana(1)}
+          >
+            ›
+          </button>
+
+          <h2>
+            {formatoSemana(semana, sumarDias(finSemana, -1))}
+          </h2>
+        </div>
+
+        <span className="agenda__count">
+          {turnosFiltrados.length} visibles · {totalTurnos} en la semana
+        </span>
+      </div>
+
+      <div className="agenda__filters">
+        <label>
+          Buscar por ID de turno o paciente
+          <input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} />
+        </label>
+        <label>
+          Estado
+          <select value={estadoFiltro} onChange={(event) => {
+            setEstadoFiltro(event.target.value as Turno['estado'] | '')
+            setTurnos([])
+            setTotalTurnos(0)
+            setError('')
+            setCargando(true)
+          }}>
+            <option value="">Todos los estados</option>
+            <option value="reservado">Reservado</option>
+            <option value="cancelado">Cancelado</option>
+            <option value="atendido">Atendido</option>
+            <option value="ausente">Ausente</option>
+          </select>
+        </label>
+        <label>
+          Orden de los turnos
+          <select value={orden} onChange={(event) => setOrden(event.target.value as 'asc' | 'desc')}>
+            <option value="asc">Más próximos primero</option>
+            <option value="desc">Más lejanos primero</option>
+          </select>
+        </label>
+      </div>
+
+      {error && (
+        <div className="agenda__error" role="alert">
+          <p>{error}</p>
+          <button onClick={() => cambiarSemana(0)}>
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {errorAgenda && (
+        <div className="agenda__error" role="alert">
+          <p>{errorAgenda}</p>
+          <button onClick={() => setRecargaAgenda((actual) => actual + 1)}>
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {cargando ? (
+        <div className="agenda__message">
+          Cargando agenda...
+        </div>
+      ) : (
+        <>
+        {turnosFiltrados.length === 0 && (
+          <p className="agenda__message" role="status">No hay turnos que coincidan con los filtros de esta semana.</p>
+        )}
+        <div className="agenda__calendar">
+          {DIAS.map((dia, indice) => {
+            const fecha = sumarDias(semana, indice)
+            const fechaISO = fechaLocalISO(fecha)
+
+            const esHoy =
+              fecha.toDateString() === new Date().toDateString()
+
+            const horariosDelDia = horarios.filter((horario) =>
+              horario.activo &&
+              horario.dia_semana === diaSemana(fecha) &&
+              horario.vigente_desde <= fechaISO &&
+              (
+                !horario.vigente_hasta ||
+                horario.vigente_hasta >= fechaISO
+              ),
+            )
+
+            const bloqueosDelDia = bloqueos.filter((bloqueo) => {
+              const inicio = new Date(bloqueo.inicio)
+              const fin = new Date(bloqueo.fin)
+              const inicioDia = new Date(fecha)
+              const finDia = sumarDias(fecha, 1)
+
+              return inicio < finDia && fin > inicioDia
+            })
+
+            return (
+              <article className="agenda__day" key={dia}>
+                <header
+                  className={`agenda__day-header ${esHoy ? 'is-today' : ''}`}
+                >
+                  <span>{dia}</span>
+                  <strong>{formatoFecha(fecha)}</strong>
+                </header>
+
+                <div className="agenda__appointments">
+                  {horariosDelDia.map((horario) => (
+                    <div
+                      className="agenda__schedule"
+                      key={horario.id}
+                    >
+                      <strong>Atención</strong>
+                      <span>
+                        {horario.hora_inicio.slice(0, 5)} -{' '}
+                        {horario.hora_fin.slice(0, 5)}
+                      </span>
+                    </div>
+                  ))}
+
+                  {bloqueosDelDia.map((bloqueo) => (
+                    <div
+                      className="agenda__block"
+                      key={bloqueo.id}
+                    >
+                      <strong>No disponible</strong>
+                      <span>
+                        {formatoHora(bloqueo.inicio)} -{' '}
+                        {formatoHora(bloqueo.fin)}
+                      </span>
+                      {bloqueo.motivo && (
+                        <small>{bloqueo.motivo}</small>
+                      )}
+                    </div>
+                  ))}
+
+                  {turnosPorDia[indice].length === 0 ? (
+                    <p className="agenda__empty">Sin turnos</p>
+                  ) : (
+                    turnosPorDia[indice].map((turno) => (
+                      <button
+                        className={`agenda__appointment agenda__appointment--${turno.estado}`}
+                        key={turno.id}
+                        onClick={() => setTurnoSeleccionado(turno)}
+                      >
+                        <strong>
+                          {formatoHora(turno.inicio)}
+                        </strong>
+                        <span>
+                          {formatoHora(turno.fin)}
+                        </span>
+                        <small>
+                          {etiquetaEstado(turno.estado)}
+                        </small>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+        </>
+      )}
+
+      {turnoSeleccionado && (
+        <div className="agenda__detail">
+          <div>
+            <h3>Detalle del turno</h3>
+            <button
+              className="agenda__close"
+              onClick={() => setTurnoSeleccionado(null)}
+              aria-label="Cerrar detalle"
+            >
+              ×
+            </button>
+          </div>
+
+          <p>
+            <strong>Fecha:</strong>{' '}
+            {formatoFecha(new Date(turnoSeleccionado.inicio))}
+          </p>
+
+          <p>
+            <strong>Horario:</strong>{' '}
+            {formatoHora(turnoSeleccionado.inicio)} -{' '}
+            {formatoHora(turnoSeleccionado.fin)}
+          </p>
+
+          <p>
+            <strong>Estado:</strong>{' '}
+            {etiquetaEstado(turnoSeleccionado.estado)}
+          </p>
+
+          <p>
+            <strong>Paciente:</strong>{' '}
+            {turnoSeleccionado.paciente_id}
+          </p>
+
+          <p>
+            <strong>Profesional:</strong>{' '}
+            {turnoSeleccionado.profesional_id}
+          </p>
+
+          <p>
+            <strong>ID del turno:</strong>{' '}
+            {turnoSeleccionado.id}
+          </p>
+
+          <p>
+            <strong>Versión:</strong>{' '}
+            {turnoSeleccionado.version}
+          </p>
+
+          <p>
+            <strong>Creado:</strong>{' '}
+            {formatoHora(turnoSeleccionado.creado_en)}
+          </p>
+
+          <p>
+            <strong>Actualizado:</strong>{' '}
+            {formatoHora(turnoSeleccionado.actualizado_en)}
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
