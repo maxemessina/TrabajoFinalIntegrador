@@ -1,8 +1,9 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { obtenerProfesionales, obtenerZonas, obtenerEspecialidades} from '../api/profesionales'
-import type { Profesional, Catalogo, Paginacion} from '../api/profesionales'
+import { obtenerProfesionales } from '../api/profesionales'
+import { obtenerTodasLasZonas, obtenerTodasLasEspecialidades } from '../api/catalogos'
+import type { Profesional, Catalogo, Paginacion } from '../api/profesionales'
 import { exportarProfesionales } from './exportarProfesionales'
 
 export function Directorio() {
@@ -33,13 +34,13 @@ export function Directorio() {
         const controller = new AbortController()
 
         Promise.all([
-            obtenerZonas(1, controller.signal),
-            obtenerEspecialidades(1, controller.signal)
+            obtenerTodasLasZonas(controller.signal),
+            obtenerTodasLasEspecialidades(controller.signal)
         ])
             .then(([zonas, especialidades]) => {
                 if (controller.signal.aborted) return
-                setZonas(zonas?.data ?? [])
-                setEspecialidades(especialidades?.data ?? [])
+                setZonas(zonas)
+                setEspecialidades(especialidades)
             })
             .catch(() => {
                 if (!controller.signal.aborted) {
