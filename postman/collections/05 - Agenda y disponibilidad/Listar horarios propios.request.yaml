@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url}}/profesionales/{{profesional_demo_id}}/horarios?limit=10&page=1"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{profesional_token}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
+      const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      day.setUTCDate(day.getUTCDate() + ((8 - day.getUTCDay()) % 7 || 7));
+      pm.collectionVariables.set("fecha_turno", day.toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      pm.test("Lista y paginación", () => { const r = pm.response.json(); pm.expect(r.data).to.be.an("array"); pm.expect(r.meta.total).to.be.a("number"); });
+    language: text/javascript
+order: 1000

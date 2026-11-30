@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base_url}}/auth/restablecimiento"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{recuperacion_token}}",
+      "password": "NuevaClave123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 400", () => pm.response.to.have.status(400));
+      if (pm.response.code === 400) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript
+order: 9000

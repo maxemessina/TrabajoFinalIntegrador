@@ -1,11 +1,21 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos
+url: "{{base_url}}/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos"
 method: POST
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{paciente_token}}"
 body:
   type: json
-  content: "{\n  \"titulo\": \"Trabajo sin permisos\",\n  \"visible\": true\n}"
+  content: |-
+    {
+      "titulo": "Trabajo sin permisos",
+      "visible": true
+    }
 order: 41000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 403", () => pm.response.to.have.status(403));
+      if (pm.response.code === 403) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript

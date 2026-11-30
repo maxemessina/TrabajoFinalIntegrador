@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{base_url}}/horarios/{{horario_id}}"
+method: PATCH
+auth:
+  type: bearer
+  credentials:
+    token: "{{profesional_token}}"
+body:
+  type: json
+  content: |-
+    {
+      "activo": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 409", () => pm.response.to.have.status(409));
+      if (pm.response.code === 409) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript
+order: 4000

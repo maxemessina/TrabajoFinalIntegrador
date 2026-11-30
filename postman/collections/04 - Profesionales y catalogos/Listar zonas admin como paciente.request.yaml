@@ -1,8 +1,14 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/zonas
+url: "{{base_url}}/admin/zonas"
 method: GET
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{paciente_token}}"
 order: 11000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 403", () => pm.response.to.have.status(403));
+      if (pm.response.code === 403) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript

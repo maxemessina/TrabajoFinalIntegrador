@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{base_url}}/fichas/{{ficha_demo_id}}/notas"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{profesional_token}}"
+body:
+  type: json
+  content: |-
+    {
+      "contenido": "Nota ficticia de prueba Postman",
+      "turno_id": "{{turno_atendido_id}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      if (pm.response.code === 201) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript
+order: 5000
