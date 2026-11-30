@@ -1,0 +1,4 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/profesionales/99999999-9999-4999-8999-999999999998
+method: GET
+order: 30000

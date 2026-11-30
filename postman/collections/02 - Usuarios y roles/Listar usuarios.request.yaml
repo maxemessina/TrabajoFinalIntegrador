@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/usuarios
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: 86iOMY9IovZJ9G8AbxFHU9y1uWgQEG_qXVRI56L2Id8
+order: 1000

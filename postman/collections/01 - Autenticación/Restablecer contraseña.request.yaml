@@ -1,0 +1,13 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/auth/restablecimiento
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"token\": \"MovN5gim2pP1l4hKIZ24IKP0bsay83icIQj2ZFTpTJc\",\r
+
+    \  \"password\": \"NuevaClave123\"\r
+
+    }"
+order: 8000

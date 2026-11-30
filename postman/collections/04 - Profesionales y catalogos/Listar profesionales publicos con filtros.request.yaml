@@ -1,0 +1,4 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/profesionales?zona_id=55555555-5555-4555-8555-555555555555&especialidad_id=77777777-7777-4777-8777-777777777777&page=1&limit=10&sortBy=apellido&order=asc
+method: GET
+order: 23000

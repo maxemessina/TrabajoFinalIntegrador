@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/pacientes/44444444-4444-4444-8444-444444444444
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: 86iOMY9IovZJ9G8AbxFHU9y1uWgQEG_qXVRI56L2Id8
+order: 2000

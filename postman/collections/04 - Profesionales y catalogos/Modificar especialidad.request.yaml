@@ -1,0 +1,11 @@
+$kind: http-request
+url: http://localhost:3000/api/v1/admin/especialidades/{{especialidad_id}}
+method: PATCH
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+body:
+  type: json
+  content: "{\n  \"nombre\": \"Especialidad editada {{$guid}}\"\n}"
+order: 17000
