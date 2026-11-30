@@ -22,6 +22,24 @@ test('el servidor rechaza mock con una base configurada antes de conectar', () =
   assert.doesNotMatch(result.stderr, /invalid\.invalid/);
 });
 
+test('el inicio del prototipo exige el perfil mock y rechaza una base configurada', () => {
+  for (const [mode, databaseUrl, expected] of [
+    ['database', 'postgres://invalid.invalid/db', /requiere API_MODE=mock/],
+    ['mock', 'postgres://invalid.invalid/db', /DATABASE_URL vacía/],
+  ] as const) {
+    const result = spawnSync(process.execPath, ['src/server-mock.ts'], {
+      cwd: new URL('../..', import.meta.url),
+      env: { ...process.env, API_MODE: mode, DATABASE_URL: databaseUrl, NODE_ENV: 'production' },
+      encoding: 'utf8',
+      timeout: 10000,
+    });
+    assert.equal(result.error, undefined);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, expected);
+    assert.doesNotMatch(result.stderr, /invalid\.invalid/);
+  }
+});
+
 test('la configuración local tiene valores predeterminados', () => {
   assert.deepEqual(readConfig({}), { port: 3000, corsOrigin: 'http://localhost:5173' });
 });

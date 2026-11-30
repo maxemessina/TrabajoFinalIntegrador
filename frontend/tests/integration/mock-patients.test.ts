@@ -103,6 +103,36 @@ test('detalle, edición y baja respetan el contrato y el alcance de la sesión',
     error instanceof ApiError && error.status === 401)
 })
 
+test('IDs inexistentes o fuera del alcance no exponen perfiles y el formato inválido se rechaza', async () => {
+  const client = createApiClient(base)
+  const auth = createAuthApi(client)
+  const patients = createPatientsApi(client)
+  const admin = await auth.login('admin@ejemplo.invalid', 'Demo123456')
+  const professional = await auth.login('profesional@ejemplo.invalid', 'Demo123456')
+  const first = await auth.register({
+    nombre: 'Primero', apellido: 'Aislamiento', email: 'aislamiento1@ejemplo.invalid', password: 'ClaveFicticia1',
+  })
+  const second = await auth.register({
+    nombre: 'Segundo', apellido: 'Aislamiento', email: 'aislamiento2@ejemplo.invalid', password: 'ClaveFicticia1',
+  })
+  const patient = await auth.login('aislamiento1@ejemplo.invalid', 'ClaveFicticia1')
+  const missing = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+  const notFound = (error: unknown) => error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND'
+
+  await assert.rejects(patients.get(admin.access_token, missing), notFound)
+  await assert.rejects(patients.updateBirthDate(admin.access_token, missing, null), notFound)
+  await assert.rejects(patients.remove(admin.access_token, missing), notFound)
+  await assert.rejects(patients.create(admin.access_token, missing), notFound)
+  await assert.rejects(patients.get(admin.access_token, 'no-es-uuid'), (error) =>
+    error instanceof ApiError && error.status === 400 && error.code === 'VALIDATION_ERROR')
+  assert.equal((await patients.get(patient.access_token, first.paciente.id)).usuario_id, first.usuario.id)
+  await assert.rejects(patients.get(patient.access_token, second.paciente.id), notFound)
+  await assert.rejects(patients.updateBirthDate(patient.access_token, second.paciente.id, null), notFound)
+  await assert.rejects(patients.get(professional.access_token, second.paciente.id), notFound)
+  assert.deepEqual((await patients.list(patient.access_token, { ...query, q: 'Aislamiento' })).data.map((item) => item.id),
+    [first.paciente.id])
+})
+
 test('alta para usuario existente y reactivación conservan la fecha omitida', async () => {
   const client = createApiClient(base)
   const auth = createAuthApi(client)
@@ -110,13 +140,16 @@ test('alta para usuario existente y reactivación conservan la fecha omitida', a
   const admin = await auth.login('admin@ejemplo.invalid', 'Demo123456')
   const professional = await auth.login('profesional@ejemplo.invalid', 'Demo123456')
   const created = await patients.create(admin.access_token, professional.usuario.id, '1980-03-04')
+  assert.deepEqual((await auth.getMe(professional.access_token)).roles, ['profesional', 'paciente'])
   await assert.rejects(patients.create(admin.access_token, professional.usuario.id), (error) =>
     error instanceof ApiError && error.status === 409)
   await patients.remove(admin.access_token, created.id)
+  assert.deepEqual((await auth.getMe(professional.access_token)).roles, ['profesional'])
   const restored = await patients.create(admin.access_token, professional.usuario.id)
   assert.equal(restored.id, created.id)
   assert.equal(restored.fecha_nacimiento, '1980-03-04')
   assert.equal(restored.activo, true)
+  assert.deepEqual((await auth.getMe(professional.access_token)).roles, ['profesional', 'paciente'])
 })
 
 test('exportación recorre todas las páginas filtradas y conserva el alcance de la identidad', async () => {

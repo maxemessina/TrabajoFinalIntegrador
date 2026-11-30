@@ -22,6 +22,8 @@ npm test
 
 Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rutas de la aplicación que no correspondan a archivos estáticos. `npm run preview` permite revisar localmente el build.
 
+Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [guía de preparación del despliegue](../docs/despliegue-prototipo.md).
+
 ## Módulos disponibles y modo prototipo
 
 La API mock aislada de PGSI-29 permite registrarse, iniciar sesión, solicitar recuperación y consultar y editar el perfil con cuentas ficticias; también simula las rutas de usuarios, pacientes, catálogos, profesionales, agenda, disponibilidad, turnos, fichas y métricas. El tráfico usa eventos ficticios fijos, no visitas reales. En modo mock, la pantalla de recuperación permite consultar un buzón ficticio para direcciones `@ejemplo.invalid` y completar el restablecimiento sin correo real. El token no se incluye en la respuesta estándar de recuperación ni en la URL de la pantalla. El backend en modo PostgreSQL puede escribir en la base y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
@@ -37,3 +39,17 @@ Mis turnos permite consultar por fecha y estado, ordenar, paginar, ver el total 
 La navegación muestra como pendientes el directorio de profesionales y la administración/reportes. La autorización se valida también en la API: ocultar rutas o botones no sustituye los permisos del servidor.
 
 La CI del frontend ejecuta `npm ci`, lint, build, pruebas unitarias y pruebas de integración con la API mock. Para ejecutar localmente estas últimas, instalar también las dependencias del backend y correr `npm run test:mock` desde `frontend/`. Las pruebas levantan instancias HTTP mock aisladas en puertos libres, no leen `.env` ni se conectan a PostgreSQL; validan identidad, pacientes y el ciclo de reserva, consulta, reprogramación, cancelación y exportación PDF/XLSX de turnos. Son pruebas de integración de clientes HTTP, no reemplazan una prueba E2E visual en navegador.
+
+## Evidencia de pacientes e identidad (PGSI-24, prototipo)
+
+El 30/11/2026 se verificaron en navegador los siguientes pasos con una API en `API_MODE=mock`, sin PostgreSQL y con datos ficticios. El estado mock se pierde al reiniciar el backend.
+
+1. Iniciar sesión como administrador demo y abrir **Pacientes**. En **Dar de alta paciente**, completar una cuenta ficticia; comprobar que contraseñas distintas producen un error y luego crearla.
+2. Volver al listado, buscar el nombre y comprobar el total. Exportar XLSX y verificar el mensaje de descarga; abrir el detalle, editar nombre y fecha, y confirmar la baja. Filtrar por inactivos y comprobar el perfil dado de baja; una búsqueda sin coincidencias muestra total cero.
+3. Cerrar sesión, registrar otro paciente ficticio e iniciar sesión. El listado muestra solo su perfil y no ofrece el alta administrativa. Al intentar abrir el detalle del perfil anterior se muestra «Paciente no encontrado».
+
+Para repetirlo, seguir las instrucciones de modo mock anteriores, usar `admin@ejemplo.invalid` con la contraseña demo indicada en el README del backend y correos nuevos `@ejemplo.invalid`. Para comprobar paginación, cargar más de diez pacientes ficticios o ejecutar las pruebas automáticas. La pantalla de pacientes exporta **XLSX**; no ofrece PDF. Las pruebas unitarias inspeccionan el archivo XLSX generado, y las de integración comprueban que la exportación recorre todas las páginas accesibles.
+
+Desde `frontend/`, ejecutar `npm run lint`, `npm run build`, `npm test` y `npm run test:mock`. Las pruebas de identidad y pacientes cubren, entre otros, registro e inicio de sesión, validación, normalización de correo, 401/403, 404 por ID inexistente o fuera del alcance, CRUD, roles y exportación. Desde `backend/`, `node --test tests/integration/mock-aislamiento.test.ts tests/integration/mock-fichas.test.ts` verifica el aislamiento de la instancia mock y los permisos simulados de fichas y notas.
+
+Esta evidencia corresponde al prototipo; no demuestra seguridad real, transacciones ni comportamiento con PostgreSQL. La regresión contra el backend persistente, el vencimiento y uso único de tokens reales y la integración de los módulos del equipo quedan para la entrega final y las tareas de integración correspondientes.

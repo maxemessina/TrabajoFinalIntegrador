@@ -82,6 +82,18 @@ test('respuestas HTTP respetan estados, Location y forma de error', async () => 
   assert.equal(typeof deniedBody.error.message, 'string')
 })
 
+test('el correo se normaliza al registrar y se evita duplicar la identidad', async () => {
+  const auth = createAuthApi(createApiClient(base))
+  const input = {
+    nombre: 'Correo', apellido: 'Prueba', email: '  Normalizado@Ejemplo.Invalid  ', password: 'ClaveFicticia1',
+  }
+  const registered = await auth.register(input)
+  assert.equal(registered.usuario.email, 'normalizado@ejemplo.invalid')
+  assert.equal((await auth.login('NORMALIZADO@EJEMPLO.INVALID', input.password)).usuario.id, registered.usuario.id)
+  await assert.rejects(auth.register({ ...input, email: 'normalizado@ejemplo.invalid' }), (error) =>
+    error instanceof ApiError && error.status === 409 && error.code === 'CONFLICT')
+})
+
 test('el frontend completa recuperación y cambio de contraseña con el buzón mock', async () => {
   const auth = createAuthApi(createApiClient(base))
   const email = 'recuperacion-frontend@ejemplo.invalid'
