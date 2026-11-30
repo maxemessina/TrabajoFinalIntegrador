@@ -305,3 +305,99 @@ dd { margin-left: 0; }
     opacity: 0.4;
     cursor: not-allowed;
 }
+
+.admin-formulario select,
+.admin-formulario textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #c5d4da;
+    border-radius: 6px;
+    background: white;
+    font: inherit;
+}
+
+.admin-formulario fieldset {
+    border: 1px solid #c5d4da;
+    border-radius: 8px;
+    padding: 16px;
+}
+
+.admin-formulario .admin-checkbox {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+}
+
+.admin-formulario .admin-checkbox input {
+    align-self: center;
+}
+
+.admin-formulario textarea {
+    resize: vertical;
+}
+
+
+/* Menú desplegable de gestión */
+
+.nav-desplegable {
+    position: relative;
+}
+
+.nav-desplegable summary {
+    color: white;
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nav-desplegable summary::-webkit-details-marker {
+    display: none;
+}
+
+.nav-desplegable summary::after {
+    content: '▾';
+    font-size: 14px;
+}
+
+.nav-desplegable[open] summary::after {
+    content: '▴';
+}
+
+.nav-desplegable-menu {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    min-width: 180px;
+    background: white;
+    border: 1px solid #d5e0e4;
+    border-radius: 8px;
+    box-shadow: 0 6px 20px #00000020;
+    padding: 8px;
+    z-index: 1000;
+}
+
+.header .nav-desplegable-menu a {
+    display: block;
+    padding: 12px 16px;
+    color: #164b60;
+    text-decoration: none;
+    border-radius: 5px;
+}
+
+.header .nav-desplegable-menu a:hover,
+.header .nav-desplegable-menu a.active {
+    background: #e8f1f3;
+    color: #095b6d;
+}
+
+@media (max-width: 600px) {
+    .nav-desplegable-menu {
+        left: 0;
+        right: auto;
+    }
+}

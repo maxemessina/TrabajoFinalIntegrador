@@ -9,6 +9,7 @@ import { getPendingAreas } from './navigation/pending-areas'
 import { Directorio } from './directorio/Directorio'
 import { PerfilProfesional } from './directorio/PerfilProfesional'
 import { GestionCatalogos } from './admin/GestionCatalogos'
+import { GestionProfesionales } from './admin/GestionProfesionales'
 
 function Layout() {
     const { session, signOut } = useSession()
@@ -28,14 +29,36 @@ function Layout() {
 
                         {session ? (
                             <>
-                                <NavLink to="/perfil">Mi perfil</NavLink>
-
                                 {session.user.roles.includes('administrador') && (
-                                    <>
-                                        <NavLink to="/admin/zonas">Zonas</NavLink>
-                                        <NavLink to="/admin/especialidades">Especialidades</NavLink>
-                                    </>
+                                    <details className="nav-desplegable">
+                                        <summary>Gestionar</summary>
+
+                                        <div className="nav-desplegable-menu">
+                                            <NavLink
+                                                to="/admin/zonas"
+                                                onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}
+                                            >
+                                                Zonas
+                                            </NavLink>
+
+                                            <NavLink
+                                                to="/admin/especialidades"
+                                                onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}
+                                            >
+                                                Especialidades
+                                            </NavLink>
+
+                                            <NavLink
+                                                to="/admin/profesionales"
+                                                onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}
+                                            >
+                                                Profesionales
+                                            </NavLink>
+                                        </div>
+                                    </details>
                                 )}
+
+                                <NavLink to="/perfil">Mi perfil</NavLink>
 
                                 <button
                                     className="nav-button"
@@ -115,6 +138,10 @@ function Home() {
                                     <li>
                                         <Link to="/admin/especialidades">Gestionar especialidades</Link>
                                     </li>
+
+                                    <li>
+                                        <Link to="/admin/profesionales">Gestionar profesionales</Link>
+                                    </li>
                                 </>
                             )}
 
@@ -181,7 +208,8 @@ function Prototype() {
 
             <p>
                 Los flujos de identidad pueden utilizar la API mock configurada.
-                El directorio público y la administración de catálogos están incorporados.
+                El directorio público y la administración de zonas,
+                especialidades y profesionales están incorporados.
                 Los demás módulos siguen en desarrollo.
             </p>
 
@@ -225,16 +253,9 @@ export default function App() {
 
                 <Route element={<ProtectedRoute />}>
                     <Route path="perfil" element={<Profile />} />
-
-                    <Route
-                        path="admin/zonas"
-                        element={<GestionCatalogos key="zonas" tipo="zonas" />}
-                    />
-
-                    <Route
-                        path="admin/especialidades"
-                        element={<GestionCatalogos key="especialidades" tipo="especialidades" />}
-                    />
+                    <Route path="admin/zonas" element={<GestionCatalogos key="zonas" tipo="zonas" />} />
+                    <Route path="admin/especialidades" element={<GestionCatalogos key="especialidades" tipo="especialidades" />} />
+                    <Route path="admin/profesionales" element={<GestionProfesionales />} />
                 </Route>
 
                 <Route path="*" element={<NotFound />} />
