@@ -1,4 +1,10 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/zonas/invalido
+url: "{{base_url}}/zonas/invalido"
 method: GET
 order: 8000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 400", () => pm.response.to.have.status(400));
+      if (pm.response.code === 400) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript

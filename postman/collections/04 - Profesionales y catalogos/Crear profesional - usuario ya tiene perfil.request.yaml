@@ -1,11 +1,28 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales
+url: "{{base_url}}/admin/profesionales"
 method: POST
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{admin_token}}"
 body:
   type: json
-  content: "{\n  \"usuario_id\": \"22222222-2222-4222-8222-222222222222\",\n  \"zona_id\": \"55555555-5555-4555-8555-555555555555\",\n  \"matricula\": \"MP-POSTMAN-001\",\n  \"direccion_atencion\": \"Dirección ficticia\",\n  \"duracion_consulta_min\": 30,\n  \"especialidad_ids\": [\n    \"77777777-7777-4777-8777-777777777777\"\n  ],\n  \"visible\": true\n}"
+  content: |-
+    {
+      "usuario_id": "22222222-2222-4222-8222-222222222222",
+      "zona_id": "55555555-5555-4555-8555-555555555555",
+      "matricula": "MP-POSTMAN-001",
+      "direccion_atencion": "Dirección ficticia",
+      "duracion_consulta_min": 30,
+      "especialidad_ids": [
+        "77777777-7777-4777-8777-777777777777"
+      ],
+      "visible": true
+    }
 order: 27000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 409", () => pm.response.to.have.status(409));
+      if (pm.response.code === 409) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript

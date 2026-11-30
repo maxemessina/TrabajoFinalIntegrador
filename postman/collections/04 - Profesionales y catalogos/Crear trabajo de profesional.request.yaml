@@ -1,16 +1,23 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos
+url: "{{base_url}}/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos"
 method: POST
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{admin_token}}"
 body:
   type: json
-  content: "{\n  \"titulo\": \"Trabajo ficticio {{$guid}}\",\n  \"descripcion\": \"Descripción de prueba\",\n  \"visible\": true\n}"
+  content: |-
+    {
+      "titulo": "Trabajo ficticio {{$guid}}",
+      "descripcion": "Descripción de prueba",
+      "visible": true
+    }
 scripts:
   - type: afterResponse
     code: |-
-      const r = pm.response.json(); if (r.data?.id) pm.collectionVariables.set('trabajo_id', r.data.id);
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      if (pm.response.code === 201) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code < 300) { const value = pm.response.json().data.id; pm.test("trabajo_id disponible", () => pm.expect(value).to.exist); if (value) pm.collectionVariables.set("trabajo_id", String(value)); }
     language: text/javascript
 order: 35000

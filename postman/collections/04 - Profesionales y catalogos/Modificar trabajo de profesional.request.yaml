@@ -1,11 +1,20 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos/{{trabajo_id}}
+url: "{{base_url}}/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos/{{trabajo_id}}"
 method: PATCH
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{admin_token}}"
 body:
   type: json
-  content: "{\n  \"titulo\": \"Trabajo actualizado {{$guid}}\"\n}"
+  content: |-
+    {
+      "titulo": "Trabajo actualizado {{$guid}}"
+    }
 order: 37000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

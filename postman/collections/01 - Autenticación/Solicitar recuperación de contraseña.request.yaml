@@ -1,11 +1,13 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/auth/recuperacion
+url: "{{base_url}}/auth/recuperacion"
 method: POST
 body:
   type: json
-  content: "{\r
-
-    \  \"email\": \"paciente@ejemplo.invalid\"\r
-
-    }"
+  content: '{"email":"{{email_prueba}}"}'
 order: 6000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 202", () => pm.response.to.have.status(202));
+      if (pm.response.code === 202) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

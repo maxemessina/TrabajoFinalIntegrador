@@ -1,5 +1,5 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/auth/login
+url: "{{base_url}}/auth/login"
 method: POST
 body:
   type: json
@@ -13,7 +13,8 @@ body:
 scripts:
   - type: afterResponse
     code: |-
-      const response = pm.response.json();
-      pm.collectionVariables.set("token", response.data.access_token);
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code < 300) { const value = pm.response.json().data.access_token; pm.test("admin_token disponible", () => pm.expect(value).to.exist); if (value) pm.collectionVariables.set("admin_token", String(value)); }
     language: text/javascript
-order: 3000
+order: 2000

@@ -1,8 +1,14 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/me
+url: "{{base_url}}/me"
 method: GET
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
-order: 4000
+    token: "{{paciente_token}}"
+order: 4500
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

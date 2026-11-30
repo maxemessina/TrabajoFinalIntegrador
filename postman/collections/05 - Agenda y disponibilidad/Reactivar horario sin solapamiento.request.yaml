@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url}}/horarios/{{horario_id}}"
+method: PATCH
+auth:
+  type: bearer
+  credentials:
+    token: "{{profesional_token}}"
+body:
+  type: json
+  content: |-
+    {
+      "hora_inicio": "13:00",
+      "hora_fin": "14:00",
+      "activo": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript
+order: 5000

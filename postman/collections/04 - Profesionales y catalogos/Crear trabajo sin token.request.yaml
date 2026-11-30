@@ -1,7 +1,17 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos
+url: "{{base_url}}/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos"
 method: POST
 body:
   type: json
-  content: "{\n  \"titulo\": \"Trabajo sin autorización\",\n  \"visible\": true\n}"
+  content: |-
+    {
+      "titulo": "Trabajo sin autorización",
+      "visible": true
+    }
 order: 40000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 401", () => pm.response.to.have.status(401));
+      if (pm.response.code === 401) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript

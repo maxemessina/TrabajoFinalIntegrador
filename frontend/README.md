@@ -45,7 +45,20 @@ Agenda, disponibilidad e historial usan la API configurada. Con el perfil mock r
 
 La CI del frontend ejecuta `npm ci`, lint, build, pruebas unitarias y pruebas de integración con la API mock. Para ejecutar localmente estas últimas, instalar también las dependencias del backend y correr `npm run test:mock` desde `frontend/`. Las pruebas levantan instancias HTTP mock aisladas en puertos libres, no leen `.env` ni se conectan a PostgreSQL; validan identidad, pacientes y el ciclo de reserva, consulta, reprogramación, cancelación y exportación XLSX de turnos. Son pruebas de integración de clientes HTTP, no reemplazan una prueba E2E visual en navegador.
 
-## Evidencia de pacientes e identidad (PGSI-24, prototipo)
+## Directorio y administración (prototipo)
+
+Para repetir los flujos, iniciar frontend y backend con el perfil mock como se indicó arriba. Usar únicamente datos ficticios: las modificaciones se conservan en memoria y se pierden al reiniciar.
+
+1. Abrir **Profesionales** sin iniciar sesión. Buscar por nombre o apellido, filtrar por zona y especialidad, cambiar el orden y recorrer las páginas. El total corresponde a los filtros aplicados. Desde el listado se puede imprimir o guardar como PDF, exportar XLSX y abrir el perfil o iniciar una reserva.
+2. En el perfil público se muestran la matrícula, zona, especialidades, dirección y duración de consulta; también la foto, el contacto autorizado y los trabajos visibles cuando están informados. Un perfil solo aparece si está publicado, su cuenta y zona están activas y tiene al menos una especialidad activa.
+3. Iniciar sesión con la cuenta administradora demo indicada en el [README del backend](../backend/README.md). En **Gestionar**, abrir **Zonas** o **Especialidades** para buscar, crear, editar o desactivar registros. En **Profesionales** se pueden filtrar perfiles, crear uno para un usuario activo sin perfil profesional, editarlo, ocultarlo y gestionar sus trabajos. En **Usuarios** se pueden administrar cuentas, estado y roles.
+4. En **Gestionar > Dashboard**, seleccionar fechas y opcionalmente un profesional, consultar las métricas e imprimir o exportar los resultados a XLSX. El tráfico del mock usa eventos ficticios por tipo y período: no son visitantes únicos ni indican el canal de origen.
+
+El directorio consulta `GET /profesionales` y `GET /profesionales/{id}`; las operaciones administrativas usan `/admin/profesionales`, sus `/trabajos`, `/admin/zonas`, `/admin/especialidades` y `/usuarios`. Las rutas de administración requieren el rol administrador. Los filtros, respuestas, ejemplos ficticios, permisos y reglas de publicación se detallan en el [contrato API](../docs/contrato-api.md#7-directorio-catálogos-y-trabajos); las métricas se describen en su [sección del contrato](../docs/contrato-api.md#11-métricas-y-notificaciones).
+
+Se incorporó capturas y exportaciones del directorio y administración. Entre ellas se encuentran el [directorio](https://github.com/maxemessina/TrabajoFinalIntegrador/blob/77e0f15838bf06d38d474c1c3bf14de593c4abc0/docs/evidencias-Priscila/01-listado-profesionales.png), el [dashboard](https://github.com/maxemessina/TrabajoFinalIntegrador/blob/77e0f15838bf06d38d474c1c3bf14de593c4abc0/docs/evidencias-Priscila/dashboard.png) y una [respuesta de acceso denegado](https://github.com/maxemessina/TrabajoFinalIntegrador/blob/77e0f15838bf06d38d474c1c3bf14de593c4abc0/docs/evidencias-Priscila/postman-permisos403.png). Son evidencia de los recorridos realizados y pueden mostrar una versión anterior de la interfaz. La documentación y estas evidencias describen el prototipo; la integración y los permisos reales con PostgreSQL deben verificarse para la entrega final.
+
+## Evidencia de pacientes e identidad (prototipo)
 
 El 30/11/2026 se verificaron en navegador los siguientes pasos con una API en `API_MODE=mock`, sin PostgreSQL y con datos ficticios. El estado mock se pierde al reiniciar el backend.
 
@@ -55,6 +68,26 @@ El 30/11/2026 se verificaron en navegador los siguientes pasos con una API en `A
 
 Para repetirlo, seguir las instrucciones de modo mock anteriores, usar `admin@ejemplo.invalid` con la contraseña demo indicada en el README del backend y correos nuevos `@ejemplo.invalid`. Para comprobar paginación, cargar más de diez pacientes ficticios o ejecutar las pruebas automáticas. Las pruebas unitarias inspeccionan el archivo XLSX generado, y las de integración comprueban que la exportación recorre todas las páginas accesibles.
 
+### Capturas y resultados
+
+Las siguientes capturas se tomaron el 30/11/2026 en una instancia local mock aislada. Todos los nombres, fechas y correos son ficticios; no se usó PostgreSQL. La instancia se reinicia con sus datos iniciales, por lo que los identificadores generados cambian al repetir los pasos.
+
+- Identidad: [inicio de sesión](../docs/evidencias-Maximo/01-inicio-sesion.png), [credenciales incorrectas](../docs/evidencias-Maximo/02-login-incorrecto.png), [sesión de administrador](../docs/evidencias-Maximo/03-sesion-administrador.png), [registro](../docs/evidencias-Maximo/15-registro-paciente.png), [sesión de paciente](../docs/evidencias-Maximo/16-sesion-paciente.png) y [solicitud de recuperación simulada](../docs/evidencias-Maximo/18-recuperacion-simulada.png).
+- Pacientes: [validación del alta](../docs/evidencias-Maximo/04-alta-validacion.png), [alta exitosa](../docs/evidencias-Maximo/05-alta-exitosa.png), [detalle](../docs/evidencias-Maximo/06-detalle-paciente.png), [edición](../docs/evidencias-Maximo/07-edicion-paciente.png) y [baja](../docs/evidencias-Maximo/08-baja-paciente.png).
+- Listado: [primera página](../docs/evidencias-Maximo/09-listado-pagina-1.png), [segunda página](../docs/evidencias-Maximo/10-listado-pagina-2.png), [búsqueda y filtro de inactivos](../docs/evidencias-Maximo/11-busqueda-y-filtro.png), [sin resultados](../docs/evidencias-Maximo/12-busqueda-sin-resultados.png) y [orden descendente](../docs/evidencias-Maximo/13-orden-descendente.png). Para repetir la paginación se crearon doce perfiles de prueba además del demo; uno se dio de baja y el listado del administrador incluyó los trece.
+- Exportación: [descarga XLSX iniciada](../docs/evidencias-Maximo/14-exportacion-xlsx.png) y [solicitud de impresión](../docs/evidencias-Maximo/19-impresion-solicitada.png). Se comprobó que el XLSX descargado contenía registros de ambas páginas. La captura de impresión muestra la solicitud, no un PDF guardado.
+- Aislamiento por usuario: [un paciente no puede consultar el detalle del paciente demo](../docs/evidencias-Maximo/17-acceso-paciente-ajeno.png); la API respondió `404`. Los casos de `401`, `403`, ID inexistente y permisos clínicos se comprueban también en las pruebas automatizadas.
+
+El 30/11/2026 se ejecutaron `npm run build` en el frontend y las siguientes pruebas enfocadas: 22 pruebas de frontend y 4 del backend, todas aprobadas.
+
+```powershell
+# Desde frontend/
+node --test tests/auth.test.ts tests/patient-access.test.ts tests/patient-export.test.ts tests/integration/mock-auth.test.ts tests/integration/mock-patients.test.ts
+
+# Desde backend/
+node --test tests/integration/mock-pacientes.test.ts tests/integration/mock-aislamiento.test.ts tests/integration/mock-fichas.test.ts
+```
+
 Desde `frontend/`, ejecutar `npm run lint`, `npm run build`, `npm test` y `npm run test:mock`. Las pruebas de identidad y pacientes cubren, entre otros, registro e inicio de sesión, validación, normalización de correo, 401/403, 404 por ID inexistente o fuera del alcance, CRUD, roles y exportación. Desde `backend/`, `node --test tests/integration/mock-aislamiento.test.ts tests/integration/mock-fichas.test.ts` verifica el aislamiento de la instancia mock y los permisos simulados de fichas y notas.
 
-Esta evidencia corresponde al prototipo; no demuestra seguridad real, transacciones ni comportamiento con PostgreSQL. La regresión contra el backend persistente, el vencimiento y uso único de tokens reales y la integración de los módulos del equipo quedan para la entrega final y las tareas de integración correspondientes.
+Esta evidencia corresponde al prototipo; no demuestra seguridad real, transacciones ni comportamiento con PostgreSQL. La regresión contra el backend persistente, el vencimiento y uso único de tokens reales y la integración de los módulos con ese backend quedan para la entrega final.
