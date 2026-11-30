@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom'
 import { obtenerProfesionales } from '../api/profesionales'
 import { obtenerTodasLasZonas, obtenerTodasLasEspecialidades } from '../api/catalogos'
 import type { Profesional, Catalogo, Paginacion } from '../api/profesionales'
-import { exportarProfesionales } from './exportarProfesionales'
+import { exportarProfesionales, exportarProfesionalesXlsx } from './exportarProfesionales'
+import { ReservarTurnoLink } from './ReservarTurnoLink'
+import { downloadFile } from '../reports/download'
 
 export function Directorio() {
     const [profesionales, setProfesionales] = useState<Profesional[]>([])
@@ -131,6 +133,22 @@ export function Directorio() {
         }
     }
 
+    async function exportarXLSX() {
+        setExportando(true)
+        setErrorExportacion('')
+        try {
+            const archivo = await exportarProfesionalesXlsx({
+                q: busqueda.trim(), zona_id: zona, especialidad_id: especialidad,
+                sortBy: 'apellido', order: orden
+            }, zonas, especialidades)
+            downloadFile(archivo, 'profesionales.xlsx')
+        } catch (error) {
+            setErrorExportacion(error instanceof Error ? error.message : 'No se pudo exportar el listado.')
+        } finally {
+            setExportando(false)
+        }
+    }
+
     return (
         <section className="content">
             <h1>Directorio de profesionales</h1>
@@ -240,6 +258,10 @@ export function Directorio() {
                         >
                             {exportando ? 'Preparando...' : 'Imprimir / Guardar PDF'}
                         </button>
+                        <button type="button" onClick={() => void exportarXLSX()}
+                            disabled={exportando || meta.total === 0 || !!errorCatalogos}>
+                            {exportando ? 'Preparando...' : 'Exportar XLSX'}
+                        </button>
                     </div>
 
                     <p>Para guardar el archivo, elegí «Guardar como PDF» en el diálogo de impresión. Permití ventanas emergentes para este sitio.</p>
@@ -284,6 +306,8 @@ export function Directorio() {
                                 <Link to={`/profesionales/${p.id}`}>
                                     Ver perfil
                                 </Link>
+                                {' '}
+                                <ReservarTurnoLink id={p.id} nombre={`${p.nombre} ${p.apellido}`} />
                             </article>
                         ))}
                     </div>

@@ -11,6 +11,7 @@ import {
   eliminarBloqueo,
   getBloqueos,
   getHorarios,
+  reactivarHorario,
 } from './disponibilidad-api'
 import './disponibilidad.css'
 
@@ -163,22 +164,23 @@ export default function Disponibilidad() {
     }
   }
 
-  async function quitarHorario(id: string) {
+  async function cambiarHorario(horario: Horario) {
     if (!token || guardandoHorario || guardandoBloqueo || cargando || errorCarga ||
-      !window.confirm('¿Desactivar este horario?')) return
+      !window.confirm(horario.activo ? '¿Desactivar este horario?' : '¿Reactivar este horario?')) return
 
     setError('')
     setMensaje('')
     setGuardandoHorario(true)
 
     try {
-      await desactivarHorario(token, id)
-      setMensaje('Horario desactivado correctamente.')
+      if (horario.activo) await desactivarHorario(token, horario.id)
+      else await reactivarHorario(token, horario.id)
+      setMensaje(horario.activo ? 'Horario desactivado correctamente.' : 'Horario reactivado correctamente.')
       setCargando(true)
       await cargar()
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : 'No se pudo desactivar el horario.',
+        e instanceof Error ? e.message : 'No se pudo modificar el horario.',
       )
     } finally {
       setGuardandoHorario(false)
@@ -408,16 +410,14 @@ export default function Disponibilidad() {
                   </small>
                 </div>
 
-                {h.activo && (
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={guardandoHorario || guardandoBloqueo}
-                    onClick={() => void quitarHorario(h.id)}
-                  >
-                    Desactivar
-                  </button>
-                )}
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={guardandoHorario || guardandoBloqueo}
+                  onClick={() => void cambiarHorario(h)}
+                >
+                  {h.activo ? 'Desactivar' : 'Reactivar'}
+                </button>
               </article>
             ))}
           </div>

@@ -248,6 +248,7 @@ export default function Historial() {
                   ))}
                 </select>
               </label>
+              <p>Solo se muestran los turnos de este paciente marcados como atendidos en tu agenda. Un turno puede marcarse como atendido una vez iniciado.</p>
               <button className="button" type="submit" disabled={guardando || cargandoNotas || Boolean(errorNotas)}>
                 {guardando ? 'Guardando...' : 'Guardar nota'}
               </button>

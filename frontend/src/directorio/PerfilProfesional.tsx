@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { obtenerProfesional } from '../api/profesionales'
 import { obtenerTodasLasZonas, obtenerTodasLasEspecialidades } from '../api/catalogos'
 import type { Profesional, Catalogo } from '../api/profesionales'
+import { ReservarTurnoLink } from './ReservarTurnoLink'
 
 export function PerfilProfesional() {
     const { id } = useParams<{ id: string }>()
@@ -83,6 +84,7 @@ export function PerfilProfesional() {
                     <h1>
                         {profesional.nombre} {profesional.apellido}
                     </h1>
+                    <ReservarTurnoLink id={profesional.id} nombre={`${profesional.nombre} ${profesional.apellido}`} />
 
                     <p>
                         {profesional.descripcion ?? 'Sin descripción.'}

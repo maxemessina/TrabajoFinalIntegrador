@@ -159,6 +159,15 @@ export async function desactivarHorario(
   )
 }
 
+export async function reactivarHorario(token: string, id: string): Promise<Horario> {
+  const response = await api.request(
+    `/horarios/${encodeURIComponent(id)}`,
+    isHorarioResponse,
+    { method: 'PATCH', token, body: { activo: true } },
+  )
+  return requireData(response, 'La API no devolvió el horario reactivado.').data
+}
+
 export async function crearBloqueo(
   token: string,
   bloqueo: {
