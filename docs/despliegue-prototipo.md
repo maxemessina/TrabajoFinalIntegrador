@@ -40,7 +40,7 @@ El origen exacto del sitio publicado debe coincidir con `CORS_ORIGIN` de la API,
 ## Comprobación después de publicar
 
 1. Verificar desde la configuración del proveedor `API_MODE=mock`, `DATABASE_URL` vacía o ausente, `npm run start:mock` y una sola instancia. Consultar `/api/v1/health`.
-2. Abrir la URL pública del frontend y una ruta directa como `/login`. Iniciar sesión con una cuenta demo del [README del backend](../backend/README.md), consultar pacientes y probar una edición ficticia. Comprobar la consola/red del navegador si hay errores de CORS. La sesión del frontend se pierde al recargar la página.
+2. Abrir la URL pública del frontend y una ruta directa como `/login`. Iniciar sesión con la cuenta demo administradora del [README del backend](../backend/README.md), consultar pacientes y probar una edición ficticia. Comprobar la consola/red del navegador si hay errores de CORS. La sesión del frontend se pierde al recargar la página.
 3. Comprobar el preflight contra la API reemplazando las URL de ejemplo:
 
    ```sh

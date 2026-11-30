@@ -6,6 +6,7 @@ import { Recovery, ResetPassword } from './auth/Recovery'
 import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
 import { getPendingAreas } from './navigation/pending-areas'
+import { canViewPatientList, patientListRoles } from './navigation/patient-access'
 import { Directorio } from './directorio/Directorio'
 import { PerfilProfesional } from './directorio/PerfilProfesional'
 import { GestionCatalogos } from './admin/GestionCatalogos'
@@ -32,96 +33,92 @@ function Layout() {
                 <div className="container header-content">
                     <Link className="brand" to="/">Portal de salud</Link>
 
-                    <nav aria-label="Navegación principal">
-                        <NavLink to="/" end>Inicio</NavLink>
-                        <NavLink to="/profesionales">Profesionales</NavLink>
-                        <NavLink to="/prototipo">Sobre el prototipo</NavLink>
+                    <nav className="main-nav" aria-label="Navegación principal">
+                        <div className="nav-links">
+                            <NavLink to="/" end>Inicio</NavLink>
+                            <NavLink to="/profesionales">Profesionales</NavLink>
 
-                        {session ? (
-                            <>
+                            {session && canViewPatientList(session.user.roles) && (
                                 <NavLink to="/pacientes">Pacientes</NavLink>
+                            )}
 
-                                {session.user.roles.some(
-                                    role => role === 'paciente' || role === 'profesional'
-                                ) && (
-                                    <NavLink to="/mis-turnos">
-                                        Mis turnos
+                            {session?.user.roles.some(
+                                role => role === 'paciente' || role === 'profesional'
+                            ) && (
+                                <NavLink to="/mis-turnos">
+                                    Mis turnos
+                                </NavLink>
+                            )}
+
+                            {session?.user.roles.includes('profesional') && (
+                                <>
+                                    <NavLink to="/agenda">
+                                        Mi agenda
                                     </NavLink>
-                                )}
 
-                                {session.user.roles.includes('profesional') && (
-                                    <>
-                                        <NavLink to="/agenda">
-                                            Mi agenda
+                                    <NavLink to="/disponibilidad">
+                                        Disponibilidad
+                                    </NavLink>
+
+                                    <NavLink to="/historial">
+                                        Historial clínico
+                                    </NavLink>
+                                </>
+                            )}
+
+                            {session?.user.roles.includes('administrador') && (
+                                <details className="nav-desplegable">
+                                    <summary>Gestionar</summary>
+
+                                    <div className="nav-desplegable-menu">
+                                        <NavLink
+                                            to="/admin/zonas"
+                                            onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
+                                        >
+                                            Zonas
                                         </NavLink>
 
-                                        <NavLink to="/disponibilidad">
-                                            Disponibilidad
+                                        <NavLink
+                                            to="/admin/especialidades"
+                                            onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
+                                        >
+                                            Especialidades
                                         </NavLink>
 
-                                        <NavLink to="/historial">
-                                            Historial clínico
+                                        <NavLink
+                                            to="/admin/profesionales"
+                                            onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
+                                        >
+                                            Profesionales
                                         </NavLink>
-                                    </>
-                                )}
 
-                                {session.user.roles.includes('administrador') && (
-                                    <details className="nav-desplegable">
-                                        <summary>Gestionar</summary>
+                                        <NavLink
+                                            to="/admin/usuarios"
+                                            onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
+                                        >
+                                            Usuarios
+                                        </NavLink>
 
-                                        <div className="nav-desplegable-menu">
-                                            <NavLink
-                                                to="/admin/zonas"
-                                                onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-                                            >
-                                                Zonas
-                                            </NavLink>
-
-                                            <NavLink
-                                                to="/admin/especialidades"
-                                                onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-                                            >
-                                                Especialidades
-                                            </NavLink>
-
-                                            <NavLink
-                                                to="/admin/profesionales"
-                                                onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-                                            >
-                                                Profesionales
-                                            </NavLink>
-
-                                            <NavLink
-                                                to="/admin/usuarios"
-                                                onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-                                            >
-                                                Usuarios
-                                            </NavLink>
-
-                                            <NavLink
-                                                to="/admin/dashboard"
-                                                onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
-                                            >
-                                                Dashboard
-                                            </NavLink>
-                                        </div>
-                                    </details>
-                                )}
-
-                                <NavLink to="/perfil">Mi perfil</NavLink>
-
-                                <button
-                                    className="nav-button"
-                                    onClick={() => signOut()}
-                                >
-                                    Cerrar sesión
-                                </button>
-                            </>
-                        ) : (
-                            <NavLink to="/login">
-                                Iniciar sesión
-                            </NavLink>
-                        )}
+                                        <NavLink
+                                            to="/admin/dashboard"
+                                            onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
+                                        >
+                                            Dashboard
+                                        </NavLink>
+                                    </div>
+                                </details>
+                            )}
+                        </div>
+                        <div className="nav-account">
+                            {session ? (
+                                <>
+                                    <NavLink to="/perfil">Mi perfil</NavLink>
+                                    <button className="nav-button" onClick={() => signOut()}>
+                                        Cerrar sesión
+                                    </button>
+                                </>
+                            ) : <NavLink to="/login">Iniciar sesión</NavLink>}
+                        </div>
                     </nav>
                 </div>
             </header>
@@ -132,7 +129,7 @@ function Layout() {
 
             <footer className="footer">
                 <div className="container">
-                    Portal de Gestión para Profesionales de la Salud · Prototipo en desarrollo
+                    Portal de Gestión para Profesionales de la Salud
                 </div>
             </footer>
         </div>
@@ -158,7 +155,6 @@ function Home() {
                 </p>
 
                 <p className="notice">
-                    Esta versión corresponde al prototipo del portal.
                     Las funcionalidades utilizan una API con datos simulados.
                 </p>
             </section>
@@ -181,9 +177,11 @@ function Home() {
                                 <Link to="/profesionales">Directorio de profesionales</Link>
                             </li>
 
-                            <li>
-                                <Link to="/pacientes">Listado de pacientes</Link>
-                            </li>
+                            {canViewPatientList(session.user.roles) && (
+                                <li>
+                                    <Link to="/pacientes">Listado de pacientes</Link>
+                                </li>
+                            )}
 
                             {session.user.roles.some(
                                 role => role === 'paciente' || role === 'profesional'
@@ -233,9 +231,6 @@ function Home() {
                                 </>
                             )}
 
-                            <li>
-                                <Link to="/prototipo">Estado del prototipo</Link>
-                            </li>
                         </ul>
                     </>
                 ) : (
@@ -256,9 +251,6 @@ function Home() {
                             <Link to="/recuperar">Recuperar contraseña</Link>
                         </li>
 
-                        <li>
-                            <Link to="/prototipo">Estado del prototipo</Link>
-                        </li>
                     </ul>
                 )}
             </section>
@@ -281,47 +273,6 @@ function Home() {
                 </section>
             )}
         </>
-    )
-}
-
-function Prototype() {
-    return (
-        <section className="content">
-            <p className="eyebrow">Estado del proyecto</p>
-
-            <h1>Sobre el prototipo</h1>
-
-            <p>
-                La entrega prevista es una aplicación navegable conectada
-                a una API con datos ficticios, sin escrituras en PostgreSQL.
-            </p>
-
-            <p>
-                Los módulos de identidad, pacientes, turnos, agenda,
-                disponibilidad e historial clínico están incorporados
-                al prototipo.
-            </p>
-
-            <p>
-                El directorio público y la administración de usuarios,
-                profesionales, trabajos, zonas y especialidades también
-                están incorporados.
-            </p>
-
-            <p>
-                El dashboard administrativo permite consultar reportes
-                de ocupación, ausentismo y tráfico, con filtros por
-                período y profesional y exportación PDF y XLSX.
-            </p>
-
-            <p>
-                Las funcionalidades utilizan datos simulados.
-                Las integraciones reales y las verificaciones definitivas
-                corresponden a la entrega final.
-            </p>
-
-            <Link to="/">Volver al inicio</Link>
-        </section>
     )
 }
 
@@ -365,7 +316,6 @@ export default function App() {
             <Route element={<Layout />}>
                 <Route index element={<Home />} />
 
-                <Route path="prototipo" element={<Prototype />} />
                 <Route path="login" element={<Login />} />
                 <Route path="registro" element={<Register />} />
                 <Route path="recuperar" element={<Recovery />} />
@@ -377,9 +327,15 @@ export default function App() {
                 <Route element={<ProtectedRoute />}>
                     <Route path="perfil" element={<Profile />} />
 
-                    <Route path="pacientes" element={<PatientList />} />
-                    <Route path="pacientes/nuevo" element={<PatientCreate />} />
                     <Route path="pacientes/:id" element={<PatientDetail />} />
+
+                    <Route element={<RoleProtectedRoute roles={patientListRoles} />}>
+                        <Route path="pacientes" element={<PatientList />} />
+                    </Route>
+
+                    <Route element={<RoleProtectedRoute roles={['administrador']} />}>
+                        <Route path="pacientes/nuevo" element={<PatientCreate />} />
+                    </Route>
 
                     <Route element={<RoleProtectedRoute roles={['paciente', 'profesional']} />}>
                         <Route path="mis-turnos" element={<MisTurnos />} />

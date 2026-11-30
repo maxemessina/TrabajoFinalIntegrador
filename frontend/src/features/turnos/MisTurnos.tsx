@@ -324,7 +324,7 @@ export function MisTurnos() {
     try {
       const query = filtrosAQuery(filtros, 1)
       const turnosCompletos = await collectTurnosForExport(turnosApi, token, query, total)
-      const titulo = 'Listado de turnos'
+      const titulo = 'Mis turnos'
       const archivo = formato === 'pdf'
         ? await buildTurnosPdf(turnosCompletos, titulo)
         : await buildTurnosWorkbook(turnosCompletos, titulo)
@@ -342,7 +342,11 @@ export function MisTurnos() {
       <div className="mis-turnos-heading">
         <p className="eyebrow">Gestión de turnos</p>
         <h1>Mis turnos</h1>
-        <p>Consultá, reservá y gestioná turnos contra la API mock.</p>
+        <p>
+          {puedeReservar
+            ? 'Consultá, reservá y gestioná tus turnos con datos simulados.'
+            : 'Consultá y gestioná los turnos de tu agenda con datos simulados.'}
+        </p>
       </div>
 
       {puedeReservar && (
@@ -405,6 +409,7 @@ export function MisTurnos() {
       )}
 
       <form className="turnos-filtros turnos-filtros-grid" onSubmit={aplicarFiltros}>
+        <h2>Filtros de mis turnos</h2>
         <label>
           Desde
           <input type="date" value={filtrosBorrador.desde} onChange={(event) => actualizarBorrador({ desde: event.target.value })} />
