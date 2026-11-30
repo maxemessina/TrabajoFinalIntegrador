@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{base_url}}/admin/zonas/{{zona_id}}"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 7000
+scripts:
+  - type: afterResponse
+    code: pm.test("HTTP 204", () => pm.response.to.have.status(204));
+    language: text/javascript

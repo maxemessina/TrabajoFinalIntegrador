@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{base_url}}/profesionales/{{profesional_demo_id}}/horarios"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{profesional_token}}"
+body:
+  type: json
+  content: |-
+    {
+      "dia_semana": 1,
+      "hora_inicio": "10:00",
+      "hora_fin": "11:00",
+      "vigente_desde": "2020-01-01",
+      "activo": false
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      if (pm.response.code === 201) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code < 300) { const value = pm.response.json().data.id; pm.test("horario_id disponible", () => pm.expect(value).to.exist); if (value) pm.collectionVariables.set("horario_id", String(value)); }
+    language: text/javascript
+order: 3000

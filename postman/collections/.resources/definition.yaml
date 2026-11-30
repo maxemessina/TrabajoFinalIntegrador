@@ -1,0 +1,24 @@
+$kind: collection
+variables:
+  base_url: http://127.0.0.1:3417/api/v1
+  admin_token: ""
+  paciente_token: ""
+  profesional_token: ""
+  recuperacion_token: ""
+  email_prueba: ""
+  paciente_prueba_id: ""
+  zona_id: ""
+  especialidad_id: ""
+  trabajo_id: ""
+  fecha_turno: ""
+  franja_1: ""
+  franja_1_fin: ""
+  franja_2: ""
+  turno_id: ""
+  turno_version: ""
+  horario_id: ""
+  bloqueo_id: ""
+  profesional_demo_id: 99999999-9999-4999-8999-999999999999
+  paciente_demo_id: 44444444-4444-4444-8444-444444444444
+  ficha_demo_id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb
+  turno_atendido_id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa

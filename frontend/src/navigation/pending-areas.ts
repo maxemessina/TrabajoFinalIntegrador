@@ -1,0 +1,16 @@
+
+import type { Role } from '../api/auth'
+
+type PendingArea = {
+    title: string
+    description: string
+    roles?: readonly Role[]
+}
+
+const pendingAreas: readonly PendingArea[] = []
+
+export function getPendingAreas(roles: readonly Role[]): readonly PendingArea[] {
+    return pendingAreas.filter(area =>
+        !area.roles || area.roles.some(role => roles.includes(role))
+    )
+}

@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readApiMode, readAuthConfig, readConfig } from '../../src/config.ts';
+
+test('el modo mock es explícito y no admite una URL de base de datos', () => {
+  assert.equal(readApiMode({}), 'database');
+  assert.equal(readApiMode({ API_MODE: 'mock', DATABASE_URL: '' }), 'mock');
+  assert.throws(() => readApiMode({ API_MODE: 'mock', DATABASE_URL: 'postgres://example' }), /DATABASE_URL/);
+  assert.throws(() => readApiMode({ API_MODE: 'invalido' }), /API_MODE/);
+});
+
+test('el servidor rechaza mock con una base configurada antes de conectar', () => {
+  const result = spawnSync(process.execPath, ['src/server.ts'], {
+    cwd: new URL('../..', import.meta.url),
+    env: { ...process.env, API_MODE: 'mock', DATABASE_URL: 'postgres://invalid.invalid/db', NODE_ENV: 'development' },
+    encoding: 'utf8',
+    timeout: 10000,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /perfil mock requiere DATABASE_URL vacía/);
+  assert.doesNotMatch(result.stderr, /invalid\.invalid/);
+});
+
+test('el inicio del prototipo exige el perfil mock y rechaza una base configurada', () => {
+  for (const [mode, databaseUrl, expected] of [
+    ['database', 'postgres://invalid.invalid/db', /requiere API_MODE=mock/],
+    ['mock', 'postgres://invalid.invalid/db', /DATABASE_URL vacía/],
+  ] as const) {
+    const result = spawnSync(process.execPath, ['src/server-mock.ts'], {
+      cwd: new URL('../..', import.meta.url),
+      env: { ...process.env, API_MODE: mode, DATABASE_URL: databaseUrl, NODE_ENV: 'production' },
+      encoding: 'utf8',
+      timeout: 10000,
+    });
+    assert.equal(result.error, undefined);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, expected);
+    assert.doesNotMatch(result.stderr, /invalid\.invalid/);
+  }
+});
+
+test('la configuración local tiene valores predeterminados', () => {
+  assert.deepEqual(readConfig({}), { port: 3000, corsOrigin: 'http://localhost:5173' });
+});
+
+test('producción requiere un origen explícito y válido', () => {
+  assert.throws(() => readConfig({ NODE_ENV: 'production' }), /CORS_ORIGIN/);
+  assert.throws(() => readConfig({ NODE_ENV: 'production', CORS_ORIGIN: '*' }), /CORS_ORIGIN/);
+  assert.throws(() => readConfig({ NODE_ENV: 'production', CORS_ORIGIN: 'https://example.com/path' }), /CORS_ORIGIN/);
+  assert.equal(
+    readConfig({ NODE_ENV: 'production', CORS_ORIGIN: 'https://portal.example' }).corsOrigin,
+    'https://portal.example',
+  );
+});
+
+test('rechaza puertos y entornos inválidos', () => {
+  for (const port of ['', '0', '65536', '3000abc', '-1']) {
+    assert.throws(() => readConfig({ PORT: port }), /PORT/);
+  }
+  assert.throws(() => readConfig({ NODE_ENV: 'produccion' }), /NODE_ENV/);
+  assert.throws(() => readConfig({ CORS_ORIGIN: '' }), /CORS_ORIGIN/);
+});
+
+test('la configuración de autenticación exige una clave aleatoria de al menos 32 bytes', () => {
+  const secret = 'clave-de-prueba-aleatoria-de-32-bytes';
+  assert.deepEqual(readAuthConfig({ JWT_SECRET: secret }), { jwtSecret: secret });
+  for (const JWT_SECRET of ['', 'corta', `${secret} `]) {
+    assert.throws(() => readAuthConfig({ JWT_SECRET }), /JWT_SECRET/);
+  }
+  assert.deepEqual(readConfig({}), { port: 3000, corsOrigin: 'http://localhost:5173' });
+});
