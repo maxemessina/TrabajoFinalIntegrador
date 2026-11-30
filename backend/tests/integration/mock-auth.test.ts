@@ -75,11 +75,6 @@ test('perfil mock valida credenciales y permite editar solo el perfil autenticad
   assert.equal((await fetch(`${base}/me`, { headers: { Authorization: 'Bearer invalido' } })).status, 401);
 });
 
-test('las rutas todavía no simuladas devuelven 503 y nunca usan persistencia', async () => {
-  const metricas = await fetch(`${base}/admin/metricas/ausentismo`);
-  assert.equal(metricas.status, 503);
-});
-
 test('el registro simulado crea un paciente con el contrato y permite iniciar sesión', async () => {
   const input = {
     nombre: ' Ana ', apellido: ' Ejemplo ', email: ' ANA@ejemplo.invalid ',
