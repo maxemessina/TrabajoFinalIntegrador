@@ -8,9 +8,9 @@ Portal para buscar profesionales por zona y especialidad, gestionar turnos y aco
 
 - `backend/`: base de la API con Node.js, TypeScript y Express; ver [instrucciones de instalación y ejecución](backend/README.md).
 - `frontend/`: base de la aplicación React y TypeScript; ver [instrucciones de instalación y ejecución](frontend/README.md).
-- `docs/`: documentación compartida y [contrato API v1 propuesto](docs/contrato-api.md).
-- `postman/`: colecciones parciales de pruebas de la API; falta consolidar la colección del prototipo.
-- [DER.md](docs/DER.md): propuesta de modelo de datos para PostgreSQL.
+- `docs/`: documentación compartida, [DER editable](docs/DER.md) y exportaciones [PDF](docs/DER.pdf)/[SVG](docs/DER.svg), [contrato API v1 propuesto](docs/contrato-api.md) y [evidencia del prototipo de agenda](docs/evidencia-prototipo-agenda.md).
+- `postman/`: colecciones JSON con datos ficticios. `PGSI-7.json` cubre catálogos y profesionales; `PGSI-11.json`, usuarios y métricas; `PGSI-29-agenda.json`, agenda, turnos e historia clínica mock.
+- [DER.md](docs/DER.md): fuente editable del modelo de datos PostgreSQL; entregar el PDF o SVG como archivo visual.
 
 El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend es navegable y utiliza la API mock para identidad y los módulos del prototipo, incluido el restablecimiento de contraseña por el buzón ficticio. El backend persistente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
 

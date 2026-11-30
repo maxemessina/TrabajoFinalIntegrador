@@ -2,15 +2,15 @@
 
 ## 1. Objetivo y alcance
 
-Este documento es el modelo de datos compartido para el portal. Sirve como referencia para los mocks, contratos de la API, migraciones de PostgreSQL y modelos de Sequelize. Ya existen migraciones y modelos; el diagrama y el diccionario deben mantenerse coherentes con ellos y con los contratos si el equipo cambia una decisión.
+Este documento describe el modelo PostgreSQL de esta revisión y mantiene su fuente editable en Markdown. Las migraciones `001`–`012` son la fuente de verdad del esquema; el diagrama contiene las 17 tablas que esas migraciones crean. Las reglas se identifican como restricciones de base o validaciones de servicio para no presentar propuestas como garantías del esquema.
 
-El [contrato API v1](contrato-api.md) documenta las representaciones, permisos, operaciones y ejemplos propuestos para revisión del equipo.
+El [contrato API v1](contrato-api.md) documenta representaciones, permisos, operaciones y ejemplos; continúa marcado como propuesta, no como aprobación de equipo.
 
-La fuente funcional es la [propuesta técnica](../../Proyecto/Propuesta-Tecnica-Portal-Independientes.docx.pdf); los requisitos de evaluación están en [Prototipo_V1.1.pdf](../../2-prototipo/Prototipo_V1.1.pdf) y la [plantilla de entrega](../../2-prototipo/Plantilla_entrega_prototipo_v3.docx). Estos enlaces apuntan a archivos fuera del repositorio local: al publicar el documento, compartir esas fuentes por separado o actualizar los enlaces.
+Las páginas de requisitos compartidas como fotos cubren solo parte de `Prototipo_V1.1.pdf`; el documento completo y la plantilla oficial `Plantilla_entrega_prototipo_v3.docx` no están en este repositorio. Conservar la plantilla de entrega en DOCX y completarla en ese formato. El DER se adjunta por separado como archivo visual.
 
 La consigna del **prototipo** pide un sistema navegable con respuestas mock y sin generar movimientos en la base de datos. El modelo siguiente contempla la **aplicación final** con persistencia real. Para evaluar el prototipo, usar datos ficticios y un modo mock sin escrituras persistentes; altas, bajas y modificaciones pueden simularse en memoria o responder 2xx, aclarando el comportamiento. Mantener la misma forma de respuesta acordada para no obligar al frontend a cambiar al conectar PostgreSQL.
 
-Para la entrega, la consigna solicita el DER como imagen o PDF; la plantilla también permite indicar un enlace. Este Markdown es la fuente editable: **exportar el diagrama legible a imagen o PDF o verificar con el docente que acepte el enlace**.
+El Markdown es la fuente editable. Se incluyen exportaciones PDF y SVG legibles; el formato de la plantilla oficial no reemplaza ni debe convertirse a partir de estos archivos del DER.
 
 ### Criterios de diseño propuestos
 
@@ -158,9 +158,9 @@ erDiagram
 ## 3. Convenciones comunes
 
 - PostgreSQL; nombres de tablas y columnas en `snake_case`. Las PK son UUID salvo `roles` y las tablas de unión, que tienen clave compuesta.
-- Cada tabla con PK UUID la genera en el servidor o en PostgreSQL. Las columnas `creado_en` y `actualizado_en` son `timestamptz NOT NULL` con valores automáticos. Agregarlas a todas las tablas salvo que se indique lo contrario; en tablas de unión basta `creado_en`.
+- Cada PK UUID tiene un valor predeterminado `gen_random_uuid()` en PostgreSQL. `creado_en` y `actualizado_en` tienen `CURRENT_TIMESTAMP` como valor predeterminado al insertar; la actualización posterior de `actualizado_en` corresponde a la aplicación. Las tablas de unión tienen solo `creado_en`.
 - `Obligatorio` significa `NOT NULL`; `opcional` admite `NULL`. Las longitudes de cadenas son límites máximos propuestos, no validación suficiente por sí sola.
-- Una FK no implica cascada de borrado por defecto. Salvo tablas de unión o tokens, usar `RESTRICT` para registros con historial. Los catálogos y usuarios se desactivan en vez de eliminarse cuando tienen referencias.
+- Todas las FKs creadas por las migraciones `001`–`012` usan `RESTRICT`; no se configura borrado en cascada. Los catálogos y usuarios se desactivan en vez de eliminarse cuando tienen referencias.
 - Las migraciones son la fuente de verdad del esquema. Los modelos y asociaciones Sequelize deben reflejarlas; no depender de `sync({ force: true })` en producción.
 - Se indica cada identificador con `_id`; las fechas de nacimiento usan `date`, horarios recurrentes `time` y eventos concretos `timestamptz`.
 
@@ -185,7 +185,7 @@ En cada tabla se sobreentienden los campos comunes de la sección 3. Todos los I
 
 | Tabla | Campos | Reglas |
 |---|---|---|
-| `roles` | `id` smallint PK, `codigo` varchar(30) | `codigo` único: `paciente`, `profesional`, `administrador`. Cargar mediante migración o seed. |
+| `roles` | `id` smallint PK, `codigo` varchar(30) | `codigo` único y limitado a `paciente`, `profesional` o `administrador`; los tres roles se cargan en la migración `002`. |
 | `usuario_roles` | `usuario_id` UUID FK → `usuarios`, `rol_id` smallint FK → `roles` | PK compuesta (`usuario_id`, `rol_id`); un usuario puede tener varios roles. |
 
 La asignación del rol y la creación de su perfil deben ser coherentes y ejecutarse en una transacción. Un perfil existente no habilita por sí solo el acceso si el rol fue retirado.
@@ -284,7 +284,7 @@ Solo publicar material autorizado y sin datos identificatorios de pacientes. La 
 | `vigente_desde`, `vigente_hasta` | date | Inicio obligatorio y fin opcional, inclusivos; `vigente_hasta >= vigente_desde`. |
 | `activo` | boolean | Obligatorio; permite desactivar la regla. |
 
-Cada fila define una franja semanal recurrente. Una franja no cruza medianoche: si hace falta, se divide en dos. El servicio debe impedir franjas activas solapadas del mismo profesional para el mismo día y vigencias superpuestas.
+Cada fila define una franja semanal recurrente. Una franja no cruza medianoche: si hace falta, se divide en dos. La base valida día, horas y vigencia; la prevención de solapamientos de horarios activos es una validación transaccional del servicio, no una restricción de base.
 
 #### `bloqueos_agenda`
 
@@ -295,7 +295,7 @@ Cada fila define una franja semanal recurrente. Una franja no cruza medianoche: 
 | `inicio`, `fin` | timestamptz | Obligatorios; `inicio < fin`. Intervalo semiabierto `[inicio, fin)`. |
 | `motivo` | varchar(255) | Opcional y privado; no mostrar al paciente. |
 
-Permite bloquear horas, días o períodos. El servicio no debe aceptar bloqueos que colisionen con turnos que ocupan agenda: primero deben cancelarse o reprogramarse explícitamente.
+Permite bloquear horas, días o períodos. La base valida `inicio < fin`, pero no define una restricción de exclusión entre bloqueos y turnos. El servicio rechaza un bloqueo que colisiona con turnos reservados; crea y modifica bloqueos en una transacción bloqueando la fila del profesional, coordinada con las operaciones de turnos y horarios.
 
 #### `turnos`
 
@@ -309,13 +309,12 @@ Permite bloquear horas, días o períodos. El servicio no debe aceptar bloqueos 
 | `version` | integer | Obligatoria, inicial 1; aumentar al modificar fecha, horario o estado. |
 | `cancelado_en` | timestamptz | Opcional; obligatorio si el estado es `cancelado`. |
 
-Reglas acordadas para implementación:
+Restricciones y reglas implementadas en esta revisión:
 
 1. Los intervalos son `[inicio, fin)`: un turno puede empezar justo cuando termina otro.
-2. Solo `reservado` ocupa disponibilidad futura. `atendido` y `ausente` representan turnos pasados; `cancelado` libera la franja. Definir transiciones en el servicio: `reservado` → `cancelado`, `atendido` o `ausente`; reprogramar cambia horario y aumenta `version`. No aceptar fechas pasadas para una nueva reserva.
-3. La reserva o reprogramación debe estar dentro de una franja vigente, respetar la duración acordada, y no solaparse con bloqueos ni otros turnos reservados del profesional. Debe validar también que los perfiles correspondientes estén habilitados.
-4. La comprobación y escritura deben ser transaccionales y seguras ante solicitudes simultáneas. En PostgreSQL usar una restricción de exclusión para turnos `reservado` por profesional y rango `[inicio, fin)` (con `btree_gist`), y serializar por profesional tanto la creación/reprogramación de turnos como la creación de bloqueos, por ejemplo bloqueando su fila con `SELECT ... FOR UPDATE` antes de comprobar ambos conjuntos. Un `SELECT` previo sin bloqueo no alcanza. La misma disciplina debe aplicarse al editar horarios que afecten disponibilidad.
-5. Si un cambio de horario dejaría fuera de la disponibilidad turnos ya reservados, rechazarlo hasta que se gestionen esos turnos. Los permisos y conflictos se validan en backend; no confiar en el calendario del frontend.
+2. La migración `009` aplica checks para intervalo, estado, versión positiva y consistencia de `cancelado_en`, además de una exclusión GiST para que los turnos `reservado` de un profesional no se solapen. La exclusión permite intervalos contiguos y no cubre bloqueos.
+3. La reserva y reprogramación verifican horario vigente, duración, zona horaria, bloqueos y otros turnos reservados. Las operaciones de turnos, bloqueos y horarios toman el bloqueo transaccional de la fila del profesional para coordinar esas escrituras; la protección frente a bloqueos es de la aplicación, no una restricción que proteja escrituras SQL externas a los servicios.
+4. El servicio rechaza cambios de horario que dejarían turnos reservados fuera de disponibilidad, valida permisos y respeta versión/transiciones. La validación no depende del calendario del frontend.
 
 ### 4.4. Gestión clínica
 
@@ -339,7 +338,7 @@ Restricción única (`paciente_id`, `profesional_id`). Se propone crear la ficha
 | `paciente_id`, `profesional_id` | UUID | Obligatorios; copias técnicas de los titulares de la ficha para reforzar integridad con claves foráneas compuestas. |
 | `contenido` | text | Obligatorio; evolución o nota clínica. |
 
-Las FKs compuestas (`ficha_id`, `paciente_id`, `profesional_id`) y (`turno_id`, `paciente_id`, `profesional_id`) garantizan la correspondencia; la segunda permite `turno_id` nulo. El servicio debe obtener los titulares de la ficha, no confiar en valores suministrados por el cliente, y validar permisos y estado del turno. El profesional dueño de la ficha es el autor responsable en este diseño; registrar auditoría de cambios antes de habilitar edición o eliminación clínica en producción.
+Las FKs compuestas (`ficha_id`, `paciente_id`, `profesional_id`) y (`turno_id`, `paciente_id`, `profesional_id`) implementadas por la migración `012` garantizan la correspondencia; la segunda permite `turno_id` nulo. El servicio obtiene los titulares de la ficha y valida permisos y estado del turno. El profesional dueño de la ficha es el autor responsable en este diseño; registrar auditoría de cambios antes de habilitar edición o eliminación clínica en producción.
 
 ### 4.5. Notificaciones y métricas
 
@@ -377,10 +376,10 @@ Es una propuesta mínima para contar **visitas de página**, no visitantes únic
 
 | Relación | Cardinalidad y regla |
 |---|---|
-| Usuario ↔ rol | Muchos a muchos mediante `usuario_roles`; al menos un rol para usar el sistema. |
+| Usuario ↔ rol | Muchos a muchos mediante `usuario_roles`; al menos un rol para usar el sistema es una regla de servicio, no una restricción de base. |
 | Usuario → paciente/profesional | Como máximo un perfil de cada tipo por usuario; puede tener ambos si tiene ambos roles. |
 | Zona → profesional | Una zona principal por profesional; una zona puede tener muchos profesionales. |
-| Profesional ↔ especialidad | Muchos a muchos; mínimo una especialidad activa para publicar. |
+| Profesional ↔ especialidad | Muchos a muchos; exigir una especialidad activa para publicar es una regla de servicio. |
 | Profesional → trabajos, horarios, bloqueos y turnos | Uno a muchos. |
 | Paciente → turno | Uno a muchos; cada turno tiene un único paciente. |
 | Paciente + profesional → ficha | Una ficha por combinación; contiene cero o más notas. |
@@ -401,18 +400,13 @@ No usar `ON DELETE CASCADE` desde usuarios, pacientes, profesionales, turnos o f
 | Ausentismo | `turnos` | Por ejemplo, ausentes / (`atendidos` + `ausentes`) por período, excluyendo cancelados; manejar denominador cero. |
 | Tráfico | `eventos_visita` | Conteo de visitas por tipo y período; no representa usuarios únicos. |
 
-Para cada entidad evaluada individualmente, el listado de la API debe soportar orden, filtros, página, límite y total; el frontend debe ofrecer búsqueda, paginación, cantidad de registros, detalle y exportación PDF o XLSX. El CRUD debe estar disponible en API; en el prototipo sus escrituras se simulan. Los nombres concretos y formato de respuestas se acuerdan en el contrato de API.
+Como criterio de evaluación acordado, los listados deben soportar orden, filtros, página, límite y total; el frontend debe ofrecer búsqueda, paginación, detalle y exportación PDF o XLSX. En el prototipo, las escrituras se simulan. Esto describe el criterio funcional, no certifica que cada entidad esté completa en la entrega final; consultar los README de backend y frontend para el alcance implementado en esta revisión.
 
-### Índices iniciales sugeridos
+### Índices y restricciones de acceso
 
-- `usuarios`: índice único sobre email normalizado; `zonas`: único sobre provincia y nombre normalizados; `especialidades`: único sobre nombre normalizado.
-- `usuario_roles` y `profesional_especialidades`: PK compuestas; agregar índice por el segundo componente para consultas inversas.
-- `profesionales`: índices por `zona_id` y por visibilidad si los datos y consultas lo justifican.
-- `turnos`: índices por (`paciente_id`, `inicio`) y (`profesional_id`, `inicio`), además de la exclusión de solapamiento.
-- `horarios_atencion`: (`profesional_id`, `dia_semana`); `bloqueos_agenda`: (`profesional_id`, `inicio`); `notas_clinicas`: (`ficha_id`, `creado_en`).
-- `notificaciones`: (`estado`, `programada_para`); `eventos_visita`: (`tipo`, `ocurrido_en`).
+Las migraciones crean índices únicos normalizados para email, zonas y especialidades; índices inversos para las tablas de unión; índices de zona para profesionales, profesional para trabajos, usuario para tokens, profesional/día para horarios, profesional/inicio para bloqueos y turnos, paciente/inicio para turnos, ficha/fecha para notas, estado/fecha para notificaciones y tipo/fecha o profesional/fecha para eventos. La migración `009` también crea la exclusión GiST de turnos reservados. No se crea un índice independiente de visibilidad para profesionales.
 
-Los índices son una base propuesta; ajustar según consultas reales. Para búsqueda parcial insensible a mayúsculas, evaluar `pg_trgm` si el volumen lo justifica.
+Esta lista describe el esquema de las migraciones `001`–`012`; revisar el plan de consultas antes de añadir otros índices. Para búsqueda parcial insensible a mayúsculas, evaluar `pg_trgm` si el volumen lo justifica.
 
 ## 7. Seguridad y datos sensibles
 

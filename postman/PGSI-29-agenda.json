@@ -1,0 +1,587 @@
+{
+  "info": {
+    "name": "Portal Salud - PGSI-29 Agenda y turnos mock",
+    "description": "Recorrido de prototipo con datos ficticios y API_MODE=mock. Ejecutar carpetas en orden. Las escrituras solo modifican el estado temporal de la instancia mock; no usar contra producción. PDF/XLSX se generan en el frontend y no tienen endpoint de exportación en esta colección. No acredita seguridad real, concurrencia ni persistencia PostgreSQL.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000/api/v1", "type": "string" },
+    { "key": "demo_password", "value": "Demo123456", "type": "string" },
+    { "key": "patient_email", "value": "paciente@ejemplo.invalid", "type": "string" },
+    { "key": "professional_email", "value": "profesional@ejemplo.invalid", "type": "string" },
+    { "key": "admin_email", "value": "admin@ejemplo.invalid", "type": "string" },
+    { "key": "search_patient", "value": "Paciente", "type": "string" },
+    { "key": "patient_token", "value": "", "type": "string" },
+    { "key": "professional_token", "value": "", "type": "string" },
+    { "key": "admin_token", "value": "", "type": "string" },
+    { "key": "patient_id", "value": "", "type": "string" },
+    { "key": "professional_id", "value": "", "type": "string" },
+    { "key": "schedule_id", "value": "", "type": "string" },
+    { "key": "new_schedule_id", "value": "", "type": "string" },
+    { "key": "block_id", "value": "", "type": "string" },
+    { "key": "appointment_id", "value": "", "type": "string" },
+    { "key": "appointment_version", "value": "1", "type": "string" },
+    { "key": "record_id", "value": "", "type": "string" },
+    { "key": "note_id", "value": "", "type": "string" },
+    { "key": "agenda_date", "value": "", "type": "string" },
+    { "key": "slot_one", "value": "", "type": "string" },
+    { "key": "slot_two", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "00 - Iniciar sesión y obtener datos demo",
+      "description": "Ejecutar primero. La API mock trae estas cuentas ficticias; sus credenciales se describen en backend/README.md.",
+      "item": [
+        {
+          "name": "Login paciente demo",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{patient_email}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                "if (pm.response.code === 200) { pm.collectionVariables.set(\"patient_token\", pm.response.json().data.access_token); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Login profesional demo",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{professional_email}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                "if (pm.response.code === 200) { pm.collectionVariables.set(\"professional_token\", pm.response.json().data.access_token); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Login administrador demo",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                "if (pm.response.code === 200) { pm.collectionVariables.set(\"admin_token\", pm.response.json().data.access_token); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Descubrir profesional demo",
+          "request": { "method": "GET", "header": [], "url": "{{base_url}}/profesionales" },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                "if (pm.response.code === 200) { pm.collectionVariables.set(\"professional_id\", pm.response.json().data[0].id); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Descubrir perfil paciente propio",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patient_token}}" }],
+            "url": "{{base_url}}/pacientes"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                "if (pm.response.code === 200 && pm.response.json().data.length) { pm.collectionVariables.set(\"patient_id\", pm.response.json().data[0].id); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Consultar detalle del paciente propio",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patient_token}}" }],
+            "url": "{{base_url}}/pacientes/{{patient_id}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 y detalle del paciente propio\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get(\"patient_id\")); });"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Buscar y paginar pacientes ficticios",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/pacientes?q={{search_patient}}&page=1&limit=1&sortBy=apellido&order=asc"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 con coincidencias y metadatos\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().meta.total).to.be.greaterThan(0); pm.expect(pm.response.json().meta.page).to.eql(1); });"
+              ]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "01 - Agenda, horarios y bloqueos",
+      "item": [
+        {
+          "name": "Listar horarios propios",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/profesionales/{{professional_id}}/horarios?dia_semana=1"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 y lista con total\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().meta.total).to.be.a(\"number\"); });",
+                "if (pm.response.code === 200 && pm.response.json().data.length) { pm.collectionVariables.set(\"schedule_id\", pm.response.json().data[0].id); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Consultar detalle de horario",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/horarios/{{schedule_id}}"
+          }
+        },
+        {
+          "name": "Crear horario inactivo ficticio",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{professional_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/profesionales/{{professional_id}}/horarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dia_semana\": 1,\n  \"hora_inicio\": \"10:00\",\n  \"hora_fin\": \"11:00\",\n  \"vigente_desde\": \"2030-01-01\",\n  \"activo\": false\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                "if (pm.response.code === 201) { pm.collectionVariables.set(\"new_schedule_id\", pm.response.json().data.id); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Modificar horario ficticio",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{professional_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/horarios/{{new_schedule_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hora_inicio\": \"13:00\",\n  \"hora_fin\": \"14:00\",\n  \"activo\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 y horario activo\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().data.activo).to.eql(true); });"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Eliminar horario ficticio",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/horarios/{{new_schedule_id}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"]
+            }
+          }]
+        },
+        {
+          "name": "Crear bloqueo ficticio",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{professional_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/profesionales/{{professional_id}}/bloqueos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inicio\": \"2030-01-02T09:00:00-03:00\",\n  \"fin\": \"2030-01-02T10:00:00-03:00\",\n  \"motivo\": \"Bloqueo ficticio de demostración\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                "if (pm.response.code === 201) { pm.collectionVariables.set(\"block_id\", pm.response.json().data.id); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Consultar bloqueo",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/bloqueos/{{block_id}}"
+          }
+        },
+        {
+          "name": "Filtrar bloqueos por intervalo",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/profesionales/{{professional_id}}/bloqueos?desde=2030-01-02T00:00:00Z&hasta=2030-01-03T00:00:00Z"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 con total\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().meta.total).to.be.a(\"number\"); });"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Modificar bloqueo ficticio",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{professional_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/bloqueos/{{block_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fin\": \"2030-01-02T14:00:00Z\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+            }
+          }]
+        },
+        {
+          "name": "Eliminar bloqueo ficticio",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/bloqueos/{{block_id}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "02 - Disponibilidad y turnos",
+      "item": [
+        {
+          "name": "Preparar fecha de agenda para la semana siguiente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/profesionales/{{professional_id}}/disponibilidad?desde={{agenda_date}}&hasta={{agenda_date}}",
+            "auth": { "type": "noauth" }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const date = new Date(Date.now() - 3 * 60 * 60 * 1000);",
+                  "const days = ((8 - date.getUTCDay()) % 7) || 7;",
+                  "date.setUTCDate(date.getUTCDate() + days);",
+                  "pm.collectionVariables.set(\"agenda_date\", date.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 y disponibilidad\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().data.length).to.be.greaterThan(1); });",
+                  "if (pm.response.code === 200 && pm.response.json().data.length > 1) { pm.collectionVariables.set(\"slot_one\", pm.response.json().data[0].inicio); pm.collectionVariables.set(\"slot_two\", pm.response.json().data[1].inicio); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar turnos filtrados y paginados",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patient_token}}" }],
+            "url": "{{base_url}}/turnos?estado=reservado&page=1&limit=5&sortBy=inicio&order=asc"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 con total y metadatos\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().meta.total).to.be.a(\"number\"); pm.expect(pm.response.json().meta.page).to.eql(1); });"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Reservar primer horario libre",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{patient_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/turnos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profesional_id\": \"{{professional_id}}\",\n  \"inicio\": \"{{slot_one}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 201 y estado reservado\", function () { pm.response.to.have.status(201); pm.expect(pm.response.json().data.estado).to.eql(\"reservado\"); });",
+                "if (pm.response.code === 201) { pm.collectionVariables.set(\"appointment_id\", pm.response.json().data.id); pm.collectionVariables.set(\"appointment_version\", String(pm.response.json().data.version)); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Consultar detalle de turno",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patient_token}}" }],
+            "url": "{{base_url}}/turnos/{{appointment_id}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+            }
+          }]
+        },
+        {
+          "name": "Reprogramar turno",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{patient_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/turnos/{{appointment_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inicio\": \"{{slot_two}}\",\n  \"version\": {{appointment_version}}\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 y versión incrementada\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().data.version).to.eql(Number(pm.collectionVariables.get(\"appointment_version\")) + 1); });",
+                "if (pm.response.code === 200) { pm.collectionVariables.set(\"appointment_version\", String(pm.response.json().data.version)); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Cancelar turno reservado",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patient_token}}" }],
+            "url": "{{base_url}}/turnos/{{appointment_id}}?version={{appointment_version}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 y estado cancelado\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().data.estado).to.eql(\"cancelado\"); });",
+                "if (pm.response.code === 200) { pm.collectionVariables.set(\"appointment_version\", String(pm.response.json().data.version)); }"
+              ]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "03 - Historial clínico autorizado",
+      "item": [
+        {
+          "name": "Listar fichas como profesional",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/fichas"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200 con total\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().meta.total).to.be.a(\"number\"); });",
+                "if (pm.response.code === 200 && pm.response.json().data.length) { pm.collectionVariables.set(\"record_id\", pm.response.json().data[0].id); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Leer notas de la ficha autorizada",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/fichas/{{record_id}}/notas"
+          }
+        },
+        {
+          "name": "Consultar detalle de ficha",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/fichas/{{record_id}}"
+          }
+        },
+        {
+          "name": "Agregar nota ficticia",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{professional_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/fichas/{{record_id}}/notas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contenido\": \"Nota ficticia de verificación del prototipo\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                "if (pm.response.code === 201) { pm.collectionVariables.set(\"note_id\", pm.response.json().data.id); }"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Consultar nota ficticia",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{professional_token}}" }],
+            "url": "{{base_url}}/fichas/{{record_id}}/notas/{{note_id}}"
+          }
+        },
+        {
+          "name": "Administrador no accede a fichas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/fichas"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"]
+            }
+          }]
+        }
+      ]
+    }
+  ]
+}
