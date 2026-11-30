@@ -1,5 +1,6 @@
 
 import { api, isRecord } from '../../api/client'
+import { collectPages } from '../../api/pagination'
 import { PROFESIONAL_DEMO_ID } from '../agenda/agenda-api'
 
 export interface Horario {
@@ -23,7 +24,7 @@ export interface Bloqueo {
 
 interface ListResponse<T> {
   data: T[]
-  meta?: {
+  meta: {
     page: number
     limit: number
     total: number
@@ -51,8 +52,9 @@ function isBloqueo(value: unknown): value is Bloqueo {
     isRecord(value) &&
     typeof value.id === 'string' &&
     typeof value.profesional_id === 'string' &&
-    typeof value.inicio === 'string' &&
-    typeof value.fin === 'string' &&
+    typeof value.inicio === 'string' && Number.isFinite(Date.parse(value.inicio)) &&
+    typeof value.fin === 'string' && Number.isFinite(Date.parse(value.fin)) &&
+    Date.parse(value.inicio) < Date.parse(value.fin) &&
     (typeof value.motivo === 'string' || value.motivo === null)
   )
 }
@@ -61,7 +63,7 @@ function isHorarioList(value: unknown): value is ListResponse<Horario> {
   return (
     isRecord(value) &&
     Array.isArray(value.data) &&
-    value.data.every(isHorario)
+    value.data.every(isHorario) && isPagination(value.meta)
   )
 }
 
@@ -69,8 +71,15 @@ function isBloqueoList(value: unknown): value is ListResponse<Bloqueo> {
   return (
     isRecord(value) &&
     Array.isArray(value.data) &&
-    value.data.every(isBloqueo)
+    value.data.every(isBloqueo) && isPagination(value.meta)
   )
+}
+
+function isPagination(value: unknown): value is ListResponse<Horario>['meta'] {
+  return isRecord(value) && typeof value.page === 'number' && Number.isSafeInteger(value.page) &&
+    typeof value.limit === 'number' && Number.isSafeInteger(value.limit) &&
+    typeof value.total === 'number' && Number.isSafeInteger(value.total) && value.total >= 0 &&
+    typeof value.totalPages === 'number' && Number.isSafeInteger(value.totalPages) && value.totalPages >= 0
 }
 
 function isHorarioResponse(value: unknown): value is { data: Horario } {
@@ -96,29 +105,17 @@ function requireData<T>(response: T | null, message: string): T {
 }
 
 export async function getHorarios(token: string, signal?: AbortSignal): Promise<Horario[]> {
-  const response = await api.request(
-    `${base}/horarios`,
-    isHorarioList,
-    { token, signal },
-  )
-
-  return requireData(
-    response,
+  return collectPages(async (page, limit) => requireData(
+    await api.request(`${base}/horarios?page=${page}&limit=${limit}`, isHorarioList, { token, signal }),
     'No se pudieron obtener los horarios.',
-  ).data
+  ))
 }
 
 export async function getBloqueos(token: string, signal?: AbortSignal): Promise<Bloqueo[]> {
-  const response = await api.request(
-    `${base}/bloqueos`,
-    isBloqueoList,
-    { token, signal },
-  )
-
-  return requireData(
-    response,
+  return collectPages(async (page, limit) => requireData(
+    await api.request(`${base}/bloqueos?page=${page}&limit=${limit}`, isBloqueoList, { token, signal }),
     'No se pudieron obtener los bloqueos.',
-  ).data
+  ))
 }
 
 export async function crearHorario(
@@ -160,6 +157,15 @@ export async function desactivarHorario(
       token,
     },
   )
+}
+
+export async function reactivarHorario(token: string, id: string): Promise<Horario> {
+  const response = await api.request(
+    `/horarios/${encodeURIComponent(id)}`,
+    isHorarioResponse,
+    { method: 'PATCH', token, body: { activo: true } },
+  )
+  return requireData(response, 'La API no devolvió el horario reactivado.').data
 }
 
 export async function crearBloqueo(

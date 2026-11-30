@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { register } from '../api/auth'
 import { FormError } from './form-errors'
 import { passwordError } from './validation'
 
 export function Register() {
+  const [params] = useSearchParams()
+  const profesional = params.get('profesional')
+  const login = profesional ? `/login?${new URLSearchParams({ profesional })}` : '/login'
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
   const [email, setEmail] = useState('')
@@ -43,7 +46,7 @@ export function Register() {
   }
 
   if (success) {
-    return <section className="content"><h1>Registro completado</h1><p role="status">Tu cuenta fue creada. Iniciá sesión para continuar.</p><Link to="/login">Ir a iniciar sesión</Link></section>
+    return <section className="content"><h1>Registro completado</h1><p role="status">Tu cuenta fue creada. Iniciá sesión para continuar.</p><Link to={login}>Ir a iniciar sesión</Link></section>
   }
 
   return (
@@ -69,7 +72,7 @@ export function Register() {
         <FormError error={error} />
         <button className="button" type="submit" disabled={loading}>{loading ? 'Registrando…' : 'Crear cuenta'}</button>
       </form>
-      <Link to="/login">Ya tengo una cuenta</Link>
+      <Link to={login}>Ya tengo una cuenta</Link>
     </section>
   )
 }

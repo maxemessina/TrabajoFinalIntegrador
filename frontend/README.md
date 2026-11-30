@@ -6,13 +6,14 @@ Base del portal con React, TypeScript, Vite y React Router. Incluye layout adapt
 
 Se requiere Node.js `^22.18.0 || >=24` y npm:
 
-```sh
+```powershell
 cd frontend
 npm ci
-npm run dev
+Copy-Item sample.env .env
+npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
 ```
 
-Abrir la URL que informa Vite (habitualmente `http://localhost:5173`). Para comprobar el código:
+Abrir `http://127.0.0.1:5175`, que coincide con el origen permitido por el ejemplo del backend. Si el puerto está ocupado, modificar la configuración de CORS del backend para que coincida con el nuevo origen. Para comprobar el código:
 
 ```sh
 npm run lint
@@ -22,23 +23,27 @@ npm test
 
 Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rutas de la aplicación que no correspondan a archivos estáticos. `npm run preview` permite revisar localmente el build.
 
-Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [guía de preparación del despliegue](../docs/despliegue-prototipo.md).
+Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 
 ## Módulos disponibles y modo prototipo
 
-La API mock aislada de PGSI-29 permite registrarse, iniciar sesión, solicitar recuperación y consultar y editar el perfil con cuentas ficticias; también simula las rutas de usuarios, pacientes, catálogos, profesionales, agenda, disponibilidad, turnos, fichas y métricas. El tráfico usa eventos ficticios fijos, no visitas reales. En modo mock, la pantalla de recuperación permite consultar un buzón ficticio para direcciones `@ejemplo.invalid` y completar el restablecimiento sin correo real. El token no se incluye en la respuesta estándar de recuperación ni en la URL de la pantalla. El backend en modo PostgreSQL puede escribir en la base y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
+La API mock aislada de PGSI-29 permite registrarse, iniciar sesión, solicitar recuperación y consultar y editar el perfil con cuentas ficticias; también simula las rutas de usuarios, pacientes, catálogos, profesionales, agenda, disponibilidad, turnos, fichas y métricas. El tráfico usa eventos ficticios fechados al iniciar la instancia, no visitas reales. En modo mock, la pantalla de recuperación permite consultar un buzón ficticio para direcciones `@ejemplo.invalid` y completar el restablecimiento sin correo real. El token no se incluye en la respuesta estándar de recuperación ni en la URL de la pantalla. El backend en modo PostgreSQL puede escribir en la base y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
 
-Activar el perfil mock como indica el [README del backend](../backend/README.md), copiar `frontend/sample.env` a `frontend/.env`, completar `VITE_API_BASE_URL` con la URL base de esa API, incluido `/api/v1`, y conservar `VITE_API_MODE=mock`; reiniciar Vite. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
+Activar el perfil mock como indica el [README del backend](../backend/README.md) y copiar `frontend/sample.env` a `frontend/.env`. El ejemplo apunta a la API local; si cambia su dirección, actualizar `VITE_API_BASE_URL`, incluido `/api/v1`, y reiniciar Vite. Conservar `VITE_API_MODE=mock`. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
 
 El cliente usa el [contrato compartido](../docs/contrato-api.md): `POST /auth/login`, `POST /auth/registro`, `POST /auth/recuperacion`, `POST /auth/restablecimiento`, `GET /me` y `PATCH /me`. El buzón en `GET /mock/buzon/recuperacion?email=...` es una extensión exclusiva del perfil mock y solo entrega tokens temporales para cuentas ficticias `@ejemplo.invalid`; no forma parte del contrato compartido ni existe en el perfil PostgreSQL. La recuperación estándar no muestra tokens ni confirma si existe una cuenta. La sesión vive solo en memoria: se pierde al recargar o cerrar la pestaña, y cerrar sesión no revoca el token en el servidor.
 
-El listado de pacientes consume `GET /pacientes` con búsqueda por nombre o apellido, filtro de estado, orden, paginación y cantidad filtrada; la API determina qué perfiles puede ver cada identidad. La exportación XLSX descarga todas las páginas accesibles con los filtros y orden aplicados, no solamente la página visible. El detalle muestra los atributos del perfil. El administrador puede crear una cuenta y su perfil mediante `POST /usuarios`, asociar un usuario activo existente mediante `POST /pacientes` o dar de baja el perfil tras confirmar. Paciente propio y administrador pueden editar la fecha de nacimiento.
+El listado de pacientes está disponible para profesionales y administradores y consume `GET /pacientes` con búsqueda por nombre o apellido, filtro de estado, orden, paginación y cantidad filtrada; la API determina qué perfiles puede ver cada identidad. Quien solo tenga rol paciente accede al directorio de profesionales, no al buscador de pacientes; desde «Mi perfil» puede abrir sus propios datos de paciente. La exportación XLSX descarga todas las páginas accesibles con los filtros y orden aplicados, no solamente la página visible. El detalle muestra los atributos del perfil. El administrador puede crear una cuenta y su perfil mediante `POST /usuarios`, asociar un usuario activo existente mediante `POST /pacientes` o dar de baja el perfil tras confirmar. Paciente propio y administrador pueden editar la fecha de nacimiento.
 
-Mis turnos permite consultar por fecha y estado, ordenar, paginar, ver el total y abrir el detalle desde la API. Los pacientes pueden consultar disponibilidad mock, reservar, cancelar y reprogramar; el profesional puede cancelar, reprogramar y actualizar estados. Los cambios usan la versión del turno y exponen conflictos de concurrencia de la API. Los listados y la agenda semanal se exportan a PDF o XLSX recorriendo las páginas completas. Agenda, disponibilidad e historial clínico leen y escriben únicamente a través de la API mock. Estos flujos no escriben en PostgreSQL.
+Mis turnos muestra únicamente las reservas personales del perfil de paciente, incluso en cuentas con varios roles; permite filtrar, ordenar, paginar, cancelar y reprogramar. Los turnos de pacientes del profesional se gestionan en Mi agenda, donde también puede marcarlos como atendidos o ausentes una vez iniciados. Los cambios usan la versión del turno y exponen conflictos de concurrencia de la API. El directorio, pacientes, Mis turnos y la agenda permiten imprimir o guardar como PDF desde el diálogo del navegador y descargar XLSX, recorriendo las páginas completas de los resultados filtrados. La impresión requiere permitir ventanas emergentes.
 
-La navegación muestra como pendientes el directorio de profesionales y la administración/reportes. La autorización se valida también en la API: ocultar rutas o botones no sustituye los permisos del servidor.
+Para reservar, el paciente elige un profesional publicado y consulta sus horarios; los accesos del directorio y del perfil lo seleccionan automáticamente. Si no inició sesión, el acceso conserva la selección al iniciar sesión. Reprogramar consulta la disponibilidad del profesional del turno. El mock inicial incluye un solo profesional publicado; otros deben crearse y tener horarios para ofrecer turnos.
 
-La CI del frontend ejecuta `npm ci`, lint, build, pruebas unitarias y pruebas de integración con la API mock. Para ejecutar localmente estas últimas, instalar también las dependencias del backend y correr `npm run test:mock` desde `frontend/`. Las pruebas levantan instancias HTTP mock aisladas en puertos libres, no leen `.env` ni se conectan a PostgreSQL; validan identidad, pacientes y el ciclo de reserva, consulta, reprogramación, cancelación y exportación PDF/XLSX de turnos. Son pruebas de integración de clientes HTTP, no reemplazan una prueba E2E visual en navegador.
+En disponibilidad se pueden seleccionar varios días y una fecha final de vigencia inclusiva; cada día se guarda por separado y se informa cualquier resultado parcial. Los horarios inactivos se pueden reactivar si no se superponen con otro horario activo. Los bloqueos son intervalos continuos, no franjas repetidas, y sus horas se interpretan en Buenos Aires. En la agenda se muestra el tramo bloqueado correspondiente a cada día. En historial se listan las fichas y se permite crear una para un paciente con un turno atendido, o asociar una nota a un turno atendido por fecha. Con una cuenta de roles profesional y paciente sin fichas previas, el historial no puede identificar su perfil profesional y no ofrece la creación. La agenda y disponibilidad siguen usando el profesional demo fijo; no representan una integración general para múltiples profesionales.
+
+Agenda, disponibilidad e historial usan la API configurada. Con el perfil mock recomendado para el prototipo sus cambios quedan solo en memoria y no escriben en PostgreSQL. La autorización se valida también en la API: ocultar rutas o botones no sustituye los permisos del servidor.
+
+La CI del frontend ejecuta `npm ci`, lint, build, pruebas unitarias y pruebas de integración con la API mock. Para ejecutar localmente estas últimas, instalar también las dependencias del backend y correr `npm run test:mock` desde `frontend/`. Las pruebas levantan instancias HTTP mock aisladas en puertos libres, no leen `.env` ni se conectan a PostgreSQL; validan identidad, pacientes y el ciclo de reserva, consulta, reprogramación, cancelación y exportación XLSX de turnos. Son pruebas de integración de clientes HTTP, no reemplazan una prueba E2E visual en navegador.
 
 ## Evidencia de pacientes e identidad (PGSI-24, prototipo)
 
@@ -46,9 +51,9 @@ El 30/11/2026 se verificaron en navegador los siguientes pasos con una API en `A
 
 1. Iniciar sesión como administrador demo y abrir **Pacientes**. En **Dar de alta paciente**, completar una cuenta ficticia; comprobar que contraseñas distintas producen un error y luego crearla.
 2. Volver al listado, buscar el nombre y comprobar el total. Exportar XLSX y verificar el mensaje de descarga; abrir el detalle, editar nombre y fecha, y confirmar la baja. Filtrar por inactivos y comprobar el perfil dado de baja; una búsqueda sin coincidencias muestra total cero.
-3. Cerrar sesión, registrar otro paciente ficticio e iniciar sesión. El listado muestra solo su perfil y no ofrece el alta administrativa. Al intentar abrir el detalle del perfil anterior se muestra «Paciente no encontrado».
+3. Cerrar sesión, registrar otro paciente ficticio e iniciar sesión. El buscador de pacientes no está disponible para ese rol. Al intentar abrir el detalle del perfil anterior se muestra «Paciente no encontrado».
 
-Para repetirlo, seguir las instrucciones de modo mock anteriores, usar `admin@ejemplo.invalid` con la contraseña demo indicada en el README del backend y correos nuevos `@ejemplo.invalid`. Para comprobar paginación, cargar más de diez pacientes ficticios o ejecutar las pruebas automáticas. La pantalla de pacientes exporta **XLSX**; no ofrece PDF. Las pruebas unitarias inspeccionan el archivo XLSX generado, y las de integración comprueban que la exportación recorre todas las páginas accesibles.
+Para repetirlo, seguir las instrucciones de modo mock anteriores, usar `admin@ejemplo.invalid` con la contraseña demo indicada en el README del backend y correos nuevos `@ejemplo.invalid`. Para comprobar paginación, cargar más de diez pacientes ficticios o ejecutar las pruebas automáticas. Las pruebas unitarias inspeccionan el archivo XLSX generado, y las de integración comprueban que la exportación recorre todas las páginas accesibles.
 
 Desde `frontend/`, ejecutar `npm run lint`, `npm run build`, `npm test` y `npm run test:mock`. Las pruebas de identidad y pacientes cubren, entre otros, registro e inicio de sesión, validación, normalización de correo, 401/403, 404 por ID inexistente o fuera del alcance, CRUD, roles y exportación. Desde `backend/`, `node --test tests/integration/mock-aislamiento.test.ts tests/integration/mock-fichas.test.ts` verifica el aislamiento de la instancia mock y los permisos simulados de fichas y notas.
 

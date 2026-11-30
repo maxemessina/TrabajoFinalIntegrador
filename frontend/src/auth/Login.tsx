@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useSession } from './session-context'
 
 export function Login() {
   const { session, notice, signIn } = useSession()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const profesional = params.get('profesional')
+  const registro = profesional ? `/registro?${new URLSearchParams({ profesional })}` : '/registro'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -18,7 +21,10 @@ export function Login() {
     setLoading(true)
     try {
       await signIn(email, password)
-      navigate('/perfil', { replace: true })
+      const destino = profesional
+        ? `/mis-turnos?${new URLSearchParams({ profesional })}`
+        : '/perfil'
+      navigate(destino, { replace: true })
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'No se pudo iniciar sesión. Intentá nuevamente.')
     } finally {
@@ -43,7 +49,7 @@ export function Login() {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="button" type="submit" disabled={loading}>{loading ? 'Ingresando…' : 'Ingresar'}</button>
       </form>
-      <p><Link to="/registro">Crear cuenta</Link></p>
+      <p><Link to={registro}>Crear cuenta</Link></p>
       <p><Link to="/recuperar">Olvidé mi contraseña</Link></p>
     </section>
   )

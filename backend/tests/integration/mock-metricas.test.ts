@@ -31,7 +31,7 @@ test('métricas mock usan el estado compartido, protegen el acceso y filtran el 
     const patient = await login('paciente@ejemplo.invalid');
     const professional = await login('profesional@ejemplo.invalid');
     const id = '99999999-9999-4999-8999-999999999999';
-    const period = 'desde=2020-01-06T12:00:00Z&hasta=2020-01-06T16:00:00Z';
+    const period = 'desde=2026-11-30T12:00:00Z&hasta=2026-11-30T16:00:00Z';
     for (const tipo of ['ausentismo', 'ocupacion', 'trafico']) {
       const path = `/admin/metricas/${tipo}?${period}`;
       assert.equal((await request(path)).status, 401);
@@ -44,22 +44,35 @@ test('métricas mock usan el estado compartido, protegen el acceso y filtran el 
       assert.equal(result.status, 200);
       return (await result.json()).data;
     };
-    const common = { desde: '2020-01-06T12:00:00.000Z', hasta: '2020-01-06T16:00:00.000Z', profesional_id: null };
+    const common = { desde: '2026-11-30T12:00:00.000Z', hasta: '2026-11-30T16:00:00.000Z', profesional_id: null };
     assert.deepEqual(await metric('ausentismo', period), { ...common, atendidos: 1, ausentes: 0, tasa: 0 });
     assert.deepEqual(await metric('ocupacion', period), {
       ...common, segundos_disponibles: 14400, segundos_ocupados: 1800, tasa: 0.125, metodologia: 'agenda_actual',
     });
-    assert.deepEqual(await metric('trafico', period), { ...common, visita_inicio: 1, visita_perfil: 1 });
-    assert.deepEqual(await metric('trafico', `${period}&profesional_id=${id.toUpperCase()}`), {
-      ...common, profesional_id: id, visita_inicio: 0, visita_perfil: 1,
+    const historical = 'desde=2020-01-06T12:00:00Z&hasta=2020-01-06T16:00:00Z';
+    assert.deepEqual(await metric('trafico', historical), {
+      desde: '2020-01-06T12:00:00.000Z', hasta: '2020-01-06T16:00:00.000Z',
+      profesional_id: null, visita_inicio: 0, visita_perfil: 0,
     });
-    const short = 'desde=2020-01-06T11:00:00Z&hasta=2020-01-06T12:00:00Z';
+    const now = moment.tz('America/Argentina/Buenos_Aires');
+    const currentFrom = now.clone().startOf('month').toISOString();
+    const currentUntil = now.clone().add(1, 'day').startOf('day').toISOString();
+    const current = `desde=${encodeURIComponent(currentFrom)}&hasta=${encodeURIComponent(currentUntil)}`;
+    const currentPeriod = { desde: currentFrom, hasta: currentUntil, profesional_id: null };
+    assert.deepEqual(await metric('trafico', current), { ...currentPeriod, visita_inicio: 1, visita_perfil: 1 });
+    assert.deepEqual(await metric('trafico', `${current}&profesional_id=${id.toUpperCase()}`), {
+      ...currentPeriod, profesional_id: id, visita_inicio: 0, visita_perfil: 1,
+    });
+    const tomorrow = `desde=${encodeURIComponent(currentUntil)}&hasta=${encodeURIComponent(now.clone().add(2, 'days').startOf('day').toISOString())}`;
+    assert.equal((await metric('trafico', tomorrow)).visita_inicio, 0);
+    assert.equal((await metric('trafico', tomorrow)).visita_perfil, 0);
+    const short = 'desde=2026-11-30T11:00:00Z&hasta=2026-11-30T12:00:00Z';
     assert.equal((await metric('ausentismo', short)).tasa, null);
     assert.equal((await metric('ocupacion', short)).tasa, null);
-    assert.equal((await metric('trafico', short)).visita_inicio, 0);
+    assert.equal((await metric('trafico', historical)).visita_inicio, 0);
 
     const block = await request(`/profesionales/${id}/bloqueos`, professional, 'POST', {
-      inicio: '2020-01-06T12:15:00Z', fin: '2020-01-06T12:45:00Z',
+      inicio: '2026-11-30T12:15:00Z', fin: '2026-11-30T12:45:00Z',
     });
     assert.equal(block.status, 201);
     assert.deepEqual(await metric('ocupacion', period), {

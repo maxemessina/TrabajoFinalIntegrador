@@ -1,47 +1,25 @@
 
 import { obtenerProfesionales } from '../api/profesionales'
-import type { Profesional, Catalogo, FiltrosProfesionales} from '../api/profesionales'
+import { collectPages } from '../api/pagination'
+import { abrirVentanaImpresion } from '../reports/print'
+import type { Catalogo, FiltrosProfesionales} from '../api/profesionales'
 
 export async function exportarProfesionales(
     filtros: FiltrosProfesionales,
     zonas: Catalogo[],
     especialidades: Catalogo[]
 ) {
-    const ventana = window.open('', '_blank')
-
-    if (!ventana) {
-        throw new Error('Permití las ventanas emergentes para exportar.')
-    }
+    const ventana = abrirVentanaImpresion('Directorio de profesionales')
 
     try {
         ventana.document.title = 'Directorio de profesionales'
         ventana.document.body.textContent = 'Preparando reporte...'
 
-        const resultado = await obtenerProfesionales({
-            ...filtros,
-            page: 1,
-            limit: 10
+        const profesionales = await collectPages(async (page, limit) => {
+            const resultado = await obtenerProfesionales({ ...filtros, page, limit })
+            if (!resultado) throw new Error('No se pudo completar la exportación.')
+            return resultado
         })
-
-        if (!resultado) {
-            throw new Error('No se pudo obtener el listado.')
-        }
-
-        const profesionales: Profesional[] = [...resultado.data]
-
-        for (let pagina = 2; pagina <= resultado.meta.totalPages; pagina++) {
-            const siguiente = await obtenerProfesionales({
-                ...filtros,
-                page: pagina,
-                limit: 10
-            })
-
-            if (!siguiente) {
-                throw new Error('No se pudo completar la exportación.')
-            }
-
-            profesionales.push(...siguiente.data)
-        }
 
         const documento = ventana.document
 
@@ -78,6 +56,15 @@ export async function exportarProfesionales(
 
             tr {
                 break-inside: avoid;
+            }
+
+            .perfil-detalle {
+                margin-top: 20px;
+                overflow-wrap: anywhere;
+            }
+
+            .perfil-detalle p, .perfil-detalle li {
+                white-space: pre-wrap;
             }
         `
 
@@ -131,7 +118,43 @@ export async function exportarProfesionales(
             })
         })
 
-        documento.body.append(titulo, fecha, total, tabla)
+        const detalles = documento.createElement('section')
+        const tituloDetalles = documento.createElement('h2')
+        tituloDetalles.textContent = 'Información pública de los profesionales'
+        detalles.appendChild(tituloDetalles)
+
+        profesionales.forEach(p => {
+            const perfil = documento.createElement('article')
+            perfil.className = 'perfil-detalle'
+            const nombre = documento.createElement('h3')
+            nombre.textContent = `${p.nombre} ${p.apellido}`
+            const descripcion = documento.createElement('p')
+            descripcion.textContent = `Descripción: ${p.descripcion || 'No informada'}`
+            const contacto = documento.createElement('p')
+            contacto.textContent = `Contacto público: ${p.contacto_publico || 'No informado'}`
+            const tituloTrabajos = documento.createElement('h4')
+            tituloTrabajos.textContent = 'Trabajos publicados'
+            perfil.append(nombre, descripcion, contacto, tituloTrabajos)
+
+            if (p.trabajos.length === 0) {
+                const vacio = documento.createElement('p')
+                vacio.textContent = 'Sin trabajos publicados.'
+                perfil.appendChild(vacio)
+            } else {
+                const lista = documento.createElement('ul')
+                p.trabajos.forEach(trabajo => {
+                    const item = documento.createElement('li')
+                    item.textContent = trabajo.descripcion
+                        ? `${trabajo.titulo}: ${trabajo.descripcion}`
+                        : trabajo.titulo
+                    lista.appendChild(item)
+                })
+                perfil.appendChild(lista)
+            }
+            detalles.appendChild(perfil)
+        })
+
+        documento.body.append(titulo, fecha, total, tabla, detalles)
 
         ventana.focus()
         ventana.print()
@@ -140,4 +163,37 @@ export async function exportarProfesionales(
         ventana.close()
         throw error
     }
+}
+
+export async function exportarProfesionalesXlsx(
+    filtros: FiltrosProfesionales,
+    zonas: Catalogo[],
+    especialidades: Catalogo[],
+): Promise<Blob> {
+    const profesionales = await collectPages(async (page, limit) => {
+        const resultado = await obtenerProfesionales({ ...filtros, page, limit })
+        if (!resultado) throw new Error('No se pudo completar la exportación.')
+        return resultado
+    })
+    const { default: writeExcelFile } = await import('write-excel-file/universal')
+    return writeExcelFile([
+        ['Directorio de profesionales'],
+        ['Total de profesionales', profesionales.length],
+        [],
+        ['Nombre', 'Apellido', 'Matrícula', 'Zona', 'Especialidades', 'Dirección', 'Contacto público'],
+        ...profesionales.map(profesional => [
+            profesional.nombre,
+            profesional.apellido,
+            profesional.matricula,
+            zonas.find(zona => zona.id === profesional.zona_id)?.nombre ?? 'No informada',
+            profesional.especialidad_ids.map(id =>
+                especialidades.find(especialidad => especialidad.id === id)?.nombre ?? 'No informada'
+            ).join(', '),
+            profesional.direccion_atencion,
+            profesional.contacto_publico ?? 'No informado',
+        ]),
+    ], { sheet: 'Profesionales', columns: [
+        { width: 22 }, { width: 22 }, { width: 18 }, { width: 22 },
+        { width: 30 }, { width: 30 }, { width: 30 },
+    ] }).toBlob()
 }

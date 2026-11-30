@@ -508,12 +508,13 @@ export function DashboardAdmin() {
 
                     {(ocupacion || ausentismo || trafico) && (
                         <div className="dashboard-exportacion">
+                            <p>Para guardar el archivo, elegí «Guardar como PDF» en el diálogo de impresión.</p>
                             <button
                                 type="button"
                                 onClick={exportarPDF}
                                 disabled={exportando}
                             >
-                                Exportar PDF
+                                Imprimir / Guardar PDF
                             </button>
 
                             <button

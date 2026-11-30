@@ -8,6 +8,7 @@ import type { Patient } from '../api/patients'
 import { usersApi } from '../api/users'
 import { FormError } from '../auth/form-errors'
 import { useSession } from '../auth/session-context'
+import { canViewPatientList } from '../navigation/patient-access'
 
 type DetailState = { status: 'loading' } | { status: 'error'; id: string; error: unknown } | { status: 'ready'; id: string; patient: Patient }
 
@@ -36,7 +37,7 @@ export function PatientDetail() {
   }, [id, token, attempt, signOut])
 
   return (
-    <section className="content">
+    <section className="content patient-detail">
       <h1>Detalle de paciente</h1>
       {(state.status === 'loading' || state.id !== id) && <p role="status">Cargando paciente…</p>}
       {state.status === 'error' && state.id === id && (
@@ -47,7 +48,11 @@ export function PatientDetail() {
       )}
       {state.status === 'ready' && state.id === id && session &&
         <PatientDetails key={state.patient.id} initialPatient={state.patient} />}
-      <p><Link to="/pacientes">Volver al listado</Link></p>
+      <p>
+        {session && canViewPatientList(session.user.roles)
+          ? <Link className="button button-secondary" to="/pacientes">Volver al listado</Link>
+          : <Link className="button button-secondary" to="/perfil">Volver a mi perfil</Link>}
+      </p>
     </section>
   )
 }
@@ -198,9 +203,9 @@ function PatientDetails({ initialPatient }: { initialPatient: Patient }) {
           <div>
             <p>¿Dar de baja el perfil de paciente? Se conservará el historial; la cuenta puede quedar inactiva si no tiene otros roles.</p>
             <button className="button" disabled={loading} onClick={removePatient}>Confirmar baja</button>{' '}
-            <button type="button" disabled={loading} onClick={() => { setConfirming(false); setError(null) }}>Cancelar</button>
+            <button className="button button-secondary" type="button" disabled={loading} onClick={() => { setConfirming(false); setError(null) }}>Cancelar</button>
           </div>
-        ) : <p><button type="button" disabled={loading} onClick={() => { setConfirming(true); setError(null); setMessage('') }}>Dar de baja paciente</button></p>
+        ) : <p><button className="button button-danger" type="button" disabled={loading} onClick={() => { setConfirming(true); setError(null); setMessage('') }}>Dar de baja paciente</button></p>
       )}
     </>
   )
