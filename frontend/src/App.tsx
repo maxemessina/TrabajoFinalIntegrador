@@ -11,6 +11,7 @@ import { PerfilProfesional } from './directorio/PerfilProfesional'
 import { GestionCatalogos } from './admin/GestionCatalogos'
 import { GestionProfesionales } from './admin/GestionProfesionales'
 import { GestionUsuarios } from './admin/GestionUsuarios'
+import { DashboardAdmin } from './admin/DashboardAdmin'
 
 function Layout() {
   const { session, signOut } = useSession()
@@ -61,6 +62,13 @@ function Layout() {
                         onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
                       >
                         Usuarios
+                      </NavLink>
+
+                      <NavLink
+                        to="/admin/dashboard"
+                        onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}
+                      >
+                        Dashboard
                       </NavLink>
                     </div>
                   </details>
@@ -149,6 +157,14 @@ function Home() {
 
                   <li>
                     <Link to="/admin/profesionales">Gestionar profesionales</Link>
+                  </li>
+
+                  <li>
+                    <Link to="/admin/usuarios">Gestionar usuarios</Link>
+                  </li>
+
+                  <li>
+                    <Link to="/admin/dashboard">Dashboard administrativo</Link>
                   </li>
                 </>
               )}
@@ -265,6 +281,7 @@ export default function App() {
           <Route path="admin/especialidades" element={<GestionCatalogos key="especialidades" tipo="especialidades" />} />
           <Route path="admin/profesionales" element={<GestionProfesionales />} />
           <Route path="admin/usuarios" element={<GestionUsuarios />} />
+          <Route path="admin/dashboard" element={<DashboardAdmin />} />
         </Route>
 
         <Route path="*" element={<NotFound />} />
