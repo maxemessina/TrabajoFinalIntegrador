@@ -4,6 +4,7 @@ import { Profile } from './auth/Profile'
 import { Recovery, ResetPassword } from './auth/Recovery'
 import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
+import { getPendingAreas } from './navigation/pending-areas'
 
 function Layout() {
   const { session, signOut } = useSession()
@@ -36,14 +37,49 @@ function Layout() {
 }
 
 function Home() {
+  const { session } = useSession()
+  const pendingAreas = getPendingAreas(session?.user.roles ?? [])
   return (
-    <section className="intro">
-      <p className="eyebrow">Trabajo Final Integrador · Grupo 28</p>
-      <h1>Portal de Gestión para Profesionales de la Salud</h1>
-      <p>Un espacio para conectar pacientes y profesionales y acompañar la gestión de turnos.</p>
-      <p className="notice">Estamos construyendo el prototipo. La API mock y los módulos todavía no están integrados.</p>
-      <Link className="button" to="/prototipo">Conocer el estado del prototipo</Link>
-    </section>
+    <>
+      <section className="intro">
+        <p className="eyebrow">Trabajo Final Integrador · Grupo 28</p>
+        <h1>Portal de Gestión para Profesionales de la Salud</h1>
+        <p>Un espacio para conectar pacientes y profesionales y acompañar la gestión de turnos.</p>
+        <p className="notice">Estamos construyendo el prototipo. La API mock y los módulos todavía no están integrados.</p>
+      </section>
+      <section className="home-section" aria-labelledby="access-heading">
+        <h2 id="access-heading">Accesos rápidos</h2>
+        {session ? (
+          <>
+            <p>Hola, {session.user.nombre}. Estos accesos corresponden a tu sesión.</p>
+            <ul className="quick-links">
+              <li><Link to="/perfil">Mi perfil</Link></li>
+              <li><Link to="/prototipo">Estado del prototipo</Link></li>
+            </ul>
+          </>
+        ) : (
+          <ul className="quick-links">
+            <li><Link to="/login">Iniciar sesión</Link></li>
+            <li><Link to="/registro">Crear cuenta</Link></li>
+            <li><Link to="/recuperar">Recuperar contraseña</Link></li>
+            <li><Link to="/prototipo">Estado del prototipo</Link></li>
+          </ul>
+        )}
+      </section>
+      <section className="home-section" aria-labelledby="pending-heading">
+        <h2 id="pending-heading">Módulos en desarrollo</h2>
+        <p>Estas funciones todavía no están disponibles.</p>
+        <ul className="area-list">
+          {pendingAreas.map((area) => (
+            <li key={area.title}>
+              <h3>{area.title}</h3>
+              <p>{area.description}</p>
+              <span className="pending-label">Pendiente</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   )
 }
 

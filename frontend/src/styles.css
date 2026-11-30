@@ -29,6 +29,13 @@ h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.15; margin: .5rem 0 1.
 .notice { background: #e3f1f0; border-left: 4px solid #218076; padding: 1rem; margin-block: 2rem; }
 .button { display: inline-block; background: #075d70; color: white; border-radius: .4rem; padding: .75rem 1rem; text-decoration: none; font-weight: 600; }
 .button:hover { background: #164e63; }
+.home-section { margin-top: 3rem; }
+.quick-links, .area-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.quick-links a { display: block; height: 100%; padding: 1rem; background: white; border: 1px solid #d5e4e3; border-radius: .4rem; font-weight: 600; }
+.area-list li { padding: 1rem; background: white; border: 1px solid #d5e4e3; border-radius: .4rem; }
+.area-list h3 { margin: 0; font-size: 1.05rem; }
+.area-list p { margin: .5rem 0; }
+.pending-label { color: #526b72; font-size: .85rem; font-weight: 600; }
 button.button { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
 button.button:disabled { opacity: .65; cursor: wait; }
 .form { display: grid; gap: .5rem; max-width: 26rem; margin-block: 2rem; }
