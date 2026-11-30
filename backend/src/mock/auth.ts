@@ -10,17 +10,16 @@ import { accessTokenLifetimeSeconds } from '../services/access-token.service.ts'
 import { createMockEmailService } from '../services/email.service.ts';
 import type { EmailService } from '../services/email.service.ts';
 
-type MockPatient = {
+export type MockPatient = {
   id: string;
   usuario_id: string;
   fecha_nacimiento: string | null;
   creado_en: Date;
   actualizado_en: Date;
 };
-type MockAccount = { user: PublicUser; password: string; patient?: MockPatient };
+export type MockAccount = { user: PublicUser; password: string; patient?: MockPatient };
 
-export function createMockAuthRouter(emailService: EmailService = createMockEmailService()) {
-  const router = Router();
+export function createMockState() {
   const now = new Date();
   const accounts: MockAccount[] = ([
     ['11111111-1111-4111-8111-111111111111', 'Paciente', 'paciente', 'paciente'],
@@ -33,15 +32,13 @@ export function createMockAuthRouter(emailService: EmailService = createMockEmai
     },
     password: 'Demo123456',
   }));
+  const demoPatient = accounts[0];
+  if (!demoPatient) throw new Error('Falta la cuenta de paciente ficticia');
+  demoPatient.patient = {
+    id: '44444444-4444-4444-8444-444444444444',
+    usuario_id: demoPatient.user.id, fecha_nacimiento: null, creado_en: now, actualizado_en: now,
+  };
   const sessions = new Map<string, { account: MockAccount; expiresAt: number }>();
-  const recoveryTokens = new Map<string, { account: MockAccount; expiresAt: number }>();
-
-  function invalidateRecoveryTokens(account: MockAccount) {
-    for (const [token, recovery] of recoveryTokens) {
-      if (recovery.account === account) recoveryTokens.delete(token);
-    }
-  }
-
   function authenticatedAccount(request: Request): MockAccount {
     const token = request.get('authorization')?.match(/^Bearer ([A-Za-z0-9._~-]+)$/)?.[1];
     if (!token) throw new HttpError(401, 'UNAUTHENTICATED', 'Autenticación requerida');
@@ -50,7 +47,25 @@ export function createMockAuthRouter(emailService: EmailService = createMockEmai
       sessions.delete(token);
       throw new HttpError(401, 'UNAUTHENTICATED', 'El token no es válido o expiró');
     }
+    if (session.account.user.estado !== 'activo') {
+      throw new HttpError(401, 'UNAUTHENTICATED', 'La sesión ya no es válida');
+    }
     return session.account;
+  }
+  return { accounts, sessions, authenticatedAccount };
+}
+
+export type MockState = ReturnType<typeof createMockState>;
+
+export function createMockAuthRouter(emailService: EmailService = createMockEmailService(), state: MockState = createMockState()) {
+  const router = Router();
+  const { accounts, sessions, authenticatedAccount } = state;
+  const recoveryTokens = new Map<string, { account: MockAccount; expiresAt: number }>();
+
+  function invalidateRecoveryTokens(account: MockAccount) {
+    for (const [token, recovery] of recoveryTokens) {
+      if (recovery.account === account) recoveryTokens.delete(token);
+    }
   }
 
   router.post('/auth/registro', (request, response) => {
@@ -78,7 +93,7 @@ export function createMockAuthRouter(emailService: EmailService = createMockEmai
   router.post('/auth/login', (request, response) => {
     const input = parseLogin(request.body);
     const account = accounts.find((item) =>
-      item.user.email === input.email.toLowerCase() && item.password === input.password);
+      item.user.email === input.email.toLowerCase() && item.password === input.password && item.user.estado === 'activo');
     if (!account) throw new HttpError(401, 'UNAUTHENTICATED', 'Credenciales inválidas');
     const token = randomBytes(32).toString('base64url');
     sessions.set(token, { account, expiresAt: Date.now() + accessTokenLifetimeSeconds * 1000 });
@@ -89,7 +104,7 @@ export function createMockAuthRouter(emailService: EmailService = createMockEmai
 
   router.post('/auth/recuperacion', async (request, response) => {
     const input = parseRecoveryRequest(request.body);
-    const account = accounts.find((item) => item.user.email === input.email.toLowerCase());
+    const account = accounts.find((item) => item.user.email === input.email.toLowerCase() && item.user.estado === 'activo');
     if (account) {
       invalidateRecoveryTokens(account);
       const token = randomBytes(32).toString('base64url');
@@ -105,7 +120,7 @@ export function createMockAuthRouter(emailService: EmailService = createMockEmai
   router.post('/auth/restablecimiento', (request, response) => {
     const input = parsePasswordReset(request.body);
     const recovery = recoveryTokens.get(input.token);
-    if (!recovery || recovery.expiresAt <= Date.now()) {
+    if (!recovery || recovery.expiresAt <= Date.now() || recovery.account.user.estado !== 'activo') {
       recoveryTokens.delete(input.token);
       throw new HttpError(400, 'VALIDATION_ERROR', 'El token no es válido o expiró', [
         { field: 'token', message: 'El token no es válido o expiró' },

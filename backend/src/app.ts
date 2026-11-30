@@ -18,7 +18,8 @@ import { createCatalogosRouter, createUnavailableCatalogosRouter,} from './route
 import { createProfesionalesRouter, createUnavailableProfesionalesRouter,} from './routes/profesionales.routes.ts';
 import { createUsuariosRouter, createUnavailableUsuariosRouter,} from './routes/usuarios.routes.ts';
 import { createMetricasRouter, createUnavailableMetricasRouter,} from './routes/metricas.routes.ts';
-import { createMockAuthRouter } from './mock/auth.ts';
+import { createMockAuthRouter, createMockState } from './mock/auth.ts';
+import { createMockPacientesRouter } from './mock/pacientes.ts';
 
 export function createApp(
   config: Pick<AppConfig, 'corsOrigin'>,
@@ -54,7 +55,11 @@ export function createApp(
     app.use('/api/v1', createUsuariosRouter({ models, authService }));
     app.use('/api/v1', createMetricasRouter({ models, authService }));
   } else {
-    if (mode === 'mock') app.use('/api/v1', createMockAuthRouter());
+    if (mode === 'mock') {
+      const mockState = createMockState();
+      app.use('/api/v1', createMockAuthRouter(undefined, mockState));
+      app.use('/api/v1', createMockPacientesRouter(mockState));
+    }
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
     app.use('/api/v1', createUnavailableBloqueoRouter());
