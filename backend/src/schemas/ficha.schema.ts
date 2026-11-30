@@ -128,7 +128,7 @@ export function parseNotaListQuery(value: unknown): NotaListQuery {
   const hasta = hastaRaw ? new Date(hastaRaw) : undefined;
   if (desdeRaw && Number.isNaN(desde!.getTime())) return invalid('desde', 'Debe ser una fecha válida');
   if (hastaRaw && Number.isNaN(hasta!.getTime())) return invalid('hasta', 'Debe ser una fecha válida');
-  if (desde && hasta && desde > hasta) return invalid('hasta', 'Debe ser posterior o igual a desde');
+  if (desde && hasta && desde >= hasta) return invalid('hasta', 'Debe ser posterior a desde');
   return {
     ...(desde ? { desde } : {}),
     ...(hasta ? { hasta } : {}),

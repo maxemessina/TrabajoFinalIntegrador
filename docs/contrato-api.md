@@ -4,7 +4,7 @@
 
 Propuesta para PGSI-2, a revisar por Máximo, Priscila y Valentina en el PR a `dev`. Es el acuerdo para implementar frontend, mocks y API; **no indica que los endpoints ya existan**. El [DER](DER.md) es la referencia de persistencia y sus restricciones. Si una revisión cambia una decisión compartida, actualizar ambos documentos y los consumidores afectados.
 
-La única ruta implementada al crear este documento es `GET /api/v1/health`. Autenticación, modelos, operaciones de negocio y persistencia corresponden a sus tickets. En el perfil de evaluación PGSI-29 los datos son ficticios y las escrituras se simulan en memoria, sin escribir en PostgreSQL; el perfil final usa persistencia real. Ambos perfiles respetan los mismos métodos, permisos, estados y formas de respuesta.
+La implementación PostgreSQL ya incluye autenticación, modelos y operaciones de negocio; consultar el [README del backend](../backend/README.md) para su estado. El perfil de evaluación PGSI-29 está implementado parcialmente: usa datos ficticios y simula cambios en memoria, sin escribir en PostgreSQL. Ambos perfiles deben respetar los mismos métodos, permisos, estados y formas de respuesta.
 
 ### Responsabilidades
 
@@ -509,7 +509,7 @@ Ejemplo `GET /api/v1/admin/metricas/ausentismo?desde=2026-11-01T00:00:00Z&hasta=
 
 La captura real de visitas no se activa hasta definir consentimiento, retención y privacidad; mientras esté deshabilitada, tráfico devuelve `503 SERVICE_UNAVAILABLE`, no un cero que parezca real. El prototipo puede devolver datos ficticios. El canal de origen no forma parte de este contrato.
 
-Las notificaciones son internas, sin endpoint público en v1. Al reservar o reprogramar se programa confirmación y un recordatorio 24 horas antes; la clave (`turno_id`, `turno_version`, `tipo`) evita trabajos duplicados. Al cancelar o reprogramar se invalidan trabajos pendientes de versiones anteriores y se revisa el estado/versión antes del envío. Reclamación atómica, reintentos controlados y errores sanitizados son obligatorios; la clave no garantiza entrega exactamente una vez. Para reservas con menos de 24 horas y para el horario del aviso al profesional falta acuerdo; no se debe programar un envío en el pasado. No enviar contenido clínico por correo hasta acordar consentimiento y canal seguro.
+Las notificaciones son internas, sin endpoint público en v1. Al reservar o reprogramar se programa confirmación y un recordatorio 24 horas antes; la clave (`turno_id`, `turno_version`, `tipo`) evita trabajos duplicados. Al cancelar o reprogramar se invalidan trabajos pendientes de versiones anteriores y se revisa el estado/versión antes del envío. Reclamación atómica, reintentos controlados y errores sanitizados son obligatorios; la clave no garantiza entrega exactamente una vez. Provisionalmente, cuando faltan 24 horas o menos se omite el recordatorio, sujeto a acuerdo del equipo; el horario del aviso al profesional sigue pendiente. No enviar contenido clínico por correo hasta acordar consentimiento y canal seguro.
 
 ## 12. Health y evolución del contrato
 

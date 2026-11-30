@@ -1,0 +1,132 @@
+import { api, ApiError, createApiClient, isRecord } from './client.ts'
+
+export type Role = 'paciente' | 'profesional' | 'administrador'
+
+export type User = {
+  id: string
+  nombre: string
+  apellido: string
+  email: string
+  telefono: string | null
+  estado: 'activo' | 'inactivo'
+  roles: Role[]
+  creado_en: string
+  actualizado_en: string
+}
+
+function isUser(value: unknown): value is User {
+  return isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.nombre === 'string' &&
+    typeof value.apellido === 'string' &&
+    typeof value.email === 'string' &&
+    (typeof value.telefono === 'string' || value.telefono === null) &&
+    (value.estado === 'activo' || value.estado === 'inactivo') &&
+    Array.isArray(value.roles) &&
+    value.roles.every((role) => role === 'paciente' || role === 'profesional' || role === 'administrador') &&
+    typeof value.creado_en === 'string' &&
+    typeof value.actualizado_en === 'string'
+}
+
+type LoginResponse = {
+  data: { access_token: string; token_type: 'Bearer'; expires_in: number; usuario: User }
+}
+
+function isLoginResponse(value: unknown): value is LoginResponse {
+  if (!isRecord(value) || !isRecord(value.data)) return false
+  const data = value.data
+  return typeof data.access_token === 'string' && data.access_token.length > 0 &&
+    data.token_type === 'Bearer' && typeof data.expires_in === 'number' &&
+    Number.isFinite(data.expires_in) && data.expires_in > 0 && isUser(data.usuario)
+}
+
+type UserResponse = { data: User }
+function isUserResponse(value: unknown): value is UserResponse {
+  return isRecord(value) && isUser(value.data)
+}
+
+export type ProfileChanges = { nombre?: string; apellido?: string; telefono?: string | null }
+
+type Patient = {
+  id: string
+  usuario_id: string
+  nombre: string
+  apellido: string
+  fecha_nacimiento: string | null
+  activo: boolean
+  creado_en: string
+  actualizado_en: string
+}
+
+type Registration = {
+  nombre: string
+  apellido: string
+  email: string
+  password: string
+  telefono?: string
+  fecha_nacimiento?: string
+}
+
+type RegistrationResponse = { data: { usuario: User; paciente: Patient } }
+function isRegistrationResponse(value: unknown): value is RegistrationResponse {
+  if (!isRecord(value) || !isRecord(value.data) || !isUser(value.data.usuario)) return false
+  const patient = value.data.paciente
+  return isRecord(patient) &&
+    typeof patient.id === 'string' && typeof patient.usuario_id === 'string' &&
+    typeof patient.nombre === 'string' && typeof patient.apellido === 'string' &&
+    (typeof patient.fecha_nacimiento === 'string' || patient.fecha_nacimiento === null) &&
+    typeof patient.activo === 'boolean' &&
+    typeof patient.creado_en === 'string' && typeof patient.actualizado_en === 'string'
+}
+
+type MessageResponse = { data: { message: string } }
+function isMessageResponse(value: unknown): value is MessageResponse {
+  return isRecord(value) && isRecord(value.data) &&
+    typeof value.data.message === 'string' && value.data.message.trim().length > 0
+}
+
+function requireResponse<T>(response: T | null): T {
+  if (response === null) throw new ApiError('La API devolvió una respuesta inválida.', 'INVALID_RESPONSE', 204)
+  return response
+}
+
+export function createAuthApi(client: ReturnType<typeof createApiClient>) {
+  return {
+    async login(email: string, password: string) {
+      const response = await client.request('/auth/login', isLoginResponse, {
+        method: 'POST', body: { email, password },
+      })
+      return requireResponse(response).data
+    },
+    async getMe(token: string, signal?: AbortSignal) {
+      const response = await client.request('/me', isUserResponse, { token, signal })
+      return requireResponse(response).data
+    },
+    async updateMe(token: string, changes: ProfileChanges, signal?: AbortSignal) {
+      const response = await client.request('/me', isUserResponse, {
+        method: 'PATCH', token, body: changes, signal,
+      })
+      return requireResponse(response).data
+    },
+    async register(input: Registration) {
+      const response = await client.request('/auth/registro', isRegistrationResponse, {
+        method: 'POST', body: input,
+      })
+      return requireResponse(response).data
+    },
+    async requestRecovery(email: string) {
+      const response = await client.request('/auth/recuperacion', isMessageResponse, {
+        method: 'POST', body: { email },
+      })
+      return requireResponse(response).data.message
+    },
+    async resetPassword(token: string, password: string) {
+      const response = await client.request('/auth/restablecimiento', isMessageResponse, {
+        method: 'POST', body: { token, password },
+      })
+      return requireResponse(response).data.message
+    },
+  }
+}
+
+export const { login, getMe, updateMe, register, requestRecovery, resetPassword } = createAuthApi(api)

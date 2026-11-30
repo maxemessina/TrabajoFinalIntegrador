@@ -79,6 +79,133 @@ function timeToSeconds(value: string): number {
   return hours * 3600 + minutes * 60 + seconds;
 }
 
+type AvailabilitySchedule = {
+  dia_semana: number; hora_inicio: string; hora_fin: string;
+  vigente_desde: string; vigente_hasta: string | null;
+};
+type OccupiedInterval = { inicio: Date; fin: Date };
+
+export function calculateAvailability(
+  schedules: AvailabilitySchedule[], blocks: OccupiedInterval[], appointments: OccupiedInterval[],
+  zone: string, durationMinutes: number, query: DisponibilidadQuery, now = Date.now(),
+) {
+  const durationMs = durationMinutes * 60_000;
+  const occupied = [
+    ...blocks.map((item) => ({
+      start: item.inicio.getTime(),
+      end: item.fin.getTime(),
+    })),
+    ...appointments.map((item) => ({
+      start: item.inicio.getTime(),
+      end: item.fin.getTime(),
+    })),
+  ];
+
+  const available: Franja[] = [];
+
+  const firstDate = moment.utc(query.desde, DATE_FORMAT);
+  const lastDate = moment.utc(query.hasta, DATE_FORMAT);
+
+  for (
+    const day = firstDate.clone();
+    day.isSameOrBefore(lastDate, 'day');
+    day.add(1, 'day')
+  ) {
+    const date = day.format(DATE_FORMAT);
+    const weekday = day.isoWeekday();
+
+    const dailySchedules = schedules.filter((schedule) => {
+      return schedule.dia_semana === weekday &&
+        schedule.vigente_desde <= date &&
+        (schedule.vigente_hasta === null ||
+          schedule.vigente_hasta >= date);
+    });
+
+    for (const schedule of dailySchedules) {
+      const startSeconds = timeToSeconds(schedule.hora_inicio);
+      const endSeconds = timeToSeconds(schedule.hora_fin);
+
+      // Las franjas se generan desde el inicio de la regla,
+      // avanzando exactamente la duración de consulta.
+      for (
+        let slotStart = startSeconds;
+        slotStart + durationMinutes * 60 <= endSeconds;
+        slotStart += durationMinutes * 60
+      ) {
+        const slotEnd = slotStart + durationMinutes * 60;
+
+        const startTime = [
+          String(Math.floor(slotStart / 3600)).padStart(2, '0'),
+          String(Math.floor((slotStart % 3600) / 60)).padStart(2, '0'),
+          String(slotStart % 60).padStart(2, '0'),
+        ].join(':');
+
+        const endTime = [
+          String(Math.floor(slotEnd / 3600)).padStart(2, '0'),
+          String(Math.floor((slotEnd % 3600) / 60)).padStart(2, '0'),
+          String(slotEnd % 60).padStart(2, '0'),
+        ].join(':');
+
+        const start = localToUtc(localDateTime(date, startTime), zone);
+        const end = localToUtc(localDateTime(date, endTime), zone);
+
+        // Se descartan horas inexistentes o ambiguas.
+        if (start === null || end === null) {
+          continue;
+        }
+
+        // La duración real debe coincidir con la configurada.
+        if (end - start !== durationMs) {
+          continue;
+        }
+
+        // No ofrecer franjas que ya comenzaron.
+        if (start <= now) {
+          continue;
+        }
+
+        const isOccupied = occupied.some((item) =>
+          overlaps(start, end, item.start, item.end),
+        );
+
+        if (isOccupied) {
+          continue;
+        }
+
+        available.push({
+          inicio: new Date(start).toISOString(),
+          fin: new Date(end).toISOString(),
+          zona_horaria: zone,
+        });
+      }
+    }
+  }
+
+  available.sort((a, b) => {
+    const difference =
+      new Date(a.inicio).getTime() - new Date(b.inicio).getTime();
+
+    if (difference !== 0) {
+      return difference;
+    }
+
+    return new Date(a.fin).getTime() - new Date(b.fin).getTime();
+  });
+
+  const total = available.length;
+  const offset = (query.page - 1) * query.limit;
+
+  return {
+    data: available.slice(offset, offset + query.limit),
+    meta: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: total === 0 ? 0 : Math.ceil(total / query.limit),
+    },
+  };
+}
+
 export function createDisponibilidadService(models: ApplicationModels) {
   const {
     Profesional,
@@ -147,8 +274,6 @@ export function createDisponibilidadService(models: ApplicationModels) {
         );
       }
 
-      const durationMs = durationMinutes * 60_000;
-
       const schedules = await HorarioAtencion.findAll({
         where: {
           profesional_id: profesionalId,
@@ -205,121 +330,7 @@ export function createDisponibilidadService(models: ApplicationModels) {
         }),
       ]);
 
-      const occupied = [
-        ...blocks.map((item) => ({
-          start: item.inicio.getTime(),
-          end: item.fin.getTime(),
-        })),
-        ...appointments.map((item) => ({
-          start: item.inicio.getTime(),
-          end: item.fin.getTime(),
-        })),
-      ];
-
-      const now = Date.now();
-      const available: Franja[] = [];
-
-      const firstDate = moment.utc(query.desde, DATE_FORMAT);
-      const lastDate = moment.utc(query.hasta, DATE_FORMAT);
-
-      for (
-        const day = firstDate.clone();
-        day.isSameOrBefore(lastDate, 'day');
-        day.add(1, 'day')
-      ) {
-        const date = day.format(DATE_FORMAT);
-        const weekday = day.isoWeekday();
-
-        const dailySchedules = schedules.filter((schedule) => {
-          return schedule.dia_semana === weekday &&
-            schedule.vigente_desde <= date &&
-            (schedule.vigente_hasta === null ||
-              schedule.vigente_hasta >= date);
-        });
-
-        for (const schedule of dailySchedules) {
-          const startSeconds = timeToSeconds(schedule.hora_inicio);
-          const endSeconds = timeToSeconds(schedule.hora_fin);
-
-          // Las franjas se generan desde el inicio de la regla,
-          // avanzando exactamente la duración de consulta.
-          for (
-            let slotStart = startSeconds;
-            slotStart + durationMinutes * 60 <= endSeconds;
-            slotStart += durationMinutes * 60
-          ) {
-            const slotEnd = slotStart + durationMinutes * 60;
-
-            const startTime = [
-              String(Math.floor(slotStart / 3600)).padStart(2, '0'),
-              String(Math.floor((slotStart % 3600) / 60)).padStart(2, '0'),
-              String(slotStart % 60).padStart(2, '0'),
-            ].join(':');
-
-            const endTime = [
-              String(Math.floor(slotEnd / 3600)).padStart(2, '0'),
-              String(Math.floor((slotEnd % 3600) / 60)).padStart(2, '0'),
-              String(slotEnd % 60).padStart(2, '0'),
-            ].join(':');
-
-            const start = localToUtc(localDateTime(date, startTime), zone);
-            const end = localToUtc(localDateTime(date, endTime), zone);
-
-            // Se descartan horas inexistentes o ambiguas.
-            if (start === null || end === null) {
-              continue;
-            }
-
-            // La duración real debe coincidir con la configurada.
-            if (end - start !== durationMs) {
-              continue;
-            }
-
-            // No ofrecer franjas que ya comenzaron.
-            if (start <= now) {
-              continue;
-            }
-
-            const isOccupied = occupied.some((item) =>
-              overlaps(start, end, item.start, item.end),
-            );
-
-            if (isOccupied) {
-              continue;
-            }
-
-            available.push({
-              inicio: new Date(start).toISOString(),
-              fin: new Date(end).toISOString(),
-              zona_horaria: zone,
-            });
-          }
-        }
-      }
-
-      available.sort((a, b) => {
-        const difference =
-          new Date(a.inicio).getTime() - new Date(b.inicio).getTime();
-
-        if (difference !== 0) {
-          return difference;
-        }
-
-        return new Date(a.fin).getTime() - new Date(b.fin).getTime();
-      });
-
-      const total = available.length;
-      const offset = (query.page - 1) * query.limit;
-
-      return {
-        data: available.slice(offset, offset + query.limit),
-        meta: {
-          page: query.page,
-          limit: query.limit,
-          total,
-          totalPages: total === 0 ? 0 : Math.ceil(total / query.limit),
-        },
-      };
+      return calculateAvailability(schedules, blocks, appointments, zone, durationMinutes, query);
     },
   };
 }

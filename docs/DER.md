@@ -2,7 +2,7 @@
 
 ## 1. Objetivo y alcance
 
-Este documento es la propuesta de modelo de datos compartida por Máximo, Priscila y Valentina para el portal. Sirve como referencia para los mocks, contratos de la API, migraciones de PostgreSQL y modelos de Sequelize. **Es un diseño propuesto, no una base ya implementada**: si el equipo cambia una decisión, debe actualizar el diagrama, el diccionario y los contratos afectados.
+Este documento es el modelo de datos compartido para el portal. Sirve como referencia para los mocks, contratos de la API, migraciones de PostgreSQL y modelos de Sequelize. Ya existen migraciones y modelos; el diagrama y el diccionario deben mantenerse coherentes con ellos y con los contratos si el equipo cambia una decisión.
 
 El [contrato API v1](contrato-api.md) documenta las representaciones, permisos, operaciones y ejemplos propuestos para revisión del equipo.
 

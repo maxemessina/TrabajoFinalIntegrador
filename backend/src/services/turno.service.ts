@@ -1,6 +1,7 @@
 
 import moment from 'moment-timezone';
 import { Op, Transaction } from 'sequelize';
+import type { Order } from 'sequelize';
 import { HttpError } from '../http-error.ts';
 import type { AuthIdentity } from '../middleware/auth.ts';
 import type {
@@ -10,6 +11,7 @@ import type {
   TurnoStateInput,
 } from '../schemas/turno.schema.ts';
 import type { ApplicationModels } from './auth.service.ts';
+import { createNotificacionService } from './notificacion.service.ts';
 
 const DATE_FORMAT = 'YYYY-MM-DD';
 const TIME_FORMAT = 'HH:mm:ss';
@@ -63,10 +65,13 @@ function overlaps(
 }
 
 export function createTurnoService(models: ApplicationModels) {
+  const notifications = createNotificacionService(models);
   const {
     Profesional,
     Paciente,
     Usuario,
+    Rol,
+    UsuarioRol,
     Zona,
     Especialidad,
     HorarioAtencion,
@@ -74,20 +79,21 @@ export function createTurnoService(models: ApplicationModels) {
     Turno,
   } = models;
 
-  async function getPatient(userId: string, transaction?: Transaction) {
+  async function getPatient(userId: string, transaction: Transaction) {
+    const user = await Usuario.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!user || user.estado !== 'activo') {
+      throw new HttpError(403, 'FORBIDDEN', 'Se requiere una cuenta de paciente activa');
+    }
     const patient = await Paciente.findOne({
       where: { usuario_id: userId },
-      include: [{
-        model: Usuario,
-        as: 'usuario',
-        attributes: ['id', 'estado'],
-        required: true,
-        where: { estado: 'activo' },
-      }],
-      ...(transaction ? { transaction } : {}),
+      transaction,
+      lock: transaction.LOCK.UPDATE,
     });
-
-    if (!patient) {
+    const patientRole = await Rol.findOne({ where: { codigo: 'paciente' }, transaction });
+    const assignment = patientRole && await UsuarioRol.findOne({
+      where: { usuario_id: userId, rol_id: patientRole.id }, transaction,
+    });
+    if (!patient || !assignment) {
       throw new HttpError(403, 'FORBIDDEN', 'Se requiere una cuenta de paciente activa');
     }
 
@@ -285,15 +291,12 @@ export function createTurnoService(models: ApplicationModels) {
     transaction?: Transaction,
     lock = false,
   ) {
-    const patient = await Paciente.findOne({
-      where: { usuario_id: identity.userId },
-      ...(transaction ? { transaction } : {}),
-    });
-
-    const professional = await Profesional.findOne({
-      where: { usuario_id: identity.userId },
-      ...(transaction ? { transaction } : {}),
-    });
+    const patient = identity.roles.includes('paciente')
+      ? await Paciente.findOne({ where: { usuario_id: identity.userId }, ...(transaction ? { transaction } : {}) })
+      : null;
+    const professional = identity.roles.includes('profesional')
+      ? await Profesional.findOne({ where: { usuario_id: identity.userId }, ...(transaction ? { transaction } : {}) })
+      : null;
 
     const conditions = [];
 
@@ -362,7 +365,7 @@ export function createTurnoService(models: ApplicationModels) {
       }
 
       if (input.estado === 'atendido' || input.estado === 'ausente') {
-        if (!professional) {
+        if (!professional || turno.profesional_id !== professional.id) {
           throw new HttpError(403, 'FORBIDDEN', 'Solo el profesional puede realizar esta operación');
         }
 
@@ -380,6 +383,8 @@ export function createTurnoService(models: ApplicationModels) {
       turno.version += 1;
 
       await turno.save({ transaction });
+      await turno.reload({ transaction });
+      await notifications.cancelPending(turno.id, transaction);
 
       return serialize(turno);
     });
@@ -409,18 +414,18 @@ export function createTurnoService(models: ApplicationModels) {
           cancelado_en: null,
         }, { transaction });
 
+        await notifications.schedulePatient(turno, transaction);
         return serialize(turno);
       });
     },
 
     async list(identity: AuthIdentity, query: TurnoListQuery) {
-      const patient = await Paciente.findOne({
-        where: { usuario_id: identity.userId },
-      });
-
-      const professional = await Profesional.findOne({
-        where: { usuario_id: identity.userId },
-      });
+      const patient = identity.roles.includes('paciente')
+        ? await Paciente.findOne({ where: { usuario_id: identity.userId } })
+        : null;
+      const professional = identity.roles.includes('profesional')
+        ? await Profesional.findOne({ where: { usuario_id: identity.userId } })
+        : null;
 
       const conditions = [];
 
@@ -443,7 +448,7 @@ export function createTurnoService(models: ApplicationModels) {
       if (query.desde || query.hasta) {
         where.inicio = {
           ...(query.desde ? { [Op.gte]: new Date(query.desde) } : {}),
-          ...(query.hasta ? { [Op.lte]: new Date(query.hasta) } : {}),
+          ...(query.hasta ? { [Op.lt]: new Date(query.hasta) } : {}),
         };
       }
 
@@ -459,9 +464,11 @@ export function createTurnoService(models: ApplicationModels) {
         where.profesional_id = query.profesional_id;
       }
 
+      const order: Order = [[query.sortBy, query.order]];
+      if (query.sortBy !== 'id') order.push(['id', query.order]);
       const result = await Turno.findAndCountAll({
         where,
-        order: [[query.sortBy, query.order]],
+        order,
         limit: query.limit,
         offset: (query.page - 1) * query.limit,
       });
@@ -522,6 +529,9 @@ export function createTurnoService(models: ApplicationModels) {
         turno.version += 1;
 
         await turno.save({ transaction });
+        await turno.reload({ transaction });
+        await notifications.cancelPending(turno.id, transaction);
+        await notifications.schedulePatient(turno, transaction);
 
         return serialize(turno);
       });

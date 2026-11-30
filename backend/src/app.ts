@@ -18,8 +18,22 @@ import { createCatalogosRouter, createUnavailableCatalogosRouter,} from './route
 import { createProfesionalesRouter, createUnavailableProfesionalesRouter,} from './routes/profesionales.routes.ts';
 import { createUsuariosRouter, createUnavailableUsuariosRouter,} from './routes/usuarios.routes.ts';
 import { createMetricasRouter, createUnavailableMetricasRouter,} from './routes/metricas.routes.ts';
+import { createMockAuthRouter, createMockState } from './mock/auth.ts';
+import { createMockPacientesRouter } from './mock/pacientes.ts';
+import { createMockCatalogosRouter, createMockCatalogState } from './mock/catalogos.ts';
+import { createMockProfesionalesRouter, createMockProfesionalesState } from './mock/profesionales.ts';
+import { createMockAgendaRouter, createMockAgendaState } from './mock/agenda.ts';
+import { createMockTurnosRouter, createMockTurnosState } from './mock/turnos.ts';
+import { createMockFichasRouter } from './mock/fichas.ts';
+import { createMockUsuariosRouter } from './mock/usuarios.ts';
+import { createMockMetricasRouter } from './mock/metricas.ts';
 
-export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRouteDependencies) {
+export function createApp(
+  config: Pick<AppConfig, 'corsOrigin'>,
+  auth?: AuthRouteDependencies,
+  mode: 'database' | 'mock' = 'database',
+) {
+  if (mode === 'mock' && auth) throw new Error('El perfil mock no admite conexión a base de datos');
   const app = express();
 
   app.disable('x-powered-by');
@@ -48,6 +62,22 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createUsuariosRouter({ models, authService }));
     app.use('/api/v1', createMetricasRouter({ models, authService }));
   } else {
+    if (mode === 'mock') {
+      const mockState = createMockState();
+      const catalogos = createMockCatalogState();
+      const profesionales = createMockProfesionalesState();
+      const agenda = createMockAgendaState();
+      const turnos = createMockTurnosState();
+      app.use('/api/v1', createMockAuthRouter(undefined, mockState));
+      app.use('/api/v1', createMockPacientesRouter(mockState, profesionales, turnos));
+      app.use('/api/v1', createMockCatalogosRouter(mockState, catalogos));
+      app.use('/api/v1', createMockProfesionalesRouter(mockState, catalogos, profesionales));
+      app.use('/api/v1', createMockAgendaRouter(mockState, profesionales, agenda, turnos));
+      app.use('/api/v1', createMockTurnosRouter(mockState, catalogos, profesionales, agenda, turnos));
+      app.use('/api/v1', createMockFichasRouter(mockState, profesionales, turnos));
+      app.use('/api/v1', createMockUsuariosRouter(mockState, profesionales, turnos));
+      app.use('/api/v1', createMockMetricasRouter(mockState, profesionales, agenda, turnos));
+    }
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
     app.use('/api/v1', createUnavailableBloqueoRouter());
