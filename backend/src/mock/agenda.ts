@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import moment from 'moment-timezone';
 import { Router } from 'express';
 import { HttpError } from '../http-error.ts';
 import {
@@ -8,6 +9,7 @@ import {
 import { authorizeMock } from './auth.ts';
 import type { MockAccount, MockState } from './auth.ts';
 import type { MockProfesional } from './profesionales.ts';
+import type { MockTurno } from './turnos.ts';
 
 export type MockHorario = {
   id: string;
@@ -44,7 +46,9 @@ export function createMockAgendaState() {
 
 export type MockAgendaState = ReturnType<typeof createMockAgendaState>;
 
-export function createMockAgendaRouter(state: MockState, profesionales: MockProfesional[], agenda: MockAgendaState) {
+export function createMockAgendaRouter(
+  state: MockState, profesionales: MockProfesional[], agenda: MockAgendaState, turnos: MockTurno[],
+) {
   const router = Router();
 
   function ownedProfessional(id: string, account: MockAccount) {
@@ -81,6 +85,29 @@ export function createMockAgendaRouter(state: MockState, profesionales: MockProf
       (other.vigente_hasta === null || other.vigente_hasta >= horario.vigente_desde) &&
       other.hora_inicio < horario.hora_fin && other.hora_fin > horario.hora_inicio)) {
       throw new HttpError(409, 'CONFLICT', 'El horario se superpone con otro horario activo');
+    }
+  }
+
+  function ensureNoScheduleAppointments(horario: MockHorario) {
+    const profesional = profesionales.find((item) => item.id === horario.profesional_id);
+    if (!profesional) throw new Error('El horario no tiene un profesional asociado');
+    const conflict = turnos.some((turno) => {
+      if (turno.profesional_id !== horario.profesional_id || turno.estado !== 'reservado') return false;
+      const start = moment.tz(turno.inicio, profesional.zona_horaria);
+      const end = moment.tz(turno.fin, profesional.zona_horaria);
+      const date = start.format('YYYY-MM-DD');
+      const endTime = end.format('YYYY-MM-DD') !== date ? '24:00:00' : end.format('HH:mm:ss');
+      return date >= horario.vigente_desde && (horario.vigente_hasta === null || date <= horario.vigente_hasta) &&
+        start.isoWeekday() === horario.dia_semana &&
+        start.format('HH:mm:ss') < horario.hora_fin && endTime > horario.hora_inicio;
+    });
+    if (conflict) throw new HttpError(409, 'CONFLICT', 'El cambio de horario afecta un turno reservado');
+  }
+
+  function ensureNoBlockAppointments(profesionalId: string, inicio: Date, fin: Date) {
+    if (turnos.some((turno) => turno.profesional_id === profesionalId && turno.estado === 'reservado' &&
+      turno.inicio < fin && turno.fin > inicio)) {
+      throw new HttpError(409, 'CONFLICT', 'El bloqueo afecta un turno reservado');
     }
   }
 
@@ -131,6 +158,11 @@ export function createMockAgendaRouter(state: MockState, profesionales: MockProf
     const input = parseHorarioInput(request.body, true);
     const horario = ownedHorario(id, account);
     const updated = { ...horario, ...input };
+    if (horario.activo && (!updated.activo || updated.dia_semana !== horario.dia_semana ||
+      updated.hora_inicio !== horario.hora_inicio || updated.hora_fin !== horario.hora_fin ||
+      updated.vigente_desde !== horario.vigente_desde || updated.vigente_hasta !== horario.vigente_hasta)) {
+      ensureNoScheduleAppointments(horario);
+    }
     validateHorario(updated);
     Object.assign(horario, updated, { actualizado_en: new Date() });
     response.json({ data: horario });
@@ -139,6 +171,7 @@ export function createMockAgendaRouter(state: MockState, profesionales: MockProf
   router.delete('/horarios/:id', (request, response) => {
     const account = authorizeMock(state, request, ['profesional']);
     const horario = ownedHorario(parseHorarioId(request.params.id), account);
+    ensureNoScheduleAppointments(horario);
     if (horario.activo) Object.assign(horario, { activo: false, actualizado_en: new Date() });
     response.status(204).end();
   });
@@ -174,6 +207,7 @@ export function createMockAgendaRouter(state: MockState, profesionales: MockProf
       id: randomUUID(), profesional_id: profesional.id, inicio: new Date(input.inicio), fin: new Date(input.fin),
       motivo: input.motivo ?? null, creado_en: now, actualizado_en: now,
     };
+    ensureNoBlockAppointments(profesional.id, bloqueo.inicio, bloqueo.fin);
     agenda.bloqueos.push(bloqueo);
     response.location(`/api/v1/bloqueos/${bloqueo.id}`).status(201).json({ data: bloqueo });
   });
@@ -191,6 +225,7 @@ export function createMockAgendaRouter(state: MockState, profesionales: MockProf
     const inicio = input.inicio === undefined ? bloqueo.inicio : new Date(input.inicio);
     const fin = input.fin === undefined ? bloqueo.fin : new Date(input.fin);
     if (inicio.getTime() >= fin.getTime()) throw new HttpError(400, 'VALIDATION_ERROR', 'El rango del bloqueo no es válido');
+    if (input.inicio !== undefined || input.fin !== undefined) ensureNoBlockAppointments(bloqueo.profesional_id, inicio, fin);
     Object.assign(bloqueo, { inicio, fin, motivo: input.motivo === undefined ? bloqueo.motivo : input.motivo, actualizado_en: new Date() });
     response.json({ data: bloqueo });
   });

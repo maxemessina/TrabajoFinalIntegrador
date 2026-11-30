@@ -86,7 +86,6 @@ test('horarios y bloqueos mock respetan propiedad, validaciones y cambios en mem
     assert.equal((await request(`/bloqueos/${block.id}`, 'DELETE', other)).status, 404);
     assert.equal((await request(`/bloqueos/${block.id}`, 'DELETE', professional)).status, 204);
     assert.equal((await request(`/bloqueos/${block.id}`, 'DELETE', professional)).status, 404);
-    assert.equal((await request(`/profesionales/${demo.id}/disponibilidad?desde=2030-01-01&hasta=2030-01-02`)).status, 503);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

@@ -36,6 +36,17 @@ export function createMockProfesionalesState(): MockProfesional[] {
   }];
 }
 
+export function isMockProfessionalEligible(
+  profesional: MockProfesional, state: MockState, catalogos: ReturnType<typeof createMockCatalogState>,
+) {
+  const account = state.accounts.find((item) => item.user.id === profesional.usuario_id);
+  if (!account) throw new Error('El profesional no tiene un usuario asociado');
+  return profesional.visible && account.user.estado === 'activo' &&
+    catalogos.zonas.some((zona) => zona.id === profesional.zona_id && zona.activa) &&
+    profesional.especialidad_ids.some((id) =>
+      catalogos.especialidades.some((especialidad) => especialidad.id === id && especialidad.activa));
+}
+
 export function createMockProfesionalesRouter(
   state: MockState,
   catalogos: ReturnType<typeof createMockCatalogState>,
@@ -55,9 +66,7 @@ export function createMockProfesionalesRouter(
   }
 
   function eligible(profesional: MockProfesional) {
-    return profesional.visible && accountFor(profesional).user.estado === 'activo' &&
-      catalogos.zonas.some((zona) => zona.id === profesional.zona_id && zona.activa) &&
-      activeSpecialties(profesional).length > 0;
+    return isMockProfessionalEligible(profesional, state, catalogos);
   }
 
   function validate(profesional: MockProfesional) {

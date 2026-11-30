@@ -76,8 +76,8 @@ test('perfil mock valida credenciales y permite editar solo el perfil autenticad
 });
 
 test('las rutas todavía no simuladas devuelven 503 y nunca usan persistencia', async () => {
-  const turnos = await fetch(`${base}/turnos`, { method: 'POST' });
-  assert.equal(turnos.status, 503);
+  const fichas = await fetch(`${base}/fichas`, { method: 'POST' });
+  assert.equal(fichas.status, 503);
 });
 
 test('el registro simulado crea un paciente con el contrato y permite iniciar sesión', async () => {

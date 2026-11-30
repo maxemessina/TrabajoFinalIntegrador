@@ -8,6 +8,8 @@ import {
 import type { PacienteResource } from '../services/paciente.service.ts';
 import type { MockAccount, MockState } from './auth.ts';
 import { authorizeMock } from './auth.ts';
+import type { MockProfesional } from './profesionales.ts';
+import type { MockTurno } from './turnos.ts';
 
 function resource(account: MockAccount): PacienteResource {
   const patient = account.patient;
@@ -20,12 +22,16 @@ function resource(account: MockAccount): PacienteResource {
   };
 }
 
-export function createMockPacientesRouter(state: MockState) {
+export function createMockPacientesRouter(state: MockState, profesionales: MockProfesional[], turnos: MockTurno[]) {
   const router = Router();
   const readers: CodigoRol[] = ['paciente', 'profesional', 'administrador'];
   const canRead = (actor: MockAccount, target: MockAccount) =>
     actor.user.roles.includes('administrador') ||
-    (actor.user.roles.includes('paciente') && actor === target);
+    (actor.user.roles.includes('paciente') && actor === target) ||
+    (actor.user.roles.includes('profesional') && profesionales.some((profesional) =>
+      profesional.usuario_id === actor.user.id && turnos.some((turno) =>
+        turno.profesional_id === profesional.id && turno.paciente_id === target.patient?.id &&
+        ['reservado', 'atendido', 'ausente'].includes(turno.estado))));
 
   router.get('/pacientes', (request, response) => {
     const actor = authorizeMock(state, request, readers);
@@ -104,6 +110,10 @@ export function createMockPacientesRouter(state: MockState) {
     const target = state.accounts.find((account) => account.patient?.id === id);
     if (!target) throw new HttpError(404, 'NOT_FOUND', 'Paciente no encontrado');
     if (target.user.roles.includes('paciente')) {
+      if (turnos.some((turno) => turno.paciente_id === target.patient?.id &&
+        turno.estado === 'reservado' && turno.fin.getTime() > Date.now())) {
+        throw new HttpError(409, 'CONFLICT', 'El paciente tiene turnos reservados pendientes');
+      }
       const roles = target.user.roles.filter((role) => role !== 'paciente');
       target.user = {
         ...target.user, roles,
