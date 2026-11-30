@@ -1,6 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readAuthConfig, readConfig } from '../../src/config.ts';
+import { spawnSync } from 'node:child_process';
+import { readApiMode, readAuthConfig, readConfig } from '../../src/config.ts';
+
+test('el modo mock es explícito y no admite una URL de base de datos', () => {
+  assert.equal(readApiMode({}), 'database');
+  assert.equal(readApiMode({ API_MODE: 'mock', DATABASE_URL: '' }), 'mock');
+  assert.throws(() => readApiMode({ API_MODE: 'mock', DATABASE_URL: 'postgres://example' }), /DATABASE_URL/);
+  assert.throws(() => readApiMode({ API_MODE: 'invalido' }), /API_MODE/);
+});
+
+test('el servidor rechaza mock con una base configurada antes de conectar', () => {
+  const result = spawnSync(process.execPath, ['src/server.ts'], {
+    cwd: new URL('../..', import.meta.url),
+    env: { ...process.env, API_MODE: 'mock', DATABASE_URL: 'postgres://invalid.invalid/db', NODE_ENV: 'development' },
+    encoding: 'utf8',
+    timeout: 10000,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /perfil mock requiere DATABASE_URL vacía/);
+  assert.doesNotMatch(result.stderr, /invalid\.invalid/);
+});
 
 test('la configuración local tiene valores predeterminados', () => {
   assert.deepEqual(readConfig({}), { port: 3000, corsOrigin: 'http://localhost:5173' });

@@ -11,6 +11,21 @@ import {
   intersectarIntervalos,
   calcularSegundos,
 } from '../utils/intervalos-agenda.ts';
+import type { Intervalo } from '../utils/intervalos-agenda.ts';
+
+export function calcularOcupacion(
+  franjas: Intervalo[],
+  bloqueos: Array<{ inicio: Date; fin: Date }>,
+  turnos: Array<{ inicio: Date; fin: Date }>,
+) {
+  const intervalos = (items: Array<{ inicio: Date; fin: Date }>) =>
+    items.map((item) => ({ inicio: item.inicio.getTime(), fin: item.fin.getTime() }));
+  const capacidad = restarIntervalos(franjas, intervalos(bloqueos));
+  return {
+    disponibles: calcularSegundos(capacidad),
+    ocupados: calcularSegundos(intersectarIntervalos(capacidad, intervalos(turnos))),
+  };
+}
 
 export function createMetricaService(models: ApplicationModels) {
   const {
@@ -232,37 +247,9 @@ export function createMetricaService(models: ApplicationModels) {
               transaction,
             });
 
-            const intervalosBloqueados = bloqueos.map(
-              (bloqueo) => ({
-                inicio: bloqueo.inicio.getTime(),
-                fin: bloqueo.fin.getTime(),
-              }),
-            );
-
-            const intervalosOcupados = turnos.map(
-              (turno) => ({
-                inicio: turno.inicio.getTime(),
-                fin: turno.fin.getTime(),
-              }),
-            );
-
-            const capacidadDisponible = restarIntervalos(
-              franjas,
-              intervalosBloqueados,
-            );
-
-            const capacidadOcupada = intersectarIntervalos(
-              capacidadDisponible,
-              intervalosOcupados,
-            );
-
-            segundosDisponibles += calcularSegundos(
-              capacidadDisponible,
-            );
-
-            segundosOcupados += calcularSegundos(
-              capacidadOcupada,
-            );
+            const ocupacion = calcularOcupacion(franjas, bloqueos, turnos);
+            segundosDisponibles += ocupacion.disponibles;
+            segundosOcupados += ocupacion.ocupados;
           }
 
           return {

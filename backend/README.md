@@ -1,6 +1,6 @@
 # Backend
 
-Base de la API con Node.js, TypeScript, Express y Sequelize. Incluye persistencia PostgreSQL, endpoints de autenticación y perfil propio, y un seed demo opcional; los CRUD de dominio corresponden a sus tickets.
+API con Node.js, TypeScript, Express y Sequelize. Incluye persistencia PostgreSQL, autenticación, recursos de dominio y un seed demo opcional. El perfil mock sin escrituras para el prototipo está en desarrollo en PGSI-29.
 
 ## Arquitectura inicial
 
@@ -30,7 +30,7 @@ backend/
 
 Las rutas validan las solicitudes mediante esquemas y delegan la lógica a los servicios. Los archivos de rutas utilizan el sufijo `.routes.ts`; modelos y servicios, `.ts`; esquemas, `.schema.ts`. Si una ruta necesita un controlador separado, podrá agregarse sin obligar a usarlo en todas. Las carpetas vacías contienen `.gitkeep`, no código funcional.
 
-Las migraciones serán la fuente de verdad del esquema; los modelos deberán reflejarlas, según el [DER](../docs/DER.md). No se incluyen aún funcionalidades específicas para preservar la distribución de tareas del equipo.
+Las migraciones son la fuente de verdad del esquema; los modelos deben reflejarlas, según el [DER](../docs/DER.md).
 
 ## Instalación y ejecución
 
@@ -45,17 +45,36 @@ npm run dev
 
 `npm run dev` ejecuta TypeScript con recarga automática. Para ejecutar la versión compilada, usar `npm run build` y luego `npm start`. Consultar `http://localhost:3000/api/v1/health` para verificar que responde. Para detenerlo, usar Ctrl+C.
 
-Sin `DATABASE_URL`, el servidor solo ofrece health; las rutas de autenticación responden `503 SERVICE_UNAVAILABLE`. Para habilitar autenticación, completar `DATABASE_URL` y `JWT_SECRET`, ejecutar `npm run db:migrate` desde `backend/` y luego iniciar la API. El servidor comprueba la conexión al arrancar.
+En modo `database`, sin `DATABASE_URL`, el servidor solo ofrece health; las rutas de dominio responden `503 SERVICE_UNAVAILABLE`. Esto no es el perfil mock. Para habilitar la API con persistencia, completar `DATABASE_URL` y `JWT_SECRET`, ejecutar `npm run db:migrate` desde `backend/` y luego iniciar la API. El servidor comprueba la conexión al arrancar.
+
+### Perfil mock del prototipo (parcial)
+
+En `.env` de la raíz, configurar `API_MODE=mock` y dejar `DATABASE_URL` vacía o ausente. El servidor rechaza el arranque si ambas están configuradas; no se conecta a PostgreSQL ni requiere `JWT_SECRET`. Iniciar con `npm run dev`. Para conectar el frontend, configurar `VITE_API_BASE_URL=http://localhost:3000/api/v1` en su `.env`.
+
+Por ahora funcionan registro, inicio de sesión, solicitud de recuperación, restablecimiento, consulta/edición del perfil y las rutas de usuarios, pacientes, catálogos, profesionales con sus trabajos, agenda, disponibilidad, turnos, fichas con notas y métricas. Ausentismo y ocupación se calculan sobre el estado ficticio en memoria; tráfico usa eventos ficticios fijos del 6 de enero de 2020 y no registra visitas reales. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
+
+Las cuentas registradas, el perfil, las sesiones y los tokens de recuperación se guardan solo en memoria y se pierden al reiniciar el proceso; las sesiones del mock no sirven en el modo persistente. No envía correos ni expone tokens: la solicitud de recuperación se puede simular desde la interfaz, pero allí todavía no se puede obtener un token para completar el restablecimiento. Las pruebas inyectan un servicio de correo ficticio para verificar ese flujo. Para volver al perfil de aplicación final, configurar `API_MODE=database`, `DATABASE_URL` y `JWT_SECRET` propios de ese entorno.
+
+El paciente demo tiene un perfil ficticio y los registros nuevos crean el suyo. El administrador puede listar, crear, editar y dar de baja perfiles y cuentas en memoria; también puede reactivar usuarios y gestionar sus roles. Se protege al último administrador activo y se rechazan bajas o retiros de roles que dejen turnos reservados pendientes. Los pacientes solo acceden a su perfil y los profesionales a pacientes vinculados por turnos.
+
+Los catálogos mock incluyen zonas y especialidades ficticias. Sus consultas públicas muestran solo elementos activos; el administrador puede consultar y modificar todos. El directorio incluye un profesional ficticio asociado a la cuenta profesional demo; su visibilidad pública depende del estado de su cuenta y catálogos. El administrador puede gestionar perfiles y trabajos. Los cambios se guardan en memoria y se pierden al reiniciar.
+
+El profesional demo tiene horarios de lunes a viernes de 09:00 a 13:00 y puede administrar sus horarios y bloqueos en memoria. La disponibilidad descuenta bloqueos y turnos reservados; la reserva, reprogramación y cancelación solo afectan memoria. Los cambios de agenda que afecten reservas se rechazan. El perfil mock no envía confirmaciones ni recordatorios.
+
+El paciente y el profesional demo comparten un turno atendido antiguo, una ficha y una nota ficticios para mostrar el historial sin esperar una nueva atención. Solo el profesional dueño accede a sus fichas y notas; crear una ficha requiere un turno atendido y las notas no se editan ni eliminan. Usar exclusivamente contenido ficticio.
 
 La configuración se lee del `.env` en la raíz, independientemente del directorio desde donde se inicie el proceso. Las variables del entorno tienen prioridad sobre el archivo. No compartir `.env` ni incluir datos reales.
+
+La prueba `tests/integration/mock-aislamiento.test.ts`, incluida en `npm test`, ejercita POST, PATCH, PUT y DELETE con dos instancias mock y verifica que no se llamen los métodos de consulta y autenticación de Sequelize. Junto con el rechazo de `DATABASE_URL` en modo mock, comprueba el aislamiento de estos flujos; la verificación del perfil PostgreSQL y el despliegue final corresponde a PGSI-22.
 
 | Variable | Descripción |
 | --- | --- |
 | `NODE_ENV` | `development`, `test` o `production`; por defecto `development`. |
 | `PORT` | Puerto TCP entre 1 y 65535; por defecto `3000`. |
 | `CORS_ORIGIN` | Un único origen permitido, sin ruta ni barra final. En desarrollo por defecto es `http://localhost:5173`; en producción es obligatorio configurarlo explícitamente. |
-| `DATABASE_URL` | URL PostgreSQL para migraciones, seeds y autenticación. Si falta, la API inicia en modo health-only. |
-| `JWT_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar JWT. Se exige al arrancar con `DATABASE_URL`; health-only no lo necesita. |
+| `API_MODE` | `database` por defecto o `mock` para el prototipo; mock exige `DATABASE_URL` vacía. |
+| `DATABASE_URL` | URL PostgreSQL para el modo `database`, migraciones y seeds; en modo `mock` debe estar vacía. |
+| `JWT_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar JWT. Se exige al arrancar en modo `database` con `DATABASE_URL`; el mock no lo necesita. |
 
 CORS controla qué respuestas puede leer un navegador desde otro origen; no sustituye autenticación ni autorización.
 
@@ -93,37 +112,37 @@ La primera migración crea `usuarios`, con UUID, timestamps, estado validado y e
 
 La segunda migración crea `roles` y `usuario_roles` y carga los códigos fijos `paciente`, `profesional` y `administrador`. Un usuario puede tener varios roles, sin asignaciones duplicadas; las referencias restringen el borrado físico de usuarios y roles asignados. Estos códigos son datos del sistema, no usuarios de demostración.
 
-La tercera migración crea `pacientes`: cada perfil pertenece a un usuario distinto y su fecha de nacimiento opcional no puede ser futura según la fecha de la base de datos. No permite borrar físicamente un usuario con perfil de paciente. Crear el perfil no asigna el rol ni habilita acceso; la futura lógica de registro deberá crear usuario, rol y perfil en una transacción.
+La tercera migración crea `pacientes`: cada perfil pertenece a un usuario distinto y su fecha de nacimiento opcional no puede ser futura según la fecha de la base de datos. No permite borrar físicamente un usuario con perfil de paciente. La tabla por sí sola no asigna el rol; el registro crea usuario, rol y perfil en una transacción.
 
 La cuarta migración crea los catálogos `zonas` y `especialidades`, sin cargarlos todavía. Una zona es única por provincia y nombre y una especialidad por nombre, sin distinguir mayúsculas y minúsculas, incluso con acentos, mediante ICU. Ambas están activas por defecto y pueden desactivarse. Las consultas futuras que busquen estas claves sin distinguir mayúsculas deben usar la misma expresión `lower(campo COLLATE pg_catalog."und-x-icu")`.
 
-La quinta migración crea perfiles de `profesionales`, sus asociaciones con especialidades y sus trabajos. Cada perfil requiere un usuario y una zona, matrícula única y duración positiva; los perfiles y trabajos son invisibles por defecto. El servicio futuro deberá validar la zona horaria IANA, los permisos, la vigencia del rol y las condiciones para publicar, incluida una especialidad activa. Crear un perfil no asigna el rol ni lo publica.
+La quinta migración crea perfiles de `profesionales`, sus asociaciones con especialidades y sus trabajos. Cada perfil requiere un usuario y una zona, matrícula única y duración positiva; los perfiles y trabajos son invisibles por defecto. La migración no sustituye las validaciones de publicación y permisos de los servicios.
 
-La sexta migración crea `horarios_atencion` y `bloqueos_agenda`, vinculados a profesionales. Valida día semanal, orden de horas y fechas de vigencia, e intervalos de bloqueo; los horarios están activos por defecto. La prevención de solapamientos, los permisos y la coordinación transaccional con turnos quedan para los servicios de PGSI-8 y PGSI-9; estas tablas por sí solas no calculan disponibilidad. El motivo del bloqueo es privado.
+La sexta migración crea `horarios_atencion` y `bloqueos_agenda`, vinculados a profesionales. Valida día semanal, orden de horas y fechas de vigencia, e intervalos de bloqueo; los horarios están activos por defecto. Las tablas por sí solas no calculan disponibilidad: la lógica de agenda y turnos corresponde a los servicios de PGSI-8 y PGSI-9. El motivo del bloqueo es privado.
 
-La séptima migración crea `tokens_recuperacion`, vinculada a usuarios, con hash único, vencimiento y fecha opcional de uso. La tabla no genera ni envía tokens y no valida por sí sola el vencimiento o el uso único. La futura recuperación deberá guardar solo hashes, consumir el token y cambiar la contraseña de forma atómica, y nunca exponer ni registrar tokens o hashes.
+La séptima migración crea `tokens_recuperacion`, vinculada a usuarios, con hash único, vencimiento y fecha opcional de uso. La tabla no genera ni envía tokens y no valida por sí sola el vencimiento o el uso único; estas reglas corresponden al servicio de recuperación.
 
 La octava migración crea `eventos_visita`: admite visitas anónimas y distingue visitas al inicio de visitas a un perfil profesional. Es solo el esquema; no activa la captura real ni implementa métricas. Antes de registrar visitas deben definirse consentimiento, retención y privacidad. No almacena IP, cookies ni información clínica.
 
-La novena migración crea `turnos` y la extensión `btree_gist` si no existe. Una restricción impide solapar turnos reservados del mismo profesional y permite intervalos contiguos `[inicio, fin)`; los demás estados no ocupan la franja. Esto no sustituye los servicios: PGSI-8 y PGSI-9 deberán serializar las operaciones de horarios, bloqueos y turnos por profesional, controlar permisos, disponibilidad, transiciones y versiones. Coordinar con Valentina la integración y revisión de estas reglas.
+La novena migración crea `turnos` y la extensión `btree_gist` si no existe. Una restricción impide solapar turnos reservados del mismo profesional y permite intervalos contiguos `[inicio, fin)`; los demás estados no ocupan la franja. Esto no sustituye los servicios de PGSI-8 y PGSI-9, que coordinan horarios, bloqueos y turnos y controlan permisos, disponibilidad, transiciones y versiones.
 
-La décima migración crea `notificaciones`, asociadas a un turno y su versión, con tipos y estados restringidos. La unicidad por turno, versión y tipo evita registros duplicados, pero no garantiza entrega exactamente una vez. No se programan ni envían notificaciones: el futuro servicio deberá coordinar versiones, reclamación atómica, reintentos y errores sanitizados, y definir las políticas de envío pendientes.
+La décima migración crea `notificaciones`, asociadas a un turno y su versión, con tipos y estados restringidos. La unicidad por turno, versión y tipo evita registros duplicados, pero no garantiza entrega exactamente una vez. PGSI-12 sigue en desarrollo.
 
 La undécima migración crea `fichas_clinicas`, con una ficha por paciente y profesional y referencias que restringen el borrado de ambos perfiles.
 
-La duodécima migración crea `notas_clinicas`. Sus columnas técnicas `paciente_id` y `profesional_id` permiten que claves foráneas compuestas garanticen que la ficha y el turno opcional pertenecen a la misma pareja, y restringen borrar o cambiar sus titulares mientras estén referenciados. El servicio deberá obtener esos IDs de la ficha, no del cliente. Esto no implementa acceso clínico: PGSI-10 deberá validar la relación de atención, autorizar exclusivamente al profesional dueño, exigir contenido no vacío y comprobar que el turno asociado esté atendido. Coordinar con Valentina la integración; no habilitar edición ni eliminación clínica sin auditoría y política de retención.
+La duodécima migración crea `notas_clinicas`. Sus columnas técnicas `paciente_id` y `profesional_id` permiten que claves foráneas compuestas garanticen que la ficha y el turno opcional pertenecen a la misma pareja, y restringen borrar o cambiar sus titulares mientras estén referenciados. El servicio obtiene esos IDs de la ficha, valida la relación de atención y autoriza al profesional dueño. No habilitar edición ni eliminación clínica sin auditoría y política de retención.
 
-Agregar futuras migraciones a `src/database/migrations/` y registrarlas al final de la lista en `src/database/migrator.ts`, con nombres crecientes y únicos. No modificar ni renombrar migraciones ya aplicadas: agregar otra. No usar `sequelize.sync()` para crear el esquema de la aplicación. `defineModels` inicializa los modelos y sus asociaciones para una conexión Sequelize. La API aún no usa estos modelos; las respuestas futuras nunca deben exponer `password_hash`.
+Agregar futuras migraciones a `src/database/migrations/` y registrarlas al final de la lista en `src/database/migrator.ts`, con nombres crecientes y únicos. No modificar ni renombrar migraciones ya aplicadas: agregar otra. No usar `sequelize.sync()` para crear el esquema de la aplicación. `defineModels` inicializa los modelos y sus asociaciones para una conexión Sequelize; las respuestas nunca deben exponer `password_hash`.
 
-## Autenticación
+## Autenticación con PostgreSQL
 
 PGSI-5 implementa `POST /api/v1/auth/registro`, `POST /api/v1/auth/login`, `POST /api/v1/auth/recuperacion`, `POST /api/v1/auth/restablecimiento`, `GET /api/v1/me` y `PATCH /api/v1/me`, según el contrato. El registro público crea solo el rol paciente y el perfil correspondiente dentro de una transacción; no puede autoasignarse roles profesionales o administrador. Los cuerpos rechazan campos desconocidos.
 
 Las contraseñas se guardan mediante `scrypt` con sal aleatoria; nunca se devuelven. Los JWT HS256 duran una hora, requieren `JWT_SECRET` y contienen solo el ID del usuario; cada solicitud autenticada vuelve a comprobar usuario activo y roles vigentes en PostgreSQL. Usar `Authorization: Bearer <access_token>`. Los endpoints futuros deben aplicar `requireAuth` y `requireRoles(...)`; el perfil de paciente o profesional por sí solo no concede permisos.
 
-La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens previos y consume el token y actualiza la contraseña en una transacción; vence en 30 minutos. En desarrollo se usa un correo mock que no entrega correo ni imprime email o token. En pruebas, el adaptador se inyecta para verificar el flujo. En producción no conectar un proveedor real hasta configurar PGSI-12. La recuperación no distingue cuentas existentes en su respuesta. El cierre de sesión de v1 es del lado del cliente: descartar el access token; no revoca uno ya emitido.
+La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens previos y consume el token y actualiza la contraseña en una transacción; vence en 30 minutos. Se usa un correo mock que no entrega correo ni imprime email o token. En pruebas, el adaptador se inyecta para verificar el flujo. La entrega final requiere conectar un proveedor real para recuperación, independientemente de completar las notificaciones de turnos. La recuperación no distingue cuentas existentes en su respuesta. El cierre de sesión de v1 es del lado del cliente: descartar el access token; no revoca uno ya emitido.
 
-Si `DATABASE_URL` no está configurada, las rutas de auth devuelven `503` explícito, sin simular registro o login. Con DB configurada se requiere migrar el esquema y establecer `JWT_SECRET` antes de iniciar la API.
+En modo `database`, si `DATABASE_URL` no está configurada, las rutas de auth devuelven `503` explícito, sin simular registro o login. Con DB configurada se requiere migrar el esquema y establecer `JWT_SECRET` antes de iniciar la API.
 
 ## Pacientes (PGSI-6)
 
@@ -131,9 +150,17 @@ Están implementados `GET /api/v1/pacientes`, `GET /api/v1/pacientes/:id`, `POST
 
 Solo un administrador puede dar de alta un perfil para un usuario activo existente: se crea el perfil y se asigna el rol paciente en una transacción. Si el perfil ya existe sin el rol, se reactiva la asignación y se conserva la fecha de nacimiento salvo que se envíe otra o `null`; si ya tiene el rol, se responde `409`. El paciente dueño o un administrador pueden modificar únicamente `fecha_nacimiento`, con una fecha no futura o `null`.
 
-La baja lógica solo puede realizarla un administrador: conserva el perfil y su historial, retira el rol paciente y desactiva al usuario únicamente si no quedan otros roles. Se rechaza con `409` si hay turnos reservados cuyo fin aún no pasó. El campo y filtro `activo` indican que el usuario está activo **y** mantiene el rol paciente. La futura reserva de turnos (PGSI-9) debe bloquear usuario y perfil de paciente en ese orden y comprobar ambos estado y rol en la misma transacción; la FK por sí sola no evita una reserva posterior a la baja.
+La baja lógica solo puede realizarla un administrador: conserva el perfil y su historial, retira el rol paciente y desactiva al usuario únicamente si no quedan otros roles. Se rechaza con `409` si hay turnos reservados cuyo fin aún no pasó. El campo y filtro `activo` indican que el usuario está activo **y** mantiene el rol paciente. Para coordinar la reserva con la baja, ambas bloquean usuario y perfil de paciente en ese orden; la reserva vuelve a comprobar estado y rol dentro de la transacción.
 
 Para producción, configurar una conexión cifrada y certificados verificados de acuerdo con el proveedor PostgreSQL antes de desplegar; no desactivar la verificación de certificados. La configuración de despliegue se completará en PGSI-20.
+
+## Notificaciones (PGSI-12, en desarrollo)
+
+Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio 24 horas antes. Por ahora se omite el recordatorio cuando restan 24 horas o menos; esta política es provisional. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
+
+La cola interna permite reclamar trabajos vencidos de forma atómica, recuperar reclamaciones que llevan cinco minutos sin finalizar y registrar hasta tres intentos con una espera de cinco minutos entre fallos. Solo guarda errores genéricos, sin datos del proveedor. El número de intento impide que una reclamación antigua cambie el estado de otra más reciente.
+
+Existe un consumidor invocable con un adaptador de correo inyectado: verifica la reclamación y el estado y versión del turno inmediatamente antes del envío, descarta avisos cuyo turno ya comenzó y registra el resultado sin exponer errores del proveedor. Todavía no se ejecuta automáticamente ni hay proveedor configurable conectado. Como el envío externo ocurre después de la verificación, un cambio concurrente aún podría ocurrir entre ambos; una reclamación vencida también puede haber llegado al proveedor antes de una interrupción. La clave de idempotencia se pasa al adaptador, pero solo evita duplicados si el proveedor la admite. Los fallos de envío no revierten una reserva ya confirmada. No se programa ni envía el aviso profesional mientras se define su horario y el tratamiento seguro del contenido clínico.
 
 ## Profesionales, catálogos y trabajos (PGSI-7)
 
@@ -242,7 +269,7 @@ npm run db:seed:demo
 
 La carga es transaccional y registra `demo_v1` en `schema_seeds`. Repetirla, incluso simultáneamente, no duplica ni modifica datos; si después se modifican o borran registros demo, repetirla no los restaura. Un conflicto con datos existentes revierte toda la carga y se informa. Verificar siempre `DATABASE_URL`: `NODE_ENV` por sí solo no garantiza que la base sea local. No usar este comando en producción.
 
-Incluye usuarios y roles, catálogos, perfiles, un trabajo, un horario, un bloqueo, un turno atendido, una ficha y una nota con texto ficticio. Las cuentas están inactivas y tienen un marcador que no es una contraseña ni un hash válido: **no permiten iniciar sesión**. El profesional y su trabajo no están publicados. No crea tokens, visitas ni notificaciones pendientes, y no envía mensajes. El seed no cambia el comportamiento de la API ni habilita escrituras persistentes en el prototipo.
+Incluye usuarios y roles, catálogos, perfiles, un trabajo, un horario, un bloqueo, un turno atendido, una ficha y una nota con texto ficticio. Las cuentas están inactivas y tienen un marcador que no es una contraseña ni un hash válido: **no permiten iniciar sesión**. El profesional y su trabajo no están publicados. No crea tokens, visitas ni notificaciones pendientes, y no envía mensajes. El seed escribe en PostgreSQL y no implementa el modo mock del prototipo.
 
 ## Comprobaciones
 
@@ -270,4 +297,4 @@ Estas formas coinciden con la propuesta del [contrato API v1](../docs/contrato-a
 - `GET /api/v1/health`: `200` y `{"data":{"status":"ok"}}`. Verifica que el proceso responde, no la conexión a una base de datos.
 - Rutas inexistentes y errores: `{"error":{"code":"NOT_FOUND","message":"Recurso no encontrado"}}`, con el estado HTTP correspondiente. Los errores internos no exponen detalles al cliente y se registran en el servidor.
 
-El cuerpo JSON está limitado a 100 KB. La API aún no implementa persistencia ni operaciones de negocio; el prototipo deberá conservar el modo sin escrituras persistentes.
+El cuerpo JSON está limitado a 100 KB. El perfil mock de evaluación sin escrituras persistentes está implementado parcialmente.
