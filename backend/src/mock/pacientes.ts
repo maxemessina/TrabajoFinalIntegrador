@@ -10,6 +10,7 @@ import type { MockAccount, MockState } from './auth.ts';
 import { authorizeMock } from './auth.ts';
 import type { MockProfesional } from './profesionales.ts';
 import type { MockTurno } from './turnos.ts';
+import { ensureNoMockPendingAppointments } from './turnos.ts';
 
 function resource(account: MockAccount): PacienteResource {
   const patient = account.patient;
@@ -110,10 +111,7 @@ export function createMockPacientesRouter(state: MockState, profesionales: MockP
     const target = state.accounts.find((account) => account.patient?.id === id);
     if (!target) throw new HttpError(404, 'NOT_FOUND', 'Paciente no encontrado');
     if (target.user.roles.includes('paciente')) {
-      if (turnos.some((turno) => turno.paciente_id === target.patient?.id &&
-        turno.estado === 'reservado' && turno.fin.getTime() > Date.now())) {
-        throw new HttpError(409, 'CONFLICT', 'El paciente tiene turnos reservados pendientes');
-      }
+      ensureNoMockPendingAppointments(target, ['paciente'], profesionales, turnos);
       const roles = target.user.roles.filter((role) => role !== 'paciente');
       target.user = {
         ...target.user, roles,

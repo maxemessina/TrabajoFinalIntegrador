@@ -58,6 +58,35 @@ export function createMockState() {
 
 export type MockState = ReturnType<typeof createMockState>;
 
+export function createMockPatient(userId: string, birthDate: string | null = null): MockPatient {
+  const now = new Date();
+  return {
+    id: randomUUID(), usuario_id: userId, fecha_nacimiento: birthDate,
+    creado_en: now, actualizado_en: now,
+  };
+}
+
+export function createMockAccount(
+  state: MockState, input: ReturnType<typeof parseRegistration>, roles: CodigoRol[],
+): MockAccount {
+  const email = input.email.toLowerCase();
+  if (state.accounts.some((account) => account.user.email === email)) {
+    throw new HttpError(409, 'CONFLICT', 'Ya existe una cuenta con ese email');
+  }
+  const now = new Date();
+  const user: PublicUser = {
+    id: randomUUID(), nombre: input.nombre, apellido: input.apellido, email,
+    telefono: input.telefono ?? null, estado: 'activo', roles: [...roles].sort(),
+    creado_en: now, actualizado_en: now,
+  };
+  const account: MockAccount = {
+    user, password: input.password,
+    ...(roles.includes('paciente') ? { patient: createMockPatient(user.id, input.fecha_nacimiento ?? null) } : {}),
+  };
+  state.accounts.push(account);
+  return account;
+}
+
 export function authorizeMock(state: MockState, request: Request, roles: CodigoRol[]) {
   const account = state.authenticatedAccount(request);
   if (!roles.some((role) => account.user.roles.includes(role))) {
@@ -79,21 +108,9 @@ export function createMockAuthRouter(emailService: EmailService = createMockEmai
 
   router.post('/auth/registro', (request, response) => {
     const input = parseRegistration(request.body);
-    const email = input.email.toLowerCase();
-    if (accounts.some((account) => account.user.email === email)) {
-      throw new HttpError(409, 'CONFLICT', 'Ya existe una cuenta con ese email');
-    }
-    const now = new Date();
-    const user: PublicUser = {
-      id: randomUUID(), nombre: input.nombre, apellido: input.apellido, email,
-      telefono: input.telefono ?? null, estado: 'activo', roles: ['paciente'],
-      creado_en: now, actualizado_en: now,
-    };
-    const patient: MockPatient = {
-      id: randomUUID(), usuario_id: user.id,
-      fecha_nacimiento: input.fecha_nacimiento ?? null, creado_en: now, actualizado_en: now,
-    };
-    accounts.push({ user, password: input.password, patient });
+    const account = createMockAccount(state, input, ['paciente']);
+    const { user, patient } = account;
+    if (!patient) throw new Error('El registro no creó el perfil de paciente');
     response.status(201).location(`/api/v1/pacientes/${patient.id}`).json({
       data: { usuario: user, paciente: { ...patient, nombre: user.nombre, apellido: user.apellido, activo: true } },
     });

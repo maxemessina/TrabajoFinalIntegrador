@@ -15,6 +15,7 @@ import type { MockAgendaState } from './agenda.ts';
 import type { createMockCatalogState } from './catalogos.ts';
 import { isMockProfessionalEligible } from './profesionales.ts';
 import type { MockProfesional } from './profesionales.ts';
+import type { CodigoRol } from '../models/Rol.ts';
 
 export type MockTurno = {
   id: string;
@@ -28,6 +29,21 @@ export type MockTurno = {
   creado_en: Date;
   actualizado_en: Date;
 };
+
+export function ensureNoMockPendingAppointments(
+  account: MockAccount, roles: CodigoRol[], profesionales: MockProfesional[], turnos: MockTurno[],
+) {
+  const professionalId = profesionales.find((item) => item.usuario_id === account.user.id)?.id;
+  for (const role of ['paciente', 'profesional'] as const) {
+    if (!roles.includes(role)) continue;
+    if (turnos.some((turno) => turno.estado === 'reservado' && turno.fin.getTime() > Date.now() &&
+      (role === 'paciente'
+        ? turno.paciente_id === account.patient?.id
+        : turno.profesional_id === professionalId))) {
+      throw new HttpError(409, 'CONFLICT', `El ${role} tiene turnos reservados pendientes`);
+    }
+  }
+}
 
 export const demoTurnoId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
