@@ -45,6 +45,8 @@ function isUserResponse(value: unknown): value is UserResponse {
   return isRecord(value) && isUser(value.data)
 }
 
+export type ProfileChanges = { nombre?: string; apellido?: string; telefono?: string | null }
+
 type Patient = {
   id: string
   usuario_id: string
@@ -100,6 +102,12 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
       const response = await client.request('/me', isUserResponse, { token, signal })
       return requireResponse(response).data
     },
+    async updateMe(token: string, changes: ProfileChanges, signal?: AbortSignal) {
+      const response = await client.request('/me', isUserResponse, {
+        method: 'PATCH', token, body: changes, signal,
+      })
+      return requireResponse(response).data
+    },
     async register(input: Registration) {
       const response = await client.request('/auth/registro', isRegistrationResponse, {
         method: 'POST', body: input,
@@ -121,4 +129,4 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
   }
 }
 
-export const { login, getMe, register, requestRecovery, resetPassword } = createAuthApi(api)
+export const { login, getMe, updateMe, register, requestRecovery, resetPassword } = createAuthApi(api)

@@ -7,6 +7,7 @@ export type SessionContextValue = {
   notice: string
   signIn: (email: string, password: string) => Promise<void>
   signOut: (reason?: string) => void
+  updateUser: (token: string, user: User) => void
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null)

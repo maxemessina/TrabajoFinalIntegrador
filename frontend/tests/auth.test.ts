@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createAuthApi } from '../src/api/auth.ts'
+import type { User } from '../src/api/auth.ts'
 import { ApiError, createApiClient } from '../src/api/client.ts'
-import { passwordError } from '../src/auth/validation.ts'
+import { passwordError, profileChanges } from '../src/auth/validation.ts'
 
-const user = {
+const user: User = {
   id: 'user-id', nombre: 'Ana', apellido: 'Ejemplo', email: 'ana@example.com',
   telefono: null, estado: 'activo', roles: ['paciente'],
   creado_en: '2026-11-23T12:00:00Z', actualizado_en: '2026-11-23T12:00:00Z',
@@ -27,6 +28,29 @@ test('login y perfil conservan las respuestas y autorización del contrato', asy
   }))
   assert.equal((await auth.login('ana@example.com', 'ejemplo-ficticio')).access_token, 'token-ficticio')
   assert.deepEqual(await auth.getMe('token-ficticio'), user)
+})
+
+test('edición de perfil envía PATCH autenticado y valida la respuesta', async () => {
+  const updated = { ...user, nombre: 'Anita', telefono: null }
+  const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async (url, init) => {
+    assert.equal(url, 'https://mock.example/api/v1/me')
+    assert.equal(init?.method, 'PATCH')
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer token-ficticio')
+    assert.deepEqual(JSON.parse(String(init?.body)), { nombre: 'Anita', telefono: null })
+    return Response.json({ data: updated })
+  }))
+  assert.deepEqual(await auth.updateMe('token-ficticio', { nombre: 'Anita', telefono: null }), updated)
+  const invalid = createAuthApi(createApiClient('https://mock.example/api/v1', async () =>
+    Response.json({ data: { nombre: 'Anita' } })))
+  await assert.rejects(invalid.updateMe('token-ficticio', { nombre: 'Anita' }), (error) =>
+    error instanceof ApiError && error.code === 'INVALID_RESPONSE')
+})
+
+test('cambios de perfil solo incluyen campos modificados y borran teléfono con null', () => {
+  const initial = { ...user, telefono: '12345' }
+  assert.deepEqual(profileChanges(initial, { nombre: ' Ana ', apellido: 'Ejemplo', telefono: ' 12345 ' }), {})
+  assert.deepEqual(profileChanges(initial, { nombre: 'Ana', apellido: 'Ejemplo', telefono: ' ' }), { telefono: null })
+  assert.deepEqual(profileChanges(user, { nombre: 'Anita', apellido: 'Ejemplo', telefono: '' }), { nombre: 'Anita' })
 })
 
 test('registro envía los campos del contrato y valida usuario y paciente', async () => {

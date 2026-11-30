@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { login } from '../api/auth'
+import type { User } from '../api/auth'
 import { SessionContext } from './session-context'
 import type { Session } from './session-context'
 
@@ -40,5 +41,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNotice(reason)
   }, [])
 
-  return <SessionContext.Provider value={{ session, notice, signIn, signOut }}>{children}</SessionContext.Provider>
+  const updateUser = useCallback((token: string, user: User) => {
+    setSession((current) => current && current.token === token ? { ...current, user } : current)
+  }, [])
+
+  return <SessionContext.Provider value={{ session, notice, signIn, signOut, updateUser }}>{children}</SessionContext.Provider>
 }
