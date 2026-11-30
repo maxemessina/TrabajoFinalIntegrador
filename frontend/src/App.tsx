@@ -94,7 +94,7 @@ function Prototype() {
       <p className="eyebrow">Estado del proyecto</p>
       <h1>Sobre el prototipo</h1>
       <p>La entrega prevista es una aplicación navegable conectada a una API con datos ficticios, sin escrituras en PostgreSQL.</p>
-      <p>Los flujos de identidad y la gestión de pacientes pueden utilizar la API mock configurada. La exportación de pacientes y los módulos de profesionales y turnos siguen en desarrollo.</p>
+      <p>Los flujos de identidad y la gestión y exportación de pacientes pueden utilizar la API mock configurada. Los módulos de profesionales y turnos siguen en desarrollo.</p>
       <Link to="/">Volver al inicio</Link>
     </section>
   )

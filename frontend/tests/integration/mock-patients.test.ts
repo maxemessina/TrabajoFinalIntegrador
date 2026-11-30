@@ -6,6 +6,7 @@ import { createApiClient, ApiError } from '../../src/api/client.ts'
 import { createAuthApi } from '../../src/api/auth.ts'
 import { createPatientsApi } from '../../src/api/patients.ts'
 import { createUsersApi } from '../../src/api/users.ts'
+import { collectPatientsForExport } from '../../src/patients/export-patients.ts'
 import type { PatientListQuery } from '../../src/api/patients.ts'
 
 let server: Server
@@ -116,4 +117,29 @@ test('alta para usuario existente y reactivación conservan la fecha omitida', a
   assert.equal(restored.id, created.id)
   assert.equal(restored.fecha_nacimiento, '1980-03-04')
   assert.equal(restored.activo, true)
+})
+
+test('exportación recorre todas las páginas filtradas y conserva el alcance de la identidad', async () => {
+  const client = createApiClient(base)
+  const auth = createAuthApi(client)
+  const patients = createPatientsApi(client)
+  await Promise.all(Array.from({ length: 103 }, (_, index) => auth.register({
+    nombre: `Exportable ${String(index).padStart(3, '0')}`,
+    apellido: 'Prueba', email: `export${index}@ejemplo.invalid`, password: 'ClaveFicticia1',
+  })))
+  const admin = await auth.login('admin@ejemplo.invalid', 'Demo123456')
+  const filtered = { ...query, q: 'Exportable', activo: 'true' as const, sortBy: 'nombre' as const, order: 'desc' as const, page: 2 }
+  const visible = await patients.list(admin.access_token, filtered)
+  assert.equal(visible.meta.total, 103)
+  const exported = await collectPatientsForExport(patients, admin.access_token, filtered, visible.meta.total)
+  assert.equal(exported.length, 103)
+  assert.equal(exported[0]?.nombre, 'Exportable 102')
+  assert.equal(exported[102]?.nombre, 'Exportable 000')
+  assert.equal(new Set(exported.map((patient) => patient.id)).size, 103)
+  await assert.rejects(collectPatientsForExport(patients, admin.access_token, filtered, 102), (error) =>
+    error instanceof ApiError && error.code === 'EXPORT_RESULTS_CHANGED')
+  const patient = await auth.login('export0@ejemplo.invalid', 'ClaveFicticia1')
+  const own = await collectPatientsForExport(patients, patient.access_token, filtered, 1)
+  assert.equal(own.length, 1)
+  assert.equal(own[0]?.usuario_id, patient.usuario.id)
 })

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { patientsApi } from '../api/patients'
 import type { PatientListQuery } from '../api/patients'
 import { ApiError } from '../api/client'
 import { useSession } from '../auth/session-context'
+import { buildPatientWorkbook, collectPatientsForExport } from './export-patients'
 
 type ListResult = Awaited<ReturnType<typeof patientsApi.list>>
 type ListState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; result: ListResult }
@@ -20,7 +21,13 @@ export function PatientList() {
   const [order, setOrder] = useState<PatientListQuery['order']>('asc')
   const [state, setState] = useState<ListState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const [exportMessage, setExportMessage] = useState('')
+  const exportRequest = useRef<AbortController | null>(null)
   const token = session?.token
+
+  useEffect(() => () => exportRequest.current?.abort(), [token])
 
   useEffect(() => {
     if (!token) return
@@ -43,13 +50,56 @@ export function PatientList() {
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (exportRequest.current) return
+    setExportError('')
+    setExportMessage('')
     setState({ status: 'loading' })
     setQuery({ ...query, q: search.trim(), activo: active, sortBy, order, page: 1 })
   }
 
   function changePage(page: number) {
+    if (exportRequest.current) return
+    setExportError('')
+    setExportMessage('')
     setState({ status: 'loading' })
     setQuery({ ...query, page })
+  }
+
+  async function exportPatients() {
+    if (!token || state.status !== 'ready' || exportRequest.current) return
+    const controller = new AbortController()
+    exportRequest.current = controller
+    setExporting(true)
+    setExportError('')
+    setExportMessage('')
+    try {
+      const patients = await collectPatientsForExport(patientsApi, token, query, state.result.meta.total, controller.signal)
+      if (controller.signal.aborted) return
+      const blob = await buildPatientWorkbook(patients, query)
+      if (controller.signal.aborted) return
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'pacientes.xlsx'
+      document.body.appendChild(link)
+      try {
+        link.click()
+      } finally {
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      }
+      setExportMessage(`Se inició la descarga de ${patients.length} pacientes.`)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof ApiError && error.status === 401) {
+        signOut('La sesión no es válida o venció. Iniciá sesión nuevamente.')
+      } else {
+        setExportError(error instanceof ApiError ? error.message : 'No se pudo generar el archivo. Intentá nuevamente.')
+      }
+    } finally {
+      if (!controller.signal.aborted) setExporting(false)
+      if (exportRequest.current === controller) exportRequest.current = null
+    }
   }
 
   return (
@@ -82,7 +132,7 @@ export function PatientList() {
         }}>
           <option value="asc">Ascendente</option><option value="desc">Descendente</option>
         </select>
-        <button className="button" type="submit">Aplicar filtros</button>
+        <button className="button" type="submit" disabled={exporting}>Aplicar filtros</button>
       </form>
       {state.status === 'loading' && <p role="status">Cargando pacientes…</p>}
       {state.status === 'error' && (
@@ -94,6 +144,12 @@ export function PatientList() {
       {state.status === 'ready' && (
         <div>
           <p role="status">Total de pacientes: {state.result.meta.total}</p>
+          <p>La exportación incluye todos los resultados con los filtros aplicados, no solo esta página.</p>
+          <button type="button" className="button" disabled={exporting} onClick={exportPatients}>
+            {exporting ? 'Generando archivo…' : 'Exportar XLSX'}
+          </button>
+          {exportError && <p className="error" role="alert">{exportError}</p>}
+          {exportMessage && <p role="status">{exportMessage}</p>}
           {state.result.data.length === 0 ? <p>No hay pacientes para mostrar en esta página.</p> : (
             <ul className="patient-list">
               {state.result.data.map((patient) => (
@@ -106,9 +162,9 @@ export function PatientList() {
             </ul>
           )}
           <div className="pagination" aria-label="Paginación de pacientes">
-            <button type="button" disabled={query.page <= 1} onClick={() => changePage(query.page - 1)}>Anterior</button>
+            <button type="button" disabled={exporting || query.page <= 1} onClick={() => changePage(query.page - 1)}>Anterior</button>
             <span>{state.result.meta.totalPages ? `Página ${state.result.meta.page} de ${state.result.meta.totalPages}` : 'Sin páginas de resultados'}</span>
-            <button type="button" disabled={query.page >= state.result.meta.totalPages} onClick={() => changePage(query.page + 1)}>Siguiente</button>
+            <button type="button" disabled={exporting || query.page >= state.result.meta.totalPages} onClick={() => changePage(query.page + 1)}>Siguiente</button>
           </div>
         </div>
       )}
