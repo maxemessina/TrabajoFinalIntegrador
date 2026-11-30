@@ -1,15 +1,8 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
-  obtenerProfesional,
-  obtenerZonas,
-  obtenerEspecialidades
-} from '../api/profesionales'
-import type {
-  Profesional,
-  Catalogo
-} from '../api/profesionales'
+import { obtenerProfesional, obtenerZonas, obtenerEspecialidades} from '../api/profesionales'
+import type { Profesional, Catalogo} from '../api/profesionales'
 
 export function PerfilProfesional() {
   const { id } = useParams<{ id: string }>()

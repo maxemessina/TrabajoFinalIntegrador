@@ -1,16 +1,8 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-    obtenerProfesionales,
-    obtenerZonas,
-    obtenerEspecialidades
-} from '../api/profesionales'
-import type {
-    Profesional,
-    Catalogo,
-    Paginacion
-} from '../api/profesionales'
+import { obtenerProfesionales, obtenerZonas, obtenerEspecialidades} from '../api/profesionales'
+import type { Profesional, Catalogo, Paginacion} from '../api/profesionales'
 import { exportarProfesionales } from './exportarProfesionales'
 
 export function Directorio() {

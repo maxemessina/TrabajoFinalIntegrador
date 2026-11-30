@@ -1,10 +1,6 @@
 
 import { obtenerProfesionales } from '../api/profesionales'
-import type {
-    Profesional,
-    Catalogo,
-    FiltrosProfesionales
-} from '../api/profesionales'
+import type { Profesional, Catalogo, FiltrosProfesionales} from '../api/profesionales'
 
 export async function exportarProfesionales(
     filtros: FiltrosProfesionales,
