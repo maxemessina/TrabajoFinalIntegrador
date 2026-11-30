@@ -5,6 +5,7 @@ import { Recovery, ResetPassword } from './auth/Recovery'
 import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
 import { getPendingAreas } from './navigation/pending-areas'
+import { PatientList } from './patients/PatientList'
 
 function Layout() {
   const { session, signOut } = useSession()
@@ -54,6 +55,8 @@ function Home() {
             <p>Hola, {session.user.nombre}. Estos accesos corresponden a tu sesión.</p>
             <ul className="quick-links">
               <li><Link to="/perfil">Mi perfil</Link></li>
+              {session.user.roles.some((role) => ['paciente', 'profesional', 'administrador'].includes(role)) &&
+                <li><Link to="/pacientes">Listado de pacientes</Link></li>}
               <li><Link to="/prototipo">Estado del prototipo</Link></li>
             </ul>
           </>
@@ -89,7 +92,7 @@ function Prototype() {
       <p className="eyebrow">Estado del proyecto</p>
       <h1>Sobre el prototipo</h1>
       <p>La entrega prevista es una aplicación navegable conectada a una API con datos ficticios, sin escrituras en PostgreSQL.</p>
-      <p>Los flujos de identidad pueden utilizar la API mock configurada. Los módulos de pacientes, profesionales y turnos siguen pendientes de integración.</p>
+      <p>Los flujos de identidad y el listado de pacientes pueden utilizar la API mock configurada. El resto del módulo de pacientes y los módulos de profesionales y turnos siguen en desarrollo.</p>
       <Link to="/">Volver al inicio</Link>
     </section>
   )
@@ -122,6 +125,7 @@ export default function App() {
         <Route path="restablecer" element={<ResetPassword />} />
         <Route element={<ProtectedRoute />}>
           <Route path="perfil" element={<Profile />} />
+          <Route path="pacientes" element={<PatientList />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

@@ -1,4 +1,6 @@
 import { api, ApiError, createApiClient, isRecord } from './client.ts'
+import { isPatient } from './patients.ts'
+import type { Patient } from './patients.ts'
 
 export type Role = 'paciente' | 'profesional' | 'administrador'
 
@@ -47,17 +49,6 @@ function isUserResponse(value: unknown): value is UserResponse {
 
 export type ProfileChanges = { nombre?: string; apellido?: string; telefono?: string | null }
 
-type Patient = {
-  id: string
-  usuario_id: string
-  nombre: string
-  apellido: string
-  fecha_nacimiento: string | null
-  activo: boolean
-  creado_en: string
-  actualizado_en: string
-}
-
 type Registration = {
   nombre: string
   apellido: string
@@ -70,13 +61,7 @@ type Registration = {
 type RegistrationResponse = { data: { usuario: User; paciente: Patient } }
 function isRegistrationResponse(value: unknown): value is RegistrationResponse {
   if (!isRecord(value) || !isRecord(value.data) || !isUser(value.data.usuario)) return false
-  const patient = value.data.paciente
-  return isRecord(patient) &&
-    typeof patient.id === 'string' && typeof patient.usuario_id === 'string' &&
-    typeof patient.nombre === 'string' && typeof patient.apellido === 'string' &&
-    (typeof patient.fecha_nacimiento === 'string' || patient.fecha_nacimiento === null) &&
-    typeof patient.activo === 'boolean' &&
-    typeof patient.creado_en === 'string' && typeof patient.actualizado_en === 'string'
+  return isPatient(value.data.paciente)
 }
 
 type MessageResponse = { data: { message: string } }

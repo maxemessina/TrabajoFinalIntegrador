@@ -11,7 +11,7 @@ test('visitante solo ve el área pública pendiente', () => {
 test('administrador no hereda agenda clínica ni turnos propios', () => {
   const areas = titles(['administrador'])
   assert.ok(areas.includes('Administración y reportes'))
-  assert.ok(areas.includes('Pacientes'))
+  assert.ok(areas.includes('Gestión de pacientes'))
   assert.ok(!areas.includes('Mis turnos'))
   assert.ok(!areas.includes('Agenda e historial'))
 })
