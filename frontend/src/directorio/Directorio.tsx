@@ -238,9 +238,11 @@ export function Directorio() {
                                 !!errorCatalogos
                             }
                         >
-                            {exportando ? 'Exportando...' : 'Exportar PDF'}
+                            {exportando ? 'Preparando...' : 'Imprimir / Guardar PDF'}
                         </button>
                     </div>
+
+                    <p>Para guardar el archivo, elegí «Guardar como PDF» en el diálogo de impresión. Permití ventanas emergentes para este sitio.</p>
 
                     {errorExportacion && (
                         <p role="alert">{errorExportacion}</p>

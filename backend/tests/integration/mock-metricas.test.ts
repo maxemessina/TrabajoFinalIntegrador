@@ -49,10 +49,19 @@ test('métricas mock usan el estado compartido, protegen el acceso y filtran el 
     assert.deepEqual(await metric('ocupacion', period), {
       ...common, segundos_disponibles: 14400, segundos_ocupados: 1800, tasa: 0.125, metodologia: 'agenda_actual',
     });
-    assert.deepEqual(await metric('trafico', period), { ...common, visita_inicio: 1, visita_perfil: 1 });
-    assert.deepEqual(await metric('trafico', `${period}&profesional_id=${id.toUpperCase()}`), {
-      ...common, profesional_id: id, visita_inicio: 0, visita_perfil: 1,
+    assert.deepEqual(await metric('trafico', period), { ...common, visita_inicio: 0, visita_perfil: 0 });
+    const now = moment.tz('America/Argentina/Buenos_Aires');
+    const currentFrom = now.clone().startOf('month').toISOString();
+    const currentUntil = now.clone().add(1, 'day').startOf('day').toISOString();
+    const current = `desde=${encodeURIComponent(currentFrom)}&hasta=${encodeURIComponent(currentUntil)}`;
+    const currentPeriod = { desde: currentFrom, hasta: currentUntil, profesional_id: null };
+    assert.deepEqual(await metric('trafico', current), { ...currentPeriod, visita_inicio: 1, visita_perfil: 1 });
+    assert.deepEqual(await metric('trafico', `${current}&profesional_id=${id.toUpperCase()}`), {
+      ...currentPeriod, profesional_id: id, visita_inicio: 0, visita_perfil: 1,
     });
+    const tomorrow = `desde=${encodeURIComponent(currentUntil)}&hasta=${encodeURIComponent(now.clone().add(2, 'days').startOf('day').toISOString())}`;
+    assert.equal((await metric('trafico', tomorrow)).visita_inicio, 0);
+    assert.equal((await metric('trafico', tomorrow)).visita_perfil, 0);
     const short = 'desde=2020-01-06T11:00:00Z&hasta=2020-01-06T12:00:00Z';
     assert.equal((await metric('ausentismo', short)).tasa, null);
     assert.equal((await metric('ocupacion', short)).tasa, null);

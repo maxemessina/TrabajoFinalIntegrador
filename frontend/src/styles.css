@@ -540,6 +540,8 @@ dd { margin-left: 0; }
 .dashboard-exportacion {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 12px;
     margin: 20px 0;
 }

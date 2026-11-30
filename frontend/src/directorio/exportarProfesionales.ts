@@ -79,6 +79,15 @@ export async function exportarProfesionales(
             tr {
                 break-inside: avoid;
             }
+
+            .perfil-detalle {
+                margin-top: 20px;
+                overflow-wrap: anywhere;
+            }
+
+            .perfil-detalle p, .perfil-detalle li {
+                white-space: pre-wrap;
+            }
         `
 
         documento.head.appendChild(estilo)
@@ -131,7 +140,43 @@ export async function exportarProfesionales(
             })
         })
 
-        documento.body.append(titulo, fecha, total, tabla)
+        const detalles = documento.createElement('section')
+        const tituloDetalles = documento.createElement('h2')
+        tituloDetalles.textContent = 'Información pública de los profesionales'
+        detalles.appendChild(tituloDetalles)
+
+        profesionales.forEach(p => {
+            const perfil = documento.createElement('article')
+            perfil.className = 'perfil-detalle'
+            const nombre = documento.createElement('h3')
+            nombre.textContent = `${p.nombre} ${p.apellido}`
+            const descripcion = documento.createElement('p')
+            descripcion.textContent = `Descripción: ${p.descripcion || 'No informada'}`
+            const contacto = documento.createElement('p')
+            contacto.textContent = `Contacto público: ${p.contacto_publico || 'No informado'}`
+            const tituloTrabajos = documento.createElement('h4')
+            tituloTrabajos.textContent = 'Trabajos publicados'
+            perfil.append(nombre, descripcion, contacto, tituloTrabajos)
+
+            if (p.trabajos.length === 0) {
+                const vacio = documento.createElement('p')
+                vacio.textContent = 'Sin trabajos publicados.'
+                perfil.appendChild(vacio)
+            } else {
+                const lista = documento.createElement('ul')
+                p.trabajos.forEach(trabajo => {
+                    const item = documento.createElement('li')
+                    item.textContent = trabajo.descripcion
+                        ? `${trabajo.titulo}: ${trabajo.descripcion}`
+                        : trabajo.titulo
+                    lista.appendChild(item)
+                })
+                perfil.appendChild(lista)
+            }
+            detalles.appendChild(perfil)
+        })
+
+        documento.body.append(titulo, fecha, total, tabla, detalles)
 
         ventana.focus()
         ventana.print()
