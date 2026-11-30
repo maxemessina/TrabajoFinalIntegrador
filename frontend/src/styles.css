@@ -207,3 +207,26 @@ dd { margin-left: 0; }
     padding: 16px;
   }
 }
+
+.directorio-resultados {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.directorio-resultados button {
+    background: #095b6d;
+    color: white;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.directorio-resultados button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}

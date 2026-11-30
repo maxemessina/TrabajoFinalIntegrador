@@ -11,6 +11,7 @@ import type {
     Catalogo,
     Paginacion
 } from '../api/profesionales'
+import { exportarProfesionales } from './exportarProfesionales'
 
 export function Directorio() {
     const [profesionales, setProfesionales] = useState<Profesional[]>([])
@@ -33,6 +34,8 @@ export function Directorio() {
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState('')
     const [errorCatalogos, setErrorCatalogos] = useState('')
+    const [exportando, setExportando] = useState(false)
+    const [errorExportacion, setErrorExportacion] = useState('')
 
     useEffect(() => {
         const controller = new AbortController()
@@ -97,6 +100,7 @@ export function Directorio() {
     function prepararConsulta() {
         setCargando(true)
         setError('')
+        setErrorExportacion('')
     }
 
     function limpiarFiltros() {
@@ -111,11 +115,36 @@ export function Directorio() {
         setPagina(1)
     }
 
+    async function exportarPDF() {
+        setExportando(true)
+        setErrorExportacion('')
+
+        try {
+            await exportarProfesionales({
+                q: busqueda.trim(),
+                zona_id: zona,
+                especialidad_id: especialidad,
+                sortBy: 'apellido',
+                order: orden
+            }, zonas, especialidades)
+        } catch (error) {
+            setErrorExportacion(
+                error instanceof Error
+                    ? error.message
+                    : 'No se pudo exportar el listado.'
+            )
+        } finally {
+            setExportando(false)
+        }
+    }
+
     return (
         <section className="content">
             <h1>Directorio de profesionales</h1>
 
-            <p>Encontrá profesionales de la salud según tu ubicación y especialidad.</p>
+            <p>
+                Encontrá profesionales de la salud según tu ubicación y especialidad.
+            </p>
 
             <div className="directorio-filtros">
                 <label>
@@ -192,13 +221,37 @@ export function Directorio() {
                 </button>
             </div>
 
-            {errorCatalogos && <p role="alert">{errorCatalogos}</p>}
-            {cargando && <p role="status">Cargando profesionales...</p>}
+            {errorCatalogos && (
+                <p role="alert">{errorCatalogos}</p>
+            )}
+
+            {cargando && (
+                <p role="status">Cargando profesionales...</p>
+            )}
+
             {error && <p role="alert">{error}</p>}
 
             {!cargando && !error && (
                 <>
-                    <p>Profesionales encontrados: {meta.total}</p>
+                    <div className="directorio-resultados">
+                        <p>Profesionales encontrados: {meta.total}</p>
+
+                        <button
+                            type="button"
+                            onClick={exportarPDF}
+                            disabled={
+                                exportando ||
+                                meta.total === 0 ||
+                                !!errorCatalogos
+                            }
+                        >
+                            {exportando ? 'Exportando...' : 'Exportar PDF'}
+                        </button>
+                    </div>
+
+                    {errorExportacion && (
+                        <p role="alert">{errorExportacion}</p>
+                    )}
 
                     {profesionales.length === 0 && (
                         <p>No se encontraron profesionales.</p>
@@ -243,6 +296,7 @@ export function Directorio() {
                     {meta.totalPages > 0 && (
                         <div className="directorio-paginacion">
                             <button
+                                type="button"
                                 disabled={pagina <= 1}
                                 aria-label="Página anterior"
                                 onClick={() => {
@@ -256,6 +310,7 @@ export function Directorio() {
                             <span>Página {pagina} de {meta.totalPages}</span>
 
                             <button
+                                type="button"
                                 disabled={pagina >= meta.totalPages}
                                 aria-label="Página siguiente"
                                 onClick={() => {
