@@ -7,7 +7,6 @@ import {
 } from '../schemas/auth.schema.ts';
 import type { PublicUser } from '../services/auth.service.ts';
 import { accessTokenLifetimeSeconds } from '../services/access-token.service.ts';
-import { createMockEmailService } from '../services/email.service.ts';
 import type { EmailService } from '../services/email.service.ts';
 import type { CodigoRol } from '../models/Rol.ts';
 
@@ -19,6 +18,7 @@ export type MockPatient = {
   actualizado_en: Date;
 };
 export type MockAccount = { user: PublicUser; password: string; patient?: MockPatient };
+type MockRecoveryDelivery = { token: string; expiresAt: Date };
 
 export function createMockState() {
   const now = new Date();
@@ -53,7 +53,8 @@ export function createMockState() {
     }
     return session.account;
   }
-  return { accounts, sessions, authenticatedAccount };
+  const recoveryMailbox = new Map<string, MockRecoveryDelivery>();
+  return { accounts, sessions, recoveryMailbox, authenticatedAccount };
 }
 
 export type MockState = ReturnType<typeof createMockState>;
@@ -95,15 +96,24 @@ export function authorizeMock(state: MockState, request: Request, roles: CodigoR
   return account;
 }
 
-export function createMockAuthRouter(emailService: EmailService = createMockEmailService(), state: MockState = createMockState()) {
+export function createMockAuthRouter(emailService?: EmailService, state: MockState = createMockState()) {
   const router = Router();
   const { accounts, sessions, authenticatedAccount } = state;
   const recoveryTokens = new Map<string, { account: MockAccount; expiresAt: number }>();
+  const recoveryEmailService: EmailService = emailService ?? {
+    sendPasswordReset: async ({ recipient, token, expiresAt }) => {
+      const email = recipient.toLowerCase();
+      if (email.endsWith('@ejemplo.invalid')) {
+        state.recoveryMailbox.set(email, { token, expiresAt });
+      }
+    },
+  };
 
   function invalidateRecoveryTokens(account: MockAccount) {
     for (const [token, recovery] of recoveryTokens) {
       if (recovery.account === account) recoveryTokens.delete(token);
     }
+    state.recoveryMailbox.delete(account.user.email);
   }
 
   router.post('/auth/registro', (request, response) => {
@@ -136,11 +146,26 @@ export function createMockAuthRouter(emailService: EmailService = createMockEmai
       const token = randomBytes(32).toString('base64url');
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
       recoveryTokens.set(token, { account, expiresAt: expiresAt.getTime() });
-      await emailService.sendPasswordReset({ recipient: account.user.email, token, expiresAt });
+      await recoveryEmailService.sendPasswordReset({ recipient: account.user.email, token, expiresAt });
     }
     response.status(202).json({
       data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
     });
+  });
+
+  router.get('/mock/buzon/recuperacion', (request, response) => {
+    const { email: rawEmail } = parseRecoveryRequest(request.query);
+    const email = rawEmail.toLowerCase();
+    if (!email.endsWith('@ejemplo.invalid')) {
+      throw new HttpError(404, 'NOT_FOUND', 'No hay un correo de recuperación simulado pendiente');
+    }
+    const delivery = state.recoveryMailbox.get(email);
+    const account = accounts.find((item) => item.user.email === email && item.user.estado === 'activo');
+    if (!delivery || !account || delivery.expiresAt.getTime() <= Date.now()) {
+      state.recoveryMailbox.delete(email);
+      throw new HttpError(404, 'NOT_FOUND', 'No hay un correo de recuperación simulado pendiente');
+    }
+    response.json({ data: { token: delivery.token, expires_at: delivery.expiresAt.toISOString() } });
   });
 
   router.post('/auth/restablecimiento', (request, response) => {

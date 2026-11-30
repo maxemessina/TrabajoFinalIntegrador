@@ -1,15 +1,21 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { requestRecovery, resetPassword } from '../api/auth'
+import { Link, useLocation } from 'react-router-dom'
+import { getMockRecoveryEmail, requestRecovery, resetPassword } from '../api/auth'
+import { isRecord } from '../api/client'
 import { FormError } from './form-errors'
 import { passwordError } from './validation'
+
+const isMockMode = import.meta.env.VITE_API_MODE === 'mock'
 
 export function Recovery() {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const [mockToken, setMockToken] = useState('')
+  const [mailboxLoading, setMailboxLoading] = useState(false)
+  const [mailboxError, setMailboxError] = useState<unknown>(null)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -24,10 +30,23 @@ export function Recovery() {
     }
   }
 
+  async function handleOpenMockMailbox() {
+    setMailboxError(null)
+    setMailboxLoading(true)
+    try {
+      const delivery = await getMockRecoveryEmail(email)
+      setMockToken(delivery.token)
+    } catch (reason) {
+      setMailboxError(reason)
+    } finally {
+      setMailboxLoading(false)
+    }
+  }
+
   return (
     <section className="content">
       <h1>Recuperar contraseña</h1>
-      <p>Ingresá tu correo para solicitar instrucciones. En el prototipo la solicitud es simulada: el mock no envía correos ni entrega un token para restablecer la contraseña.</p>
+      <p>Ingresá tu correo para solicitar instrucciones. La respuesta no confirma si la cuenta existe.</p>
       {message ? <p role="status">{message}</p> : (
         <form className="form" onSubmit={handleSubmit}>
           <label htmlFor="recuperacion-email">Correo electrónico</label>
@@ -36,6 +55,18 @@ export function Recovery() {
           <button className="button" type="submit" disabled={loading}>{loading ? 'Enviando…' : 'Solicitar recuperación'}</button>
         </form>
       )}
+      {message && isMockMode && (
+        <div>
+          <p>En el prototipo, las instrucciones ficticias están disponibles para cuentas @ejemplo.invalid.</p>
+          <button className="button" type="button" onClick={handleOpenMockMailbox} disabled={mailboxLoading}>
+            {mailboxLoading ? 'Consultando…' : 'Consultar buzón simulado'}
+          </button>
+          <FormError error={mailboxError} />
+          {mockToken && (
+            <p><Link to="/restablecer" state={{ recoveryToken: mockToken }}>Abrir instrucciones de restablecimiento</Link></p>
+          )}
+        </div>
+      )}
       <p><Link to="/restablecer">Ya tengo un token de recuperación</Link></p>
       <Link to="/login">Volver a iniciar sesión</Link>
     </section>
@@ -43,7 +74,12 @@ export function Recovery() {
 }
 
 export function ResetPassword() {
-  const [token, setToken] = useState('')
+  const location = useLocation()
+  const [token, setToken] = useState(() => {
+    const state = location.state
+    return isRecord(state) && typeof state.recoveryToken === 'string' &&
+      /^[A-Za-z0-9_-]{43}$/.test(state.recoveryToken) ? state.recoveryToken : ''
+  })
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [message, setMessage] = useState('')

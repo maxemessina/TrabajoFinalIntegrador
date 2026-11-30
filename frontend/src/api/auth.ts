@@ -85,6 +85,14 @@ function isMessageResponse(value: unknown): value is MessageResponse {
     typeof value.data.message === 'string' && value.data.message.trim().length > 0
 }
 
+type MockRecoveryEmailResponse = { data: { token: string; expires_at: string } }
+function isMockRecoveryEmailResponse(value: unknown): value is MockRecoveryEmailResponse {
+  if (!isRecord(value) || !isRecord(value.data)) return false
+  const { token, expires_at: expiresAt } = value.data
+  return typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token) &&
+    typeof expiresAt === 'string' && Number.isFinite(Date.parse(expiresAt))
+}
+
 function requireResponse<T>(response: T | null): T {
   if (response === null) throw new ApiError('La API devolvió una respuesta inválida.', 'INVALID_RESPONSE', 204)
   return response
@@ -120,6 +128,13 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
       })
       return requireResponse(response).data.message
     },
+    async getMockRecoveryEmail(email: string) {
+      const response = await client.request(
+        `/mock/buzon/recuperacion?email=${encodeURIComponent(email)}`,
+        isMockRecoveryEmailResponse,
+      )
+      return requireResponse(response).data
+    },
     async resetPassword(token: string, password: string) {
       const response = await client.request('/auth/restablecimiento', isMessageResponse, {
         method: 'POST', body: { token, password },
@@ -129,4 +144,6 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
   }
 }
 
-export const { login, getMe, updateMe, register, requestRecovery, resetPassword } = createAuthApi(api)
+export const {
+  login, getMe, updateMe, register, requestRecovery, getMockRecoveryEmail, resetPassword,
+} = createAuthApi(api)
