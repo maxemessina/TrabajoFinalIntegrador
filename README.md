@@ -39,7 +39,21 @@ El repositorio es público: utilizar únicamente datos ficticios y no versionar 
    Copy-Item sample.env .env
    ```
 
-   No subir `.env` ni credenciales al repositorio. Seguir las instrucciones del [backend](backend/README.md) y del [frontend](frontend/README.md) para instalarlos, iniciarlos y ejecutar sus comprobaciones. No se necesita iniciar el backend para navegar la base del frontend.
+   No subir `.env` ni credenciales al repositorio. Seguir las instrucciones del [backend](backend/README.md) y del [frontend](frontend/README.md) para instalarlos, iniciarlos y ejecutar sus comprobaciones. Para probar los flujos con datos ficticios es necesario iniciar ambos servicios con la configuración mock.
+
+## Uso del prototipo
+
+Las cuentas demo del mock son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`, todas con contraseña `Demo123456`. Son exclusivamente ficticias y no sirven en el backend persistente.
+
+- **Directorio:** desde Profesionales se puede buscar por nombre, filtrar por zona y especialidad, ordenar y recorrer las páginas. El perfil muestra datos públicos y trabajos visibles; desde el directorio o el perfil se puede iniciar una reserva. El listado permite imprimir o guardar PDF y exportar XLSX.
+- **Administración:** con la cuenta administradora, el menú Gestionar permite administrar zonas, especialidades, profesionales, trabajos y usuarios. En Dashboard se seleccionan fechas y, opcionalmente, un profesional para consultar ocupación, ausentismo y tráfico, e imprimir o exportar los resultados. El tráfico del mock son eventos ficticios, no visitas reales ni canales de origen.
+- **Turnos y atención:** el paciente reserva desde el directorio y consulta, reprograma o cancela sus turnos en Mis turnos. El profesional gestiona horarios y bloqueos en Disponibilidad, atiende sus reservas en Mi agenda y consulta fichas y notas en Historial clínico. Las notas vinculadas a un turno requieren que esté atendido y corresponda al paciente y profesional de la ficha.
+
+Los cambios del mock se guardan solo en memoria y se pierden al reiniciar. La agenda y disponibilidad del frontend todavía utilizan el profesional demo fijo; no representan una integración general para múltiples profesionales. Para reglas, permisos, ejemplos y limitaciones, consultar el [README del frontend](frontend/README.md), el [README del backend](backend/README.md) y el [contrato API](docs/contrato-api.md).
+
+## Backend persistente para la entrega final
+
+El backend con PostgreSQL está en desarrollo y **no es el perfil de evaluación del prototipo**. Su configuración local, migraciones y pruebas se describen en el [README del backend](backend/README.md#conexión-a-postgresql-en-desarrollo-para-entrega-final). Requiere `API_MODE=database`, una base PostgreSQL y un `JWT_SECRET` propios; nunca usar credenciales reales en el repositorio ni apuntar las pruebas a una base de producción. La integración completa con el frontend y el despliegue final se verificarán en PGSI-22.
 
 ## Colección Postman del prototipo
 
@@ -49,7 +63,7 @@ La colección modifica datos simulados y al final oculta el profesional demo. No
 
 ## Preparación del despliegue del prototipo
 
-Esta guía prepara dos servicios para PGSI-20, sin elegir proveedor ni afirmar que ya están publicados. La aceptación del prototipo requiere comprobar las URLs públicas, la navegación y la conexión entre ambos servicios después de integrar los módulos pendientes. El despliegue de la aplicación persistente corresponde a la entrega final.
+El frontend y la API mock del prototipo se despliegan como servicios separados en Render; las URLs públicas se informan en la plantilla de entrega. Verificar que la versión publicada coincida con la rama entregada y que la navegación y la conexión entre servicios funcionen. El despliegue de la aplicación persistente corresponde a la entrega final.
 
 ### Alcance y precauciones
 
@@ -95,4 +109,4 @@ El origen exacto del sitio publicado debe coincidir con `CORS_ORIGIN` de la API,
 
 ## Integración continua
 
-GitHub Actions comprueba la estructura inicial, que los archivos `.env` estén ignorados y no versionados, y los errores de espacios del último commit en pushes y PR hacia `dev` o `main`. También instala las dependencias del backend y ejecuta lint, compilación, verificación de tipos, pruebas y migraciones contra PostgreSQL temporal.
+GitHub Actions comprueba la estructura inicial, que los archivos `.env` estén ignorados y no versionados, y los errores de espacios del último commit en pushes y PR hacia `dev` o `main`. Ejecuta lint, compilación y pruebas del frontend, incluidas pruebas de integración con el mock; también ejecuta lint, compilación, verificación de tipos y pruebas del backend, además de migraciones y pruebas contra PostgreSQL temporal.
