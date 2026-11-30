@@ -43,13 +43,13 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` ejecuta TypeScript con recarga automática. Para ejecutar la versión compilada, usar `npm run build` y luego `npm start`. Consultar `http://localhost:3000/api/v1/health` para verificar que responde. Para detenerlo, usar Ctrl+C.
+`npm run dev` ejecuta TypeScript con recarga automática. Para ejecutar la versión compilada del prototipo, usar `npm run build` y luego `npm run start:mock`. Consultar `http://127.0.0.1:3417/api/v1/health` para verificar que responde con la configuración de ejemplo. Para detenerlo, usar Ctrl+C.
 
 En modo `database`, sin `DATABASE_URL`, el servidor solo ofrece health; las rutas de dominio responden `503 SERVICE_UNAVAILABLE`. Esto no es el perfil mock. Para habilitar la API con persistencia, completar `DATABASE_URL` y `JWT_SECRET`, ejecutar `npm run db:migrate` desde `backend/` y luego iniciar la API. El servidor comprueba la conexión al arrancar.
 
 ### Perfil mock del prototipo (parcial)
 
-En `.env` de la raíz, configurar `API_MODE=mock` y dejar `DATABASE_URL` vacía o ausente. El servidor rechaza el arranque si ambas están configuradas; no se conecta a PostgreSQL ni requiere `JWT_SECRET`. Iniciar con `npm run dev`. Para conectar el frontend, configurar `VITE_API_BASE_URL=http://localhost:3000/api/v1` en su `.env`.
+El `sample.env` de la raíz configura `API_MODE=mock` y deja `DATABASE_URL` vacía. El servidor rechaza el arranque si ambas están configuradas; no se conecta a PostgreSQL ni requiere `JWT_SECRET`. Iniciar con `npm run dev`. Para conectar el frontend, copiar también `frontend/sample.env` a `frontend/.env` y seguir las instrucciones de arranque del frontend.
 
 Para publicar el prototipo, compilar con `npm run build` e iniciar con `npm run start:mock`: este comando exige explícitamente `API_MODE=mock` y rechaza una base configurada. Consultar la [guía de preparación del despliegue](../docs/despliegue-prototipo.md).
 

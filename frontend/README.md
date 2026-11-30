@@ -6,13 +6,14 @@ Base del portal con React, TypeScript, Vite y React Router. Incluye layout adapt
 
 Se requiere Node.js `^22.18.0 || >=24` y npm:
 
-```sh
+```powershell
 cd frontend
 npm ci
-npm run dev
+Copy-Item sample.env .env
+npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
 ```
 
-Abrir la URL que informa Vite (habitualmente `http://localhost:5173`). Para comprobar el código:
+Abrir `http://127.0.0.1:5175`, que coincide con el origen permitido por el ejemplo del backend. Si el puerto está ocupado, modificar la configuración de CORS del backend para que coincida con el nuevo origen. Para comprobar el código:
 
 ```sh
 npm run lint
@@ -28,7 +29,7 @@ Para configurar las variables de compilación y el servicio estático del protot
 
 La API mock aislada de PGSI-29 permite registrarse, iniciar sesión, solicitar recuperación y consultar y editar el perfil con cuentas ficticias; también simula las rutas de usuarios, pacientes, catálogos, profesionales, agenda, disponibilidad, turnos, fichas y métricas. El tráfico usa eventos ficticios fechados al iniciar la instancia, no visitas reales. En modo mock, la pantalla de recuperación permite consultar un buzón ficticio para direcciones `@ejemplo.invalid` y completar el restablecimiento sin correo real. El token no se incluye en la respuesta estándar de recuperación ni en la URL de la pantalla. El backend en modo PostgreSQL puede escribir en la base y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
 
-Activar el perfil mock como indica el [README del backend](../backend/README.md), copiar `frontend/sample.env` a `frontend/.env`, completar `VITE_API_BASE_URL` con la URL base de esa API, incluido `/api/v1`, y conservar `VITE_API_MODE=mock`; reiniciar Vite. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
+Activar el perfil mock como indica el [README del backend](../backend/README.md) y copiar `frontend/sample.env` a `frontend/.env`. El ejemplo apunta a la API local; si cambia su dirección, actualizar `VITE_API_BASE_URL`, incluido `/api/v1`, y reiniciar Vite. Conservar `VITE_API_MODE=mock`. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
 
 El cliente usa el [contrato compartido](../docs/contrato-api.md): `POST /auth/login`, `POST /auth/registro`, `POST /auth/recuperacion`, `POST /auth/restablecimiento`, `GET /me` y `PATCH /me`. El buzón en `GET /mock/buzon/recuperacion?email=...` es una extensión exclusiva del perfil mock y solo entrega tokens temporales para cuentas ficticias `@ejemplo.invalid`; no forma parte del contrato compartido ni existe en el perfil PostgreSQL. La recuperación estándar no muestra tokens ni confirma si existe una cuenta. La sesión vive solo en memoria: se pierde al recargar o cerrar la pestaña, y cerrar sesión no revoca el token en el servidor.
 
