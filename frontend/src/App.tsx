@@ -5,6 +5,8 @@ import { Recovery, ResetPassword } from './auth/Recovery'
 import { Register } from './auth/Register'
 import { useSession } from './auth/session-context'
 import { getPendingAreas } from './navigation/pending-areas'
+import { Directorio } from './directorio/Directorio'
+import { PerfilProfesional } from './directorio/PerfilProfesional'
 
 function Layout() {
   const { session, signOut } = useSession()
@@ -16,6 +18,7 @@ function Layout() {
           <Link className="brand" to="/">Portal de salud</Link>
           <nav aria-label="Navegación principal">
             <NavLink to="/" end>Inicio</NavLink>
+            <NavLink to="/profesionales">Profesionales</NavLink>
             <NavLink to="/prototipo">Sobre el prototipo</NavLink>
             {session ? (
               <>
@@ -115,6 +118,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="profesionales" element={<Directorio />} />
+        <Route path="profesionales/:id" element={<PerfilProfesional />} />
         <Route path="prototipo" element={<Prototype />} />
         <Route path="login" element={<Login />} />
         <Route path="registro" element={<Register />} />
