@@ -65,6 +65,8 @@ El paciente y el profesional demo comparten un turno atendido antiguo, una ficha
 
 La configuración se lee del `.env` en la raíz, independientemente del directorio desde donde se inicie el proceso. Las variables del entorno tienen prioridad sobre el archivo. No compartir `.env` ni incluir datos reales.
 
+La prueba `tests/integration/mock-aislamiento.test.ts`, incluida en `npm test`, ejercita POST, PATCH, PUT y DELETE con dos instancias mock y verifica que no se llamen los métodos de consulta y autenticación de Sequelize. Junto con el rechazo de `DATABASE_URL` en modo mock, comprueba el aislamiento de estos flujos; la verificación del perfil PostgreSQL y el despliegue final corresponde a PGSI-22.
+
 | Variable | Descripción |
 | --- | --- |
 | `NODE_ENV` | `development`, `test` o `production`; por defecto `development`. |
