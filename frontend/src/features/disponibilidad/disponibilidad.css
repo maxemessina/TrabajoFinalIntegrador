@@ -1,0 +1,85 @@
+
+.disponibilidad-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.disponibilidad-header p {
+  color: #64748b;
+  margin-top: .35rem;
+}
+
+.disponibilidad-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.disponibilidad-panel {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.25rem;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+
+.disponibilidad-panel h2 {
+  font-size: 1.1rem;
+  margin: 0 0 1rem;
+}
+
+.disponibilidad-form {
+  display: grid;
+  gap: .85rem;
+}
+
+.disponibilidad-form label {
+  display: grid;
+  gap: .4rem;
+  font-weight: 600;
+  font-size: .9rem;
+}
+
+.disponibilidad-form input,
+.disponibilidad-form select {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: .7rem;
+  font: inherit;
+  background: white;
+}
+
+.disponibilidad-lista {
+  display: grid;
+  gap: .75rem;
+}
+
+.disponibilidad-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.disponibilidad-item p {
+  margin: .3rem 0;
+}
+
+.disponibilidad-item small {
+  color: #64748b;
+}
+
+@media (max-width: 760px) {
+  .disponibilidad-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .disponibilidad-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

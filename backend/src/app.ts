@@ -1,3 +1,4 @@
+
 import express from 'express';
 import cors from 'cors';
 import healthRoutes from './routes/health.routes.ts';
@@ -9,15 +10,36 @@ import { createPacientesRouter, createUnavailablePacientesRouter } from './route
 import { createAuthService } from './services/auth.service.ts';
 import { createMockEmailService } from './services/email.service.ts';
 import { defineModels } from './models/index.ts';
+
 import { createBloqueoRouter, createUnavailableBloqueoRouter } from './routes/bloqueo.routes.ts';
 import { createHorarioRouter, createUnavailableHorarioRouter } from './routes/horario.routes.ts';
-import {createDisponibilidadRouter, createUnavailableDisponibilidadRouter,} from './routes/disponibilidad.routes.ts';
-import {createTurnosRouter,createUnavailableTurnosRouter,} from './routes/turnos.routes.ts';
+import {
+  createDisponibilidadRouter,
+  createUnavailableDisponibilidadRouter,
+} from './routes/disponibilidad.routes.ts';
+import {
+  createTurnosRouter,
+  createUnavailableTurnosRouter,
+} from './routes/turnos.routes.ts';
 import { createFichasRouter, createUnavailableFichasRouter } from './routes/fichas.routes.ts';
-import { createCatalogosRouter, createUnavailableCatalogosRouter,} from './routes/catalogos.routes.ts';
-import { createProfesionalesRouter, createUnavailableProfesionalesRouter,} from './routes/profesionales.routes.ts';
-import { createUsuariosRouter, createUnavailableUsuariosRouter,} from './routes/usuarios.routes.ts';
-import { createMetricasRouter, createUnavailableMetricasRouter,} from './routes/metricas.routes.ts';
+
+import {
+  createCatalogosRouter,
+  createUnavailableCatalogosRouter,
+} from './routes/catalogos.routes.ts';
+import {
+  createProfesionalesRouter,
+  createUnavailableProfesionalesRouter,
+} from './routes/profesionales.routes.ts';
+import {
+  createUsuariosRouter,
+  createUnavailableUsuariosRouter,
+} from './routes/usuarios.routes.ts';
+import {
+  createMetricasRouter,
+  createUnavailableMetricasRouter,
+} from './routes/metricas.routes.ts';
+
 import { createMockAuthRouter, createMockState } from './mock/auth.ts';
 import { createMockPacientesRouter } from './mock/pacientes.ts';
 import { createMockCatalogosRouter, createMockCatalogState } from './mock/catalogos.ts';
@@ -42,6 +64,7 @@ export function createApp(
   }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/v1', healthRoutes);
+
   if (auth) {
     const models = defineModels(auth.database);
     const authService = createAuthService(
@@ -50,6 +73,7 @@ export function createApp(
       auth.emailService ?? createMockEmailService(),
       models,
     );
+
     app.use('/api/v1', createAuthRouter(auth, authService));
     app.use('/api/v1', createPacientesRouter({ models, authService }));
     app.use('/api/v1', createBloqueoRouter({ models, authService }));
@@ -68,6 +92,7 @@ export function createApp(
       const profesionales = createMockProfesionalesState();
       const agenda = createMockAgendaState();
       const turnos = createMockTurnosState();
+
       app.use('/api/v1', createMockAuthRouter(undefined, mockState));
       app.use('/api/v1', createMockPacientesRouter(mockState, profesionales, turnos));
       app.use('/api/v1', createMockCatalogosRouter(mockState, catalogos));
@@ -78,6 +103,7 @@ export function createApp(
       app.use('/api/v1', createMockUsuariosRouter(mockState, profesionales, turnos));
       app.use('/api/v1', createMockMetricasRouter(mockState, profesionales, agenda, turnos));
     }
+
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
     app.use('/api/v1', createUnavailableBloqueoRouter());
@@ -90,6 +116,7 @@ export function createApp(
     app.use('/api/v1', createUnavailableUsuariosRouter());
     app.use('/api/v1', createUnavailableMetricasRouter());
   }
+
   app.use(notFound);
   app.use(errorHandler);
 
