@@ -427,4 +427,3 @@ setBloqueos(bloqueosData)
     </section>
   )
 }
-
