@@ -24,9 +24,9 @@ Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rut
 
 ## Estado y siguientes bloques
 
-La API mock aislada corresponde a PGSI-29 y está pendiente; el backend actual puede escribir en PostgreSQL y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
+La API mock aislada de PGSI-29 está en desarrollo: por ahora permite iniciar sesión y consultar y editar el perfil con cuentas ficticias. Registro y recuperación aún no están disponibles en ese perfil. El backend en modo PostgreSQL puede escribir en la base y no debe usarse como sustituto del perfil mock de evaluación. Sin configurar una API el frontend sigue navegable, pero informa que las operaciones de identidad no están disponibles y no envía peticiones.
 
-Cuando exista el perfil mock, copiar `frontend/sample.env` a `frontend/.env` y completar `VITE_API_BASE_URL` con la URL base de esa API, incluido `/api/v1`; reiniciar Vite. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
+Activar el perfil mock como indica el [README del backend](../backend/README.md), copiar `frontend/sample.env` a `frontend/.env` y completar `VITE_API_BASE_URL` con la URL base de esa API, incluido `/api/v1`; reiniciar Vite. Las variables `VITE_` son públicas: no incluir secretos. Usar solo credenciales y datos ficticios.
 
 El cliente usa el [contrato compartido](../docs/contrato-api.md): `POST /auth/login`, `POST /auth/registro`, `POST /auth/recuperacion`, `POST /auth/restablecimiento`, `GET /me` y `PATCH /me`. El perfil permite editar nombre, apellido y teléfono; email y roles son de solo lectura. La recuperación no muestra tokens ni confirma si existe una cuenta; la pantalla de restablecimiento acepta manualmente un token. El mecanismo para entregarlo mediante un enlace o correo queda pendiente y no está integrado. La sesión vive solo en memoria: se pierde al recargar o cerrar la pestaña, y cerrar sesión no revoca el token en el servidor.
 

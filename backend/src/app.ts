@@ -18,8 +18,14 @@ import { createCatalogosRouter, createUnavailableCatalogosRouter,} from './route
 import { createProfesionalesRouter, createUnavailableProfesionalesRouter,} from './routes/profesionales.routes.ts';
 import { createUsuariosRouter, createUnavailableUsuariosRouter,} from './routes/usuarios.routes.ts';
 import { createMetricasRouter, createUnavailableMetricasRouter,} from './routes/metricas.routes.ts';
+import { createMockAuthRouter } from './mock/auth.ts';
 
-export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRouteDependencies) {
+export function createApp(
+  config: Pick<AppConfig, 'corsOrigin'>,
+  auth?: AuthRouteDependencies,
+  mode: 'database' | 'mock' = 'database',
+) {
+  if (mode === 'mock' && auth) throw new Error('El perfil mock no admite conexión a base de datos');
   const app = express();
 
   app.disable('x-powered-by');
@@ -48,6 +54,7 @@ export function createApp(config: Pick<AppConfig, 'corsOrigin'>, auth?: AuthRout
     app.use('/api/v1', createUsuariosRouter({ models, authService }));
     app.use('/api/v1', createMetricasRouter({ models, authService }));
   } else {
+    if (mode === 'mock') app.use('/api/v1', createMockAuthRouter());
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
     app.use('/api/v1', createUnavailableBloqueoRouter());

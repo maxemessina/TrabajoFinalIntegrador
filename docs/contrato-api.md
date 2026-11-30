@@ -4,7 +4,7 @@
 
 Propuesta para PGSI-2, a revisar por Máximo, Priscila y Valentina en el PR a `dev`. Es el acuerdo para implementar frontend, mocks y API; **no indica que los endpoints ya existan**. El [DER](DER.md) es la referencia de persistencia y sus restricciones. Si una revisión cambia una decisión compartida, actualizar ambos documentos y los consumidores afectados.
 
-La implementación PostgreSQL ya incluye autenticación, modelos y operaciones de negocio; consultar el [README del backend](../backend/README.md) para su estado. El perfil de evaluación PGSI-29 aún no está implementado: deberá usar datos ficticios y simular escrituras en memoria, sin escribir en PostgreSQL. Ambos perfiles deben respetar los mismos métodos, permisos, estados y formas de respuesta.
+La implementación PostgreSQL ya incluye autenticación, modelos y operaciones de negocio; consultar el [README del backend](../backend/README.md) para su estado. El perfil de evaluación PGSI-29 está implementado parcialmente: usa datos ficticios y simula cambios en memoria, sin escribir en PostgreSQL. Ambos perfiles deben respetar los mismos métodos, permisos, estados y formas de respuesta.
 
 ### Responsabilidades
 

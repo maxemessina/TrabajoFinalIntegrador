@@ -10,6 +10,17 @@ export type AuthConfig = {
   jwtSecret: string;
 };
 
+export function readApiMode(env: NodeJS.ProcessEnv = process.env): 'database' | 'mock' {
+  const mode = env.API_MODE ?? 'database';
+  if (mode !== 'database' && mode !== 'mock') {
+    throw new Error('API_MODE debe ser database o mock');
+  }
+  if (mode === 'mock' && env.DATABASE_URL) {
+    throw new Error('El perfil mock requiere DATABASE_URL vacía para mantener los datos aislados');
+  }
+  return mode;
+}
+
 export function loadEnv() {
   const result = dotenv.config({
     path: fileURLToPath(new URL('../../.env', import.meta.url)),

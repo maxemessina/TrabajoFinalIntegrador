@@ -16,7 +16,7 @@ El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas
 
 ## Alcance por entrega
 
-- **Prototipo (30/11):** frontend navegable y API con datos ficticios y respuestas mock, sin movimientos en la base. El perfil aislado de evaluación está pendiente en [PGSI-29](https://messinamaximo.atlassian.net/browse/PGSI-29); sin `DATABASE_URL` la API actual solo ofrece health, no es un modo mock. El frontend debe consumir el mismo contrato de respuestas que se utilizará para la aplicación final.
+- **Prototipo (30/11):** frontend navegable y API con datos ficticios y respuestas mock, sin movimientos en la base. El perfil aislado de [PGSI-29](https://messinamaximo.atlassian.net/browse/PGSI-29) está en desarrollo: por ahora solo simula inicio de sesión y perfil; las demás rutas responden 503. Activarlo como indica el [README del backend](backend/README.md). Dejar `DATABASE_URL` vacía sin activar ese perfil solo ofrece health, no es un modo mock. El frontend debe consumir el mismo contrato de respuestas que se utilizará para la aplicación final.
 - **Entrega final (antes del 08/02/2027 para aprobación directa):** frontend conectado al backend con lectura y escritura en PostgreSQL, JWT y roles. Además quedan pendientes, entre otros, reCAPTCHA en login y registro, correo de registro y recuperación, búsquedas con debounce, exportación PDF y XLSX/CSV por entidad, pruebas de componentes/E2E, gráfico estadístico y despliegue desde `main`.
 
 El trabajo de persistencia y lógica real ya realizado se conserva para la entrega final; no sustituye al perfil mock del prototipo. Hay que preservar la rama del prototipo antes de continuar con la versión productiva.

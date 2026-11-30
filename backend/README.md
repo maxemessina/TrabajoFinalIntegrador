@@ -1,6 +1,6 @@
 # Backend
 
-API con Node.js, TypeScript, Express y Sequelize. Incluye persistencia PostgreSQL, autenticación, recursos de dominio y un seed demo opcional. Esta es la implementación con persistencia para la aplicación final; el perfil mock sin escrituras para evaluar el prototipo está pendiente en PGSI-29.
+API con Node.js, TypeScript, Express y Sequelize. Incluye persistencia PostgreSQL, autenticación, recursos de dominio y un seed demo opcional. El perfil mock sin escrituras para el prototipo está en desarrollo en PGSI-29.
 
 ## Arquitectura inicial
 
@@ -45,7 +45,15 @@ npm run dev
 
 `npm run dev` ejecuta TypeScript con recarga automática. Para ejecutar la versión compilada, usar `npm run build` y luego `npm start`. Consultar `http://localhost:3000/api/v1/health` para verificar que responde. Para detenerlo, usar Ctrl+C.
 
-Sin `DATABASE_URL`, el servidor solo ofrece health; las rutas de dominio responden `503 SERVICE_UNAVAILABLE`. Esto no es un perfil mock. Para habilitar la API con persistencia, completar `DATABASE_URL` y `JWT_SECRET`, ejecutar `npm run db:migrate` desde `backend/` y luego iniciar la API. El servidor comprueba la conexión al arrancar.
+En modo `database`, sin `DATABASE_URL`, el servidor solo ofrece health; las rutas de dominio responden `503 SERVICE_UNAVAILABLE`. Esto no es el perfil mock. Para habilitar la API con persistencia, completar `DATABASE_URL` y `JWT_SECRET`, ejecutar `npm run db:migrate` desde `backend/` y luego iniciar la API. El servidor comprueba la conexión al arrancar.
+
+### Perfil mock del prototipo (parcial)
+
+En `.env` de la raíz, configurar `API_MODE=mock` y dejar `DATABASE_URL` vacía o ausente. El servidor rechaza el arranque si ambas están configuradas; no se conecta a PostgreSQL ni requiere `JWT_SECRET`. Iniciar con `npm run dev`. Para conectar el frontend, configurar `VITE_API_BASE_URL=http://localhost:3000/api/v1` en su `.env`.
+
+Por ahora funcionan `POST /api/v1/auth/login`, `GET /api/v1/me` y `PATCH /api/v1/me`. Las demás rutas de dominio, incluidos registro y recuperación, responden 503 y se incorporarán en próximos bloques. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
+
+El perfil y las sesiones se guardan solo en memoria y se pierden al reiniciar el proceso; las sesiones del mock no sirven en el modo persistente. No envía correos. Para volver al perfil de aplicación final, configurar `API_MODE=database`, `DATABASE_URL` y `JWT_SECRET` propios de ese entorno.
 
 La configuración se lee del `.env` en la raíz, independientemente del directorio desde donde se inicie el proceso. Las variables del entorno tienen prioridad sobre el archivo. No compartir `.env` ni incluir datos reales.
 
@@ -54,8 +62,9 @@ La configuración se lee del `.env` en la raíz, independientemente del director
 | `NODE_ENV` | `development`, `test` o `production`; por defecto `development`. |
 | `PORT` | Puerto TCP entre 1 y 65535; por defecto `3000`. |
 | `CORS_ORIGIN` | Un único origen permitido, sin ruta ni barra final. En desarrollo por defecto es `http://localhost:5173`; en producción es obligatorio configurarlo explícitamente. |
-| `DATABASE_URL` | URL PostgreSQL para migraciones, seeds y autenticación. Si falta, la API inicia en modo health-only. |
-| `JWT_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar JWT. Se exige al arrancar con `DATABASE_URL`; health-only no lo necesita. |
+| `API_MODE` | `database` por defecto o `mock` para el prototipo; mock exige `DATABASE_URL` vacía. |
+| `DATABASE_URL` | URL PostgreSQL para el modo `database`, migraciones y seeds; en modo `mock` debe estar vacía. |
+| `JWT_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar JWT. Se exige al arrancar en modo `database` con `DATABASE_URL`; el mock no lo necesita. |
 
 CORS controla qué respuestas puede leer un navegador desde otro origen; no sustituye autenticación ni autorización.
 
@@ -115,7 +124,7 @@ La duodécima migración crea `notas_clinicas`. Sus columnas técnicas `paciente
 
 Agregar futuras migraciones a `src/database/migrations/` y registrarlas al final de la lista en `src/database/migrator.ts`, con nombres crecientes y únicos. No modificar ni renombrar migraciones ya aplicadas: agregar otra. No usar `sequelize.sync()` para crear el esquema de la aplicación. `defineModels` inicializa los modelos y sus asociaciones para una conexión Sequelize; las respuestas nunca deben exponer `password_hash`.
 
-## Autenticación
+## Autenticación con PostgreSQL
 
 PGSI-5 implementa `POST /api/v1/auth/registro`, `POST /api/v1/auth/login`, `POST /api/v1/auth/recuperacion`, `POST /api/v1/auth/restablecimiento`, `GET /api/v1/me` y `PATCH /api/v1/me`, según el contrato. El registro público crea solo el rol paciente y el perfil correspondiente dentro de una transacción; no puede autoasignarse roles profesionales o administrador. Los cuerpos rechazan campos desconocidos.
 
@@ -123,7 +132,7 @@ Las contraseñas se guardan mediante `scrypt` con sal aleatoria; nunca se devuel
 
 La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens previos y consume el token y actualiza la contraseña en una transacción; vence en 30 minutos. Se usa un correo mock que no entrega correo ni imprime email o token. En pruebas, el adaptador se inyecta para verificar el flujo. La entrega final requiere conectar un proveedor real para recuperación, independientemente de completar las notificaciones de turnos. La recuperación no distingue cuentas existentes en su respuesta. El cierre de sesión de v1 es del lado del cliente: descartar el access token; no revoca uno ya emitido.
 
-Si `DATABASE_URL` no está configurada, las rutas de auth devuelven `503` explícito, sin simular registro o login. Con DB configurada se requiere migrar el esquema y establecer `JWT_SECRET` antes de iniciar la API.
+En modo `database`, si `DATABASE_URL` no está configurada, las rutas de auth devuelven `503` explícito, sin simular registro o login. Con DB configurada se requiere migrar el esquema y establecer `JWT_SECRET` antes de iniciar la API.
 
 ## Pacientes (PGSI-6)
 
@@ -278,4 +287,4 @@ Estas formas coinciden con la propuesta del [contrato API v1](../docs/contrato-a
 - `GET /api/v1/health`: `200` y `{"data":{"status":"ok"}}`. Verifica que el proceso responde, no la conexión a una base de datos.
 - Rutas inexistentes y errores: `{"error":{"code":"NOT_FOUND","message":"Recurso no encontrado"}}`, con el estado HTTP correspondiente. Los errores internos no exponen detalles al cliente y se registran en el servidor.
 
-El cuerpo JSON está limitado a 100 KB. La API actual utiliza persistencia PostgreSQL; el perfil de evaluación sin escrituras persistentes sigue pendiente.
+El cuerpo JSON está limitado a 100 KB. El perfil mock de evaluación sin escrituras persistentes está implementado parcialmente.
