@@ -9,6 +9,7 @@ import type { PublicUser } from '../services/auth.service.ts';
 import { accessTokenLifetimeSeconds } from '../services/access-token.service.ts';
 import { createMockEmailService } from '../services/email.service.ts';
 import type { EmailService } from '../services/email.service.ts';
+import type { CodigoRol } from '../models/Rol.ts';
 
 export type MockPatient = {
   id: string;
@@ -56,6 +57,14 @@ export function createMockState() {
 }
 
 export type MockState = ReturnType<typeof createMockState>;
+
+export function authorizeMock(state: MockState, request: Request, roles: CodigoRol[]) {
+  const account = state.authenticatedAccount(request);
+  if (!roles.some((role) => account.user.roles.includes(role))) {
+    throw new HttpError(403, 'FORBIDDEN', 'No tiene permisos para esta operación');
+  }
+  return account;
+}
 
 export function createMockAuthRouter(emailService: EmailService = createMockEmailService(), state: MockState = createMockState()) {
   const router = Router();

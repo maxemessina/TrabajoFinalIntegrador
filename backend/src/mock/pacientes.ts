@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import type { Request } from 'express';
 import { HttpError } from '../http-error.ts';
 import type { CodigoRol } from '../models/Rol.ts';
 import {
@@ -8,14 +7,7 @@ import {
 } from '../schemas/paciente.schema.ts';
 import type { PacienteResource } from '../services/paciente.service.ts';
 import type { MockAccount, MockState } from './auth.ts';
-
-function authorize(state: MockState, request: Request, roles: CodigoRol[]) {
-  const account = state.authenticatedAccount(request);
-  if (!roles.some((role) => account.user.roles.includes(role))) {
-    throw new HttpError(403, 'FORBIDDEN', 'No tiene permisos para esta operación');
-  }
-  return account;
-}
+import { authorizeMock } from './auth.ts';
 
 function resource(account: MockAccount): PacienteResource {
   const patient = account.patient;
@@ -36,7 +28,7 @@ export function createMockPacientesRouter(state: MockState) {
     (actor.user.roles.includes('paciente') && actor === target);
 
   router.get('/pacientes', (request, response) => {
-    const actor = authorize(state, request, readers);
+    const actor = authorizeMock(state, request, readers);
     const query = parsePacienteListQuery(request.query);
     const search = query.q?.toLocaleLowerCase();
     const patients = state.accounts
@@ -64,7 +56,7 @@ export function createMockPacientesRouter(state: MockState) {
   });
 
   router.get('/pacientes/:id', (request, response) => {
-    const actor = authorize(state, request, readers);
+    const actor = authorizeMock(state, request, readers);
     const id = parsePacienteId(request.params.id);
     const target = state.accounts.find((account) => account.patient?.id === id && canRead(actor, account));
     if (!target) throw new HttpError(404, 'NOT_FOUND', 'Paciente no encontrado');
@@ -72,7 +64,7 @@ export function createMockPacientesRouter(state: MockState) {
   });
 
   router.post('/pacientes', (request, response) => {
-    authorize(state, request, ['administrador']);
+    authorizeMock(state, request, ['administrador']);
     const input = parsePacienteCreate(request.body);
     const target = state.accounts.find((account) => account.user.id === input.usuario_id);
     if (!target) throw new HttpError(404, 'NOT_FOUND', 'Usuario no encontrado');
@@ -95,7 +87,7 @@ export function createMockPacientesRouter(state: MockState) {
   });
 
   router.patch('/pacientes/:id', (request, response) => {
-    const actor = authorize(state, request, ['paciente', 'administrador']);
+    const actor = authorizeMock(state, request, ['paciente', 'administrador']);
     const id = parsePacienteId(request.params.id);
     const input = parsePacienteUpdate(request.body);
     const target = state.accounts.find((account) =>
@@ -107,7 +99,7 @@ export function createMockPacientesRouter(state: MockState) {
   });
 
   router.delete('/pacientes/:id', (request, response) => {
-    authorize(state, request, ['administrador']);
+    authorizeMock(state, request, ['administrador']);
     const id = parsePacienteId(request.params.id);
     const target = state.accounts.find((account) => account.patient?.id === id);
     if (!target) throw new HttpError(404, 'NOT_FOUND', 'Paciente no encontrado');

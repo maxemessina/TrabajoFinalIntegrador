@@ -51,11 +51,13 @@ En modo `database`, sin `DATABASE_URL`, el servidor solo ofrece health; las ruta
 
 En `.env` de la raíz, configurar `API_MODE=mock` y dejar `DATABASE_URL` vacía o ausente. El servidor rechaza el arranque si ambas están configuradas; no se conecta a PostgreSQL ni requiere `JWT_SECRET`. Iniciar con `npm run dev`. Para conectar el frontend, configurar `VITE_API_BASE_URL=http://localhost:3000/api/v1` en su `.env`.
 
-Por ahora funcionan registro, inicio de sesión, solicitud de recuperación, restablecimiento, consulta/edición del perfil y las rutas de pacientes. Las demás rutas de dominio responden 503 y se incorporarán en próximos bloques. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
+Por ahora funcionan registro, inicio de sesión, solicitud de recuperación, restablecimiento, consulta/edición del perfil y las rutas de pacientes y catálogos. Las demás rutas de dominio responden 503 y se incorporarán en próximos bloques. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
 
 Las cuentas registradas, el perfil, las sesiones y los tokens de recuperación se guardan solo en memoria y se pierden al reiniciar el proceso; las sesiones del mock no sirven en el modo persistente. No envía correos ni expone tokens: la solicitud de recuperación se puede simular desde la interfaz, pero allí todavía no se puede obtener un token para completar el restablecimiento. Las pruebas inyectan un servicio de correo ficticio para verificar ese flujo. Para volver al perfil de aplicación final, configurar `API_MODE=database`, `DATABASE_URL` y `JWT_SECRET` propios de ese entorno.
 
 El paciente demo tiene un perfil ficticio y los registros nuevos crean el suyo. El administrador puede listar, crear, editar y dar de baja perfiles en memoria; los pacientes solo acceden al suyo. Todavía no existen turnos mock: el profesional no tiene pacientes vinculados y no se puede evaluar el bloqueo de baja por turnos pendientes. Reactivar una cuenta desactivada requiere el módulo mock de usuarios, aún pendiente.
+
+Los catálogos mock incluyen zonas y especialidades ficticias. Sus consultas públicas muestran solo elementos activos; el administrador puede consultar y modificar todos. Los cambios se guardan en memoria y se pierden al reiniciar. El directorio de profesionales todavía no está simulado.
 
 La configuración se lee del `.env` en la raíz, independientemente del directorio desde donde se inicie el proceso. Las variables del entorno tienen prioridad sobre el archivo. No compartir `.env` ni incluir datos reales.
 

@@ -20,6 +20,7 @@ import { createUsuariosRouter, createUnavailableUsuariosRouter,} from './routes/
 import { createMetricasRouter, createUnavailableMetricasRouter,} from './routes/metricas.routes.ts';
 import { createMockAuthRouter, createMockState } from './mock/auth.ts';
 import { createMockPacientesRouter } from './mock/pacientes.ts';
+import { createMockCatalogosRouter, createMockCatalogState } from './mock/catalogos.ts';
 
 export function createApp(
   config: Pick<AppConfig, 'corsOrigin'>,
@@ -59,6 +60,7 @@ export function createApp(
       const mockState = createMockState();
       app.use('/api/v1', createMockAuthRouter(undefined, mockState));
       app.use('/api/v1', createMockPacientesRouter(mockState));
+      app.use('/api/v1', createMockCatalogosRouter(mockState, createMockCatalogState()));
     }
     app.use('/api/v1', createUnavailableAuthRouter());
     app.use('/api/v1', createUnavailablePacientesRouter());
