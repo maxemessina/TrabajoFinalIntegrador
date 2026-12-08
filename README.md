@@ -55,6 +55,8 @@ Los cambios del mock se guardan solo en memoria y se pierden al reiniciar. La ag
 
 El backend con PostgreSQL está en desarrollo y **no es el perfil de evaluación del prototipo**. Su [inicio local de integración](backend/README.md#inicio-local-de-integración-persistente) explica la configuración, migraciones y datos ficticios. Requiere `API_MODE=database`, una base PostgreSQL y un `JWT_SECRET` propios; nunca usar credenciales reales en el repositorio ni apuntar las pruebas a una base de producción. Las URLs locales no son un entorno compartido publicado. La integración completa con el frontend y el despliegue final siguen pendientes.
 
+Para conectar instancias locales a la base del equipo en Render, consultar la [guía provisional de base compartida](docs/integracion-base-compartida.md).
+
 ## Colección Postman del prototipo
 
 Importar [Portal-Salud-Prototipo.postman_collection.json](postman/Portal-Salud-Prototipo.postman_collection.json) en Postman y ejecutar las carpetas en orden contra una instancia mock local recién iniciada, siguiendo el [README del backend](backend/README.md). La variable `base_url` usa `http://127.0.0.1:3417/api/v1`; cambiarla si el puerto local es distinto. El runner obtiene tokens ficticios por rol, genera una cuenta para probar recuperación y ejecuta verificaciones de respuestas y permisos.

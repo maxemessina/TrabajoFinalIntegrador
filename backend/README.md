@@ -312,7 +312,7 @@ Las variables ya presentes en el entorno tienen prioridad; el `.env` habitual de
 npm run dev -- --mode integracion --host 127.0.0.1 --port 5175 --strictPort
 ```
 
-Vite combina ese archivo con los demás archivos `.env`; las variables exportadas en el entorno tienen prioridad. La contraseña demo se consulta en el archivo local y, si es necesario compartirla con el equipo, debe enviarse por un canal seguro; no compartir el secreto JWT ni la URL de PostgreSQL con credenciales.
+Vite combina ese archivo con los demás archivos `.env`; las variables exportadas en el entorno tienen prioridad. No compartir el secreto JWT. La contraseña demo y, si se usa una base compartida, su URL con credenciales se entregan únicamente al equipo por un canal seguro. Ver la [guía de base compartida](../docs/integracion-base-compartida.md).
 
 La prueba `tests/database/entorno-integracion.test.ts` inicia el proceso real de la API con PostgreSQL aislado, comprueba el contrato de identidad, JWT y CORS, escribe un perfil y confirma la lectura tras reiniciar. La prueba se incluye en `npm run test:db` y en CI.
 
