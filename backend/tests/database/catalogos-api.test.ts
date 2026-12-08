@@ -208,6 +208,8 @@ test('el administrador puede crear consultar editar y desactivar una zona', asyn
 
   const { data: edited } = await updated.json();
   assert.equal(edited.nombre, 'Bahia Blanca Centro');
+  assert.equal(typeof edited.actualizado_en, 'string');
+  assert.ok(Number.isFinite(Date.parse(edited.actualizado_en)));
 
   const removed = await request(
     `/admin/zonas/${zona.id}`,
@@ -272,6 +274,8 @@ test('el administrador puede crear consultar editar y desactivar una especialida
 
   const { data: edited } = await updated.json();
   assert.equal(edited.nombre, 'Cardiologia Clinica');
+  assert.equal(typeof edited.actualizado_en, 'string');
+  assert.ok(Number.isFinite(Date.parse(edited.actualizado_en)));
 
   const removed = await request(
     `/admin/especialidades/${especialidad.id}`,
