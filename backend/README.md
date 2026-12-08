@@ -273,6 +273,21 @@ La carga es transaccional y registra `demo_v1` en `schema_seeds`. Repetirla, inc
 
 Incluye usuarios y roles, catálogos, perfiles, un trabajo, un horario, un bloqueo, un turno atendido, una ficha y una nota con texto ficticio. Las cuentas están inactivas y tienen un marcador que no es una contraseña ni un hash válido: **no permiten iniciar sesión**. El profesional y su trabajo no están publicados. No crea tokens, visitas ni notificaciones pendientes, y no envía mensajes. El seed escribe en PostgreSQL y no implementa el modo mock del prototipo.
 
+### Datos para integración final
+
+En una base aislada sin datos reales y con acceso restringido, configurar `NODE_ENV=development` o `test`, `DATABASE_URL` y `INTEGRATION_DEMO_PASSWORD` en el `.env` local de la raíz, nunca en Git. La contraseña debe tener entre 10 y 128 caracteres y se usa para las cuatro cuentas demo; compartirla por un canal seguro y no reutilizar credenciales reales. Estas cuentas no son para producción ni para un entorno público.
+
+Desde `backend/`:
+
+```sh
+npm run db:migrate
+npm run db:seed:integracion
+```
+
+Las cuentas son `integracion.paciente@ejemplo.invalid`, `integracion.admin@ejemplo.invalid`, `integracion.profesional1@ejemplo.invalid` e `integracion.profesional2@ejemplo.invalid`. Cada profesional tiene zona, especialidad, trabajo visible, horarios de lunes a viernes y una ficha con turno atendido y nota ficticia para el paciente demo.
+
+El seed es independiente de `demo_v1`, transaccional y registra `integracion_v1`: repetirlo no duplica ni modifica datos, cambia contraseñas ni restaura registros borrados. Si hay conflictos, la carga se revierte. Comprobar la URL de la base antes de ejecutarlo: `NODE_ENV` no garantiza aislamiento.
+
 ## Comprobaciones
 
 Desde `backend/`:
