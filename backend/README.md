@@ -288,6 +288,16 @@ Las cuentas son `integracion.paciente@ejemplo.invalid`, `integracion.admin@ejemp
 
 El seed es independiente de `demo_v1`, transaccional y registra `integracion_v1`: repetirlo no duplica ni modifica datos, cambia contraseñas ni restaura registros borrados. Si hay conflictos, la carga se revierte. Comprobar la URL de la base antes de ejecutarlo: `NODE_ENV` no garantiza aislamiento.
 
+### Inicio local de integración persistente
+
+1. Crear una base vacía y aislada para integración, distinta de la base exclusiva de pruebas, y configurar en el `.env` de la raíz `NODE_ENV=development`, `API_MODE=database`, `DATABASE_URL`, `JWT_SECRET`, `INTEGRATION_DEMO_PASSWORD`, `PORT=3417` y `CORS_ORIGIN=http://127.0.0.1:5175`. Generar un `JWT_SECRET` distinto para cada entorno según las instrucciones anteriores. La contraseña demo no es el secreto JWT ni la contraseña de PostgreSQL.
+2. Desde `backend/`, ejecutar `npm run db:check`, `npm run db:migrate`, `npm run db:seed:integracion` y `npm run dev`. La API local responde en `http://127.0.0.1:3417/api/v1`; health está en `/api/v1/health`. Al reiniciar, PostgreSQL conserva los cambios.
+3. En `frontend/.env`, configurar `VITE_API_BASE_URL=http://127.0.0.1:3417/api/v1` y `VITE_API_MODE=database`. Iniciar Vite como indica el [README del frontend](../frontend/README.md). El origen exacto del frontend debe coincidir con `CORS_ORIGIN`; reiniciar Vite después de cambiar sus variables.
+
+No sobrescribir archivos `.env` existentes sin revisar su contenido. No versionar ni compartir contraseñas, tokens o URLs con credenciales; el frontend nunca debe recibir `DATABASE_URL` ni `JWT_SECRET`. Estas URLs son locales, no un entorno compartido publicado. Usar solo datos ficticios y restringir el acceso de red: las cuentas de integración tienen permisos reales sobre la base.
+
+La prueba `tests/database/entorno-integracion.test.ts` inicia el proceso real de la API con PostgreSQL aislado, comprueba el contrato de identidad, JWT y CORS, escribe un perfil y confirma la lectura tras reiniciar. La prueba se incluye en `npm run test:db` y en CI.
+
 ## Comprobaciones
 
 Desde `backend/`:

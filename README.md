@@ -53,7 +53,7 @@ Los cambios del mock se guardan solo en memoria y se pierden al reiniciar. La ag
 
 ## Backend persistente para la entrega final
 
-El backend con PostgreSQL está en desarrollo y **no es el perfil de evaluación del prototipo**. Su configuración local, migraciones y pruebas se describen en el [README del backend](backend/README.md#conexión-a-postgresql-en-desarrollo-para-entrega-final). Requiere `API_MODE=database`, una base PostgreSQL y un `JWT_SECRET` propios; nunca usar credenciales reales en el repositorio ni apuntar las pruebas a una base de producción. La integración completa con el frontend y el despliegue final se verificarán en PGSI-22.
+El backend con PostgreSQL está en desarrollo y **no es el perfil de evaluación del prototipo**. Su [inicio local de integración](backend/README.md#inicio-local-de-integración-persistente) explica la configuración, migraciones y datos ficticios. Requiere `API_MODE=database`, una base PostgreSQL y un `JWT_SECRET` propios; nunca usar credenciales reales en el repositorio ni apuntar las pruebas a una base de producción. Las URLs locales no son un entorno compartido publicado. La integración completa con el frontend y el despliegue final siguen pendientes.
 
 ## Colección Postman del prototipo
 

@@ -23,6 +23,8 @@ npm test
 
 Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rutas de la aplicación que no correspondan a archivos estáticos. `npm run preview` permite revisar localmente el build.
 
+Para conectar la API persistente local, configurar el backend y `frontend/.env` como se indica en el [inicio de integración](../backend/README.md#inicio-local-de-integración-persistente). El modo `database` desactiva el buzón ficticio del mock. La agenda y disponibilidad todavía usan un profesional demo fijo, por lo que la integración general de múltiples profesionales sigue pendiente.
+
 Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 
 ## Módulos disponibles y modo prototipo
