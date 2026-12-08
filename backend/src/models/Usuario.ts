@@ -28,7 +28,7 @@ export function defineUsuario(database: Sequelize) {
     telefono: { type: DataTypes.STRING(30), allowNull: true },
     estado: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'activo' },
     creado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
-    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
+    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   }, {
     sequelize: database,
     modelName: 'Usuario',

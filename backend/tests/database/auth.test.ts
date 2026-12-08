@@ -209,6 +209,9 @@ test('login, perfil propio, permisos, desactivación y roles vigentes', async ()
   assert.equal(updated.status, 200);
   const updatedBody = await readJson<{ data: Record<string, unknown> }>(updated);
   assert.equal(updatedBody.data.nombre, 'Nombre actualizado');
+  assert.equal(updatedBody.data.telefono, null);
+  assert.equal(typeof updatedBody.data.actualizado_en, 'string');
+  assert.ok(Number.isFinite(Date.parse(String(updatedBody.data.actualizado_en))));
   const forbiddenUpdate = await fetch(`${baseUrl}/me`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${response.data.access_token}`, 'Content-Type': 'application/json' },

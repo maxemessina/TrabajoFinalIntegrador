@@ -47,6 +47,8 @@ Agenda, disponibilidad e historial usan la API configurada. Con el perfil mock r
 
 La CI del frontend ejecuta `npm ci`, lint, build, pruebas unitarias y pruebas de integración con la API mock. Para ejecutar localmente estas últimas, instalar también las dependencias del backend y correr `npm run test:mock` desde `frontend/`. Las pruebas levantan instancias HTTP mock aisladas en puertos libres, no leen `.env` ni se conectan a PostgreSQL; validan identidad, pacientes y el ciclo de reserva, consulta, reprogramación, cancelación y exportación XLSX de turnos. Son pruebas de integración de clientes HTTP, no reemplazan una prueba E2E visual en navegador.
 
+La CI también ejecuta `npm run test:database` desde `frontend/` con dependencias de ambos proyectos y `TEST_DATABASE_URL` apuntando a una base PostgreSQL exclusiva de pruebas, nunca a desarrollo o producción. La prueba aplica migraciones, crea y elimina un esquema temporal, carga el seed de integración y conecta los clientes HTTP de identidad y pacientes a la API persistente. Comprueba los tres roles, ambos profesionales, permisos y cambios tras reiniciar la API. No sustituye una prueba visual ni la verificación completa de todos los módulos.
+
 ## Directorio y administración (prototipo)
 
 Para repetir los flujos, iniciar frontend y backend con el perfil mock como se indicó arriba. Usar únicamente datos ficticios: las modificaciones se conservan en memoria y se pierden al reiniciar.

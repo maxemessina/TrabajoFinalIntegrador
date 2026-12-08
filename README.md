@@ -109,4 +109,4 @@ El origen exacto del sitio publicado debe coincidir con `CORS_ORIGIN` de la API,
 
 ## Integración continua
 
-GitHub Actions comprueba la estructura inicial, que los archivos `.env` estén ignorados y no versionados, y los errores de espacios del último commit en pushes y PR hacia `dev` o `main`. Ejecuta lint, compilación y pruebas del frontend, incluidas pruebas de integración con el mock; también ejecuta lint, compilación, verificación de tipos y pruebas del backend, además de migraciones y pruebas contra PostgreSQL temporal.
+GitHub Actions comprueba la estructura inicial, que los archivos `.env` estén ignorados y no versionados, y los errores de espacios del último commit en pushes y PR hacia `dev` o `main`. Ejecuta lint, compilación y pruebas del frontend, incluidas pruebas de integración con el mock y de sus clientes de identidad y pacientes contra PostgreSQL temporal; también ejecuta lint, compilación, verificación de tipos y pruebas del backend, además de migraciones y pruebas de base.
