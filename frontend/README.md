@@ -23,6 +23,8 @@ npm test
 
 Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rutas de la aplicación que no correspondan a archivos estáticos. `npm run preview` permite revisar localmente el build.
 
+Para conectar la API persistente local, configurar el backend y `frontend/.env` como se indica en el [inicio de integración](../backend/README.md#inicio-local-de-integración-persistente). El modo `database` desactiva el buzón ficticio del mock. La agenda y disponibilidad todavía usan un profesional demo fijo, por lo que la integración general de múltiples profesionales sigue pendiente.
+
 Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 
 ## Módulos disponibles y modo prototipo
@@ -44,6 +46,8 @@ En disponibilidad se pueden seleccionar varios días y una fecha final de vigenc
 Agenda, disponibilidad e historial usan la API configurada. Con el perfil mock recomendado para el prototipo sus cambios quedan solo en memoria y no escriben en PostgreSQL. La autorización se valida también en la API: ocultar rutas o botones no sustituye los permisos del servidor.
 
 La CI del frontend ejecuta `npm ci`, lint, build, pruebas unitarias y pruebas de integración con la API mock. Para ejecutar localmente estas últimas, instalar también las dependencias del backend y correr `npm run test:mock` desde `frontend/`. Las pruebas levantan instancias HTTP mock aisladas en puertos libres, no leen `.env` ni se conectan a PostgreSQL; validan identidad, pacientes y el ciclo de reserva, consulta, reprogramación, cancelación y exportación XLSX de turnos. Son pruebas de integración de clientes HTTP, no reemplazan una prueba E2E visual en navegador.
+
+La CI también ejecuta `npm run test:database` desde `frontend/` con dependencias de ambos proyectos y `TEST_DATABASE_URL` apuntando a una base PostgreSQL exclusiva de pruebas, nunca a desarrollo o producción. La prueba aplica migraciones, crea y elimina un esquema temporal, carga el seed de integración y conecta los clientes HTTP de identidad y pacientes a la API persistente. Comprueba los tres roles, ambos profesionales, permisos y cambios tras reiniciar la API. No sustituye una prueba visual ni la verificación completa de todos los módulos.
 
 ## Directorio y administración (prototipo)
 

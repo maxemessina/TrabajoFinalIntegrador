@@ -20,7 +20,7 @@ export function defineEspecialidad(database: Sequelize) {
     nombre: { type: DataTypes.STRING(100), allowNull: false },
     activa: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     creado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
-    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
+    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   }, {
     sequelize: database,
     modelName: 'Especialidad',

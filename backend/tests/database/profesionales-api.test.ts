@@ -760,6 +760,8 @@ test('el administrador gestiona trabajos y el publico solo ve los visibles', asy
   const { data: edited } = await updated.json();
 
   assert.equal(edited.titulo, 'Trabajo actualizado');
+  assert.equal(typeof edited.actualizado_en, 'string');
+  assert.ok(Number.isFinite(Date.parse(edited.actualizado_en)));
 
   const removed = await request(
     `${path}/${trabajo.id}`,

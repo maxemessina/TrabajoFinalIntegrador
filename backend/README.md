@@ -273,6 +273,49 @@ La carga es transaccional y registra `demo_v1` en `schema_seeds`. Repetirla, inc
 
 Incluye usuarios y roles, catálogos, perfiles, un trabajo, un horario, un bloqueo, un turno atendido, una ficha y una nota con texto ficticio. Las cuentas están inactivas y tienen un marcador que no es una contraseña ni un hash válido: **no permiten iniciar sesión**. El profesional y su trabajo no están publicados. No crea tokens, visitas ni notificaciones pendientes, y no envía mensajes. El seed escribe en PostgreSQL y no implementa el modo mock del prototipo.
 
+### Datos para integración final
+
+En una base aislada sin datos reales y con acceso restringido, configurar `NODE_ENV=development` o `test`, `DATABASE_URL` y `INTEGRATION_DEMO_PASSWORD` en el `.env` local de la raíz, nunca en Git. La contraseña debe tener entre 10 y 128 caracteres y se usa para las cuatro cuentas demo; compartirla por un canal seguro y no reutilizar credenciales reales. Estas cuentas no son para producción ni para un entorno público.
+
+Desde `backend/`:
+
+```sh
+npm run db:migrate
+npm run db:seed:integracion
+```
+
+Las cuentas son `integracion.paciente@ejemplo.invalid`, `integracion.admin@ejemplo.invalid`, `integracion.profesional1@ejemplo.invalid` e `integracion.profesional2@ejemplo.invalid`. Cada profesional tiene zona, especialidad, trabajo visible, horarios de lunes a viernes y una ficha con turno atendido y nota ficticia para el paciente demo.
+
+El seed es independiente de `demo_v1`, transaccional y registra `integracion_v1`: repetirlo no duplica ni modifica datos, cambia contraseñas ni restaura registros borrados. Si hay conflictos, la carga se revierte. Comprobar la URL de la base antes de ejecutarlo: `NODE_ENV` no garantiza aislamiento.
+
+### Inicio local de integración persistente
+
+1. Crear una base vacía y aislada para integración, distinta de la base exclusiva de pruebas, y configurar en el `.env` de la raíz `NODE_ENV=development`, `API_MODE=database`, `DATABASE_URL`, `JWT_SECRET`, `INTEGRATION_DEMO_PASSWORD`, `PORT=3417` y `CORS_ORIGIN=http://127.0.0.1:5175`. Generar un `JWT_SECRET` distinto para cada entorno según las instrucciones anteriores. La contraseña demo no es el secreto JWT ni la contraseña de PostgreSQL.
+2. Desde `backend/`, ejecutar `npm run db:check`, `npm run db:migrate`, `npm run db:seed:integracion` y `npm run dev`. La API local responde en `http://127.0.0.1:3417/api/v1`; health está en `/api/v1/health`. Al reiniciar, PostgreSQL conserva los cambios.
+3. En `frontend/.env`, configurar `VITE_API_BASE_URL=http://127.0.0.1:3417/api/v1` y `VITE_API_MODE=database`. Iniciar Vite como indica el [README del frontend](../frontend/README.md). El origen exacto del frontend debe coincidir con `CORS_ORIGIN`; reiniciar Vite después de cambiar sus variables.
+
+No sobrescribir archivos `.env` existentes sin revisar su contenido. No versionar ni compartir contraseñas, tokens o URLs con credenciales; el frontend nunca debe recibir `DATABASE_URL` ni `JWT_SECRET`. Estas URLs son locales, no un entorno compartido publicado. Usar solo datos ficticios y restringir el acceso de red: las cuentas de integración tienen permisos reales sobre la base.
+
+Si ya existe una configuración del prototipo y se quiere conservarla, se puede usar un archivo ignorado `.env.integracion.local` en la raíz con todas las variables del paso 1. Desde `backend/`, cargarlo antes del archivo habitual al ejecutar los comandos:
+
+```powershell
+$env:DOTENV_CONFIG_PATH = '..\.env.integracion.local'
+node -r dotenv/config src/database/check.ts
+node -r dotenv/config src/database/migrate.ts
+node -r dotenv/config src/database/seed-integracion.ts
+node -r dotenv/config --watch src/server.ts
+```
+
+Las variables ya presentes en el entorno tienen prioridad; el `.env` habitual de la raíz solo completa valores faltantes. Revisar la configuración efectiva antes de ejecutar migraciones o el seed. Para el frontend, usar `frontend/.env.integracion.local` con las dos variables del paso 3 y ejecutar desde `frontend/`:
+
+```powershell
+npm run dev -- --mode integracion --host 127.0.0.1 --port 5175 --strictPort
+```
+
+Vite combina ese archivo con los demás archivos `.env`; las variables exportadas en el entorno tienen prioridad. No compartir el secreto JWT. La contraseña demo y, si se usa una base compartida, su URL con credenciales se entregan únicamente al equipo por un canal seguro. Ver la [guía de base compartida](../docs/integracion-base-compartida.md).
+
+La prueba `tests/database/entorno-integracion.test.ts` inicia el proceso real de la API con PostgreSQL aislado, comprueba el contrato de identidad, JWT y CORS, escribe un perfil y confirma la lectura tras reiniciar. La prueba se incluye en `npm run test:db` y en CI.
+
 ## Comprobaciones
 
 Desde `backend/`:

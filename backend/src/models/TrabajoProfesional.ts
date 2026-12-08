@@ -21,7 +21,7 @@ export function defineTrabajoProfesional(database: Sequelize) {
     imagen_url: { type: DataTypes.TEXT, allowNull: true },
     visible: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     creado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
-    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
+    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   }, {
     sequelize: database,
     modelName: 'TrabajoProfesional',
