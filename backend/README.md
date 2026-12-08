@@ -296,6 +296,24 @@ El seed es independiente de `demo_v1`, transaccional y registra `integracion_v1`
 
 No sobrescribir archivos `.env` existentes sin revisar su contenido. No versionar ni compartir contraseñas, tokens o URLs con credenciales; el frontend nunca debe recibir `DATABASE_URL` ni `JWT_SECRET`. Estas URLs son locales, no un entorno compartido publicado. Usar solo datos ficticios y restringir el acceso de red: las cuentas de integración tienen permisos reales sobre la base.
 
+Si ya existe una configuración del prototipo y se quiere conservarla, se puede usar un archivo ignorado `.env.integracion.local` en la raíz con todas las variables del paso 1. Desde `backend/`, cargarlo antes del archivo habitual al ejecutar los comandos:
+
+```powershell
+$env:DOTENV_CONFIG_PATH = '..\.env.integracion.local'
+node -r dotenv/config src/database/check.ts
+node -r dotenv/config src/database/migrate.ts
+node -r dotenv/config src/database/seed-integracion.ts
+node -r dotenv/config --watch src/server.ts
+```
+
+Las variables ya presentes en el entorno tienen prioridad; el `.env` habitual de la raíz solo completa valores faltantes. Revisar la configuración efectiva antes de ejecutar migraciones o el seed. Para el frontend, usar `frontend/.env.integracion.local` con las dos variables del paso 3 y ejecutar desde `frontend/`:
+
+```powershell
+npm run dev -- --mode integracion --host 127.0.0.1 --port 5175 --strictPort
+```
+
+Vite combina ese archivo con los demás archivos `.env`; las variables exportadas en el entorno tienen prioridad. La contraseña demo se consulta en el archivo local y, si es necesario compartirla con el equipo, debe enviarse por un canal seguro; no compartir el secreto JWT ni la URL de PostgreSQL con credenciales.
+
 La prueba `tests/database/entorno-integracion.test.ts` inicia el proceso real de la API con PostgreSQL aislado, comprueba el contrato de identidad, JWT y CORS, escribe un perfil y confirma la lectura tras reiniciar. La prueba se incluye en `npm run test:db` y en CI.
 
 ## Comprobaciones
