@@ -5,7 +5,7 @@ export type Session = { token: string; user: User; expiresAt: number }
 export type SessionContextValue = {
   session: Session | null
   notice: string
-  signIn: (email: string, password: string) => Promise<void>
+  signIn: (email: string, password: string, captchaToken?: string) => Promise<void>
   signOut: (reason?: string) => void
   updateUser: (token: string, user: User) => void
 }

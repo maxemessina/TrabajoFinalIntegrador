@@ -64,6 +64,20 @@ test('registro envía los campos del contrato y valida usuario y paciente', asyn
   assert.deepEqual(await auth.register(input), { usuario: user, paciente: patient })
 })
 
+test('login y registro envían el token CAPTCHA solamente cuando se proporciona', async () => {
+  const input = { nombre: 'Ana', apellido: 'Ejemplo', email: 'ana@example.com', password: 'ejemplo-ficticio' }
+  const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async (url, init) => {
+    const body = JSON.parse(String(init?.body))
+    assert.equal(body.captcha_token, 'captcha-ficticio')
+    if (url.endsWith('/auth/login')) {
+      return Response.json({ data: { access_token: 'token-ficticio', token_type: 'Bearer', expires_in: 3600, usuario: user } })
+    }
+    return Response.json({ data: { usuario: user, paciente: patient } }, { status: 201 })
+  }))
+  await auth.login(input.email, input.password, 'captcha-ficticio')
+  await auth.register({ ...input, captcha_token: 'captcha-ficticio' })
+})
+
 test('registro rechaza respuestas incompletas o vacías', async () => {
   const input = { nombre: 'Ana', apellido: 'Ejemplo', email: 'ana@example.com', password: 'ejemplo-ficticio' }
   for (const response of [Response.json({ data: { usuario: user } }), new Response(null, { status: 204 })]) {

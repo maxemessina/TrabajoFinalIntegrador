@@ -148,11 +148,11 @@ En modo `database`, si `DATABASE_URL` no está configurada, las rutas de auth de
 
 ### reCAPTCHA en desarrollo (PGSI-31)
 
-El backend persistente admite verificación de Google reCAPTCHA v2 en `POST /auth/registro` y `POST /auth/login`. Por compatibilidad, está desactivada por defecto y no afecta al perfil mock del prototipo. **La interfaz todavía no solicita el desafío:** no habilitarla en un entorno usado por el frontend hasta integrar el widget y sus claves públicas. Esta configuración parcial no completa la seguridad para producción.
+El backend persistente admite verificación de Google reCAPTCHA v2 en `POST /auth/registro` y `POST /auth/login`. Por compatibilidad, está desactivada por defecto y no afecta al perfil mock del prototipo. El frontend persistente incluye el widget; configurar ambos lados de forma coordinada según el [README del frontend](../frontend/README.md#recaptcha-de-registro-e-inicio-de-sesión). Esta configuración parcial no completa la seguridad para producción.
 
 Para probar la API de forma aislada, configurar `RECAPTCHA_ENABLED=true`, `RECAPTCHA_SECRET_KEY` con la clave privada y `RECAPTCHA_EXPECTED_HOSTNAME` con el hostname exacto del frontend, sin esquema ni puerto. Guardar la clave privada solo en variables de entorno o `.env` ignorado, nunca en Git ni en el frontend. Si falta o es inválida la configuración, el backend no arranca. El cliente debe enviar `captcha_token` en cada registro y login: falta o token inválido/expirado devuelve `400`; un fallo de Google o una respuesta inesperada devuelve `503`, sin exponer claves ni tokens. La verificación usa HTTPS, timeout y exige el hostname configurado. Cada token es de un solo uso y debe renovarse tras un intento.
 
-El verificador y las rutas se prueban con dobles, sin llamar a Google ni necesitar claves reales. En el siguiente bloque falta integrar el widget, verificar con credenciales de prueba y completar el correo de identidad.
+El verificador, las rutas y el widget se prueban con dobles, sin llamar a Google ni necesitar claves reales. Falta verificar el flujo con Google y credenciales de prueba, y completar el correo de identidad.
 
 ## Pacientes (PGSI-6)
 

@@ -7,6 +7,7 @@ import { createApp } from '../../../backend/src/app.ts'
 import { createDatabase, readDatabaseUrl } from '../../../backend/src/database/connection.ts'
 import { runMigrations } from '../../../backend/src/database/migrator.ts'
 import { seedIntegracion } from '../../../backend/src/database/seeders/integracion.ts'
+import { HttpError } from '../../../backend/src/http-error.ts'
 import { ApiError, createApiClient } from '../../src/api/client.ts'
 import { createAuthApi } from '../../src/api/auth.ts'
 import { createPatientsApi } from '../../src/api/patients.ts'
@@ -191,4 +192,43 @@ test('búsqueda, paginación y XLSX completo respetan filtros y permisos con Pos
   assert.match(strings, /Exportable 101/)
   assert.match(strings, /Exportable 000/)
   assert.doesNotMatch(strings, /Exportable 102/)
+})
+
+test('clientes de identidad envían CAPTCHA a la API persistente cuando está habilitado', async () => {
+  const used = new Set<string>()
+  const protectedApp = createApp(
+    { corsOrigin: 'http://127.0.0.1:5175' },
+    {
+      database, jwtSecret: 'test-secret-with-more-than-32-random-looking-bytes',
+      captchaVerifier: {
+        async verify(token) {
+          if (!['captcha-registro', 'captcha-login'].includes(token) || used.has(token)) {
+            throw new HttpError(400, 'VALIDATION_ERROR', 'CAPTCHA inválido')
+          }
+          used.add(token)
+        },
+      },
+    },
+  )
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = protectedApp.listen(0, '127.0.0.1', () => resolve(instance))
+    instance.on('error', reject)
+  })
+  try {
+    const address = listener.address()
+    if (!address || typeof address === 'string') throw new Error('La API no tiene un puerto TCP')
+    const auth = createAuthApi(createApiClient(`http://127.0.0.1:${address.port}/api/v1`))
+    const input = {
+      nombre: 'Captcha', apellido: 'Prueba', email: 'captcha@ejemplo.invalid', password,
+    }
+    await assert.rejects(auth.register(input), (error) => error instanceof ApiError && error.status === 400)
+    await auth.register({ ...input, captcha_token: 'captcha-registro' })
+    await assert.rejects(auth.login(input.email, password, 'captcha-registro'),
+      (error) => error instanceof ApiError && error.status === 400)
+    assert.equal((await auth.login(input.email, password, 'captcha-login')).usuario.email, input.email)
+    await assert.rejects(auth.login(input.email, password, 'captcha-login'),
+      (error) => error instanceof ApiError && error.status === 400)
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()))
+  }
 })

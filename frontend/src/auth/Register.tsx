@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import type ReCAPTCHA from 'react-google-recaptcha'
 import { Link, useSearchParams } from 'react-router-dom'
 import { register } from '../api/auth'
 import { FormError } from './form-errors'
 import { passwordError } from './validation'
+import { CaptchaField } from './CaptchaField'
+import { readRecaptchaSettings } from './recaptcha'
 
 export function Register() {
   const [params] = useSearchParams()
@@ -19,12 +22,20 @@ export function Register() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [success, setSuccess] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaRef = useRef<ReCAPTCHA>(null)
+  const captcha = readRecaptchaSettings()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (loading) return
     const invalidPassword = passwordError(password, confirmation)
     if (!nombre.trim() || !apellido.trim() || invalidPassword) {
       setError(invalidPassword ?? 'El nombre y el apellido no pueden estar vacíos.')
+      return
+    }
+    if (captcha.enabled && ('error' in captcha || !captchaToken)) {
+      setError('Completá la verificación de seguridad para continuar.')
       return
     }
     setError(null)
@@ -34,6 +45,7 @@ export function Register() {
         nombre, apellido, email, password,
         ...(telefono.trim() ? { telefono } : {}),
         ...(fechaNacimiento ? { fecha_nacimiento: fechaNacimiento } : {}),
+        ...(captcha.enabled && captchaToken ? { captcha_token: captchaToken } : {}),
       })
       setPassword('')
       setConfirmation('')
@@ -41,6 +53,10 @@ export function Register() {
     } catch (reason) {
       setError(reason)
     } finally {
+      if (captcha.enabled) {
+        captchaRef.current?.reset()
+        setCaptchaToken(null)
+      }
       setLoading(false)
     }
   }
@@ -52,7 +68,9 @@ export function Register() {
   return (
     <section className="content">
       <h1>Crear cuenta</h1>
-      <p>Registrate como paciente con datos ficticios para el prototipo.</p>
+      <p>{import.meta.env.VITE_API_MODE === 'mock'
+        ? 'Registrate como paciente con datos ficticios para el prototipo.'
+        : 'Registrate como paciente.'}</p>
       <form className="form" onSubmit={handleSubmit}>
         <label htmlFor="nombre">Nombre</label>
         <input id="nombre" autoComplete="given-name" required maxLength={100} value={nombre} onChange={(event) => setNombre(event.target.value)} />
@@ -69,8 +87,11 @@ export function Register() {
         <small id="password-help">Entre 10 y 128 caracteres.</small>
         <label htmlFor="registro-confirmacion">Confirmar contraseña</label>
         <input id="registro-confirmacion" type="password" autoComplete="new-password" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+        {captcha.enabled && ('error' in captcha
+          ? <p className="error" role="alert">{captcha.error}</p>
+          : <CaptchaField siteKey={captcha.siteKey} widgetRef={captchaRef} onChange={setCaptchaToken} />)}
         <FormError error={error} />
-        <button className="button" type="submit" disabled={loading}>{loading ? 'Registrando…' : 'Crear cuenta'}</button>
+        <button className="button" type="submit" disabled={loading || (captcha.enabled && !captchaToken)}>{loading ? 'Registrando…' : 'Crear cuenta'}</button>
       </form>
       <Link to={login}>Ya tengo una cuenta</Link>
     </section>

@@ -56,6 +56,7 @@ type Registration = {
   password: string
   telefono?: string
   fecha_nacimiento?: string
+  captcha_token?: string
 }
 
 type RegistrationResponse = { data: { usuario: User; paciente: Patient } }
@@ -85,9 +86,9 @@ function requireResponse<T>(response: T | null): T {
 
 export function createAuthApi(client: ReturnType<typeof createApiClient>) {
   return {
-    async login(email: string, password: string) {
+    async login(email: string, password: string, captchaToken?: string) {
       const response = await client.request('/auth/login', isLoginResponse, {
-        method: 'POST', body: { email, password },
+        method: 'POST', body: { email, password, ...(captchaToken ? { captcha_token: captchaToken } : {}) },
       })
       return requireResponse(response).data
     },

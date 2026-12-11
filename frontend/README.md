@@ -26,6 +26,20 @@ Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rut
 
 Para conectar la API persistente local, configurar el backend y `frontend/.env` como se indica en el [inicio de integración](../backend/README.md#inicio-local-de-integración-persistente). El modo `database` desactiva el buzón ficticio del mock. La agenda y disponibilidad todavía usan un profesional demo fijo, por lo que la integración general de múltiples profesionales sigue pendiente.
 
+### reCAPTCHA de registro e inicio de sesión
+
+Está desactivado por defecto. Para habilitarlo en el perfil persistente, registrar el hostname del frontend en Google reCAPTCHA v2 (casilla «No soy un robot»), y configurar en `frontend/.env`:
+
+```env
+VITE_API_MODE=database
+VITE_RECAPTCHA_ENABLED=true
+VITE_RECAPTCHA_SITE_KEY=CLAVE_PUBLICA
+```
+
+Configurar también `RECAPTCHA_ENABLED=true`, la clave privada correspondiente y el hostname exacto en el backend, como indica su [README](../backend/README.md#recaptcha-en-desarrollo-pgsi-31). Activar o desactivar ambos lados de forma coordinada; con el backend activo, un frontend sin CAPTCHA no podrá iniciar sesión ni registrar cuentas. Reiniciar Vite después de cambiar variables; en un despliegue estático deben estar disponibles durante el build. La clave pública es visible en el navegador; nunca poner la clave privada en variables `VITE_` ni subirla a Git.
+
+El botón se habilita al completar el desafío y se solicita uno nuevo después de cada intento. Una configuración inválida o un fallo de carga bloquea el envío; ante un fallo de carga, comprobar la conexión y recargar la página. El perfil mock no usa CAPTCHA y debe conservarlo desactivado. Las pruebas automatizadas simulan Google; todavía falta validar el flujo con claves y servicio reales. El correo real y la activación de cuentas también siguen pendientes.
+
 Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 
 ## Módulos disponibles y modo prototipo
