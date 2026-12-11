@@ -5,8 +5,9 @@ import { HttpError } from '../http-error.ts';
 import { defineModels } from '../models/index.ts';
 import type { CodigoRol } from '../models/Rol.ts';
 import { accessTokenLifetimeSeconds, createAccessTokenService } from './access-token.service.ts';
-import type { EmailService } from './email.service.ts';
+import type { EmailService, EmailVerificationSender, IdentityEmail } from './email.service.ts';
 import { EmailDeliveryError } from './email.service.ts';
+import { createEmailVerificationService } from './email-verification.service.ts';
 import { hashPassword, PasswordValidationError, verifyPassword } from './password.service.ts';
 
 const resetTokenLifetimeMilliseconds = 30 * 60 * 1000;
@@ -48,11 +49,30 @@ export function createAuthService(
   jwtSecret: string,
   emailService: EmailService,
   models: ApplicationModels = defineModels(database),
+  verificationConfig: { required: boolean; sender?: EmailVerificationSender } = { required: false },
 ) {
   const {
     Usuario, Rol, UsuarioRol, Paciente, TokenRecuperacion,
   } = models;
   const accessTokens = createAccessTokenService(jwtSecret);
+  if (verificationConfig.required && !verificationConfig.sender) {
+    throw new Error('La verificación de registro requiere un proveedor de correo');
+  }
+  const verification = createEmailVerificationService(database, models);
+
+  async function sendVerification(message: IdentityEmail): Promise<boolean> {
+    if (!verificationConfig.sender) {
+      throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'El correo de verificación no está disponible');
+    }
+    try {
+      await verificationConfig.sender.sendEmailVerification(message);
+      return true;
+    } catch (error: unknown) {
+      if (!(error instanceof EmailDeliveryError)) throw error;
+      console.error('Falló el envío del correo de verificación');
+      return false;
+    }
+  }
 
   async function getRoleCodes(userId: string, transaction?: Transaction): Promise<CodigoRol[]> {
     const roles = await Rol.findAll({
@@ -96,8 +116,9 @@ export function createAuthService(
         throw error;
       }
 
+      let result;
       try {
-        return await database.transaction(async (transaction) => {
+        result = await database.transaction(async (transaction) => {
           const role = await Rol.findOne({ where: { codigo: 'paciente' }, transaction });
           if (!role) {
             throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'El registro no está disponible temporalmente');
@@ -108,12 +129,14 @@ export function createAuthService(
             email: normalizeEmail(input.email),
             password_hash: passwordHash,
             telefono: input.telefono ?? null,
+            email_verificado: !verificationConfig.required,
           }, { transaction });
           await UsuarioRol.create({ usuario_id: user.id, rol_id: role.id }, { transaction });
           const patient = await Paciente.create({
             usuario_id: user.id,
             fecha_nacimiento: input.fecha_nacimiento ?? null,
           }, { transaction });
+          const message = verificationConfig.required ? await verification.issue(user.id, transaction) : null;
           return {
             user: toPublicUser(user, [role.codigo]),
             patient: {
@@ -126,6 +149,7 @@ export function createAuthService(
               creado_en: patient.creado_en,
               actualizado_en: patient.actualizado_en,
             },
+            message,
           };
         });
       } catch (error: unknown) {
@@ -134,6 +158,11 @@ export function createAuthService(
         }
         throw error;
       }
+      const { message, ...registration } = result;
+      return {
+        ...registration,
+        ...(message ? { verification: { correo_aceptado: await sendVerification(message) } } : {}),
+      };
     },
 
     async login(email: string, password: string) {
@@ -145,7 +174,7 @@ export function createAuthService(
         throw new HttpError(401, 'UNAUTHENTICATED', 'Credenciales inválidas');
       }
       const passwordMatches = await verifyPassword(password, user.password_hash);
-      if (!passwordMatches || user.estado !== 'activo') {
+      if (!passwordMatches || user.estado !== 'activo' || !user.email_verificado) {
         throw new HttpError(401, 'UNAUTHENTICATED', 'Credenciales inválidas');
       }
       const roles = await getRoleCodes(user.id);
@@ -158,7 +187,7 @@ export function createAuthService(
     },
 
     async resolveIdentity(userId: string) {
-      const user = await Usuario.findOne({ where: { id: userId, estado: 'activo' } });
+      const user = await Usuario.findOne({ where: { id: userId, estado: 'activo', email_verificado: true } });
       if (!user) {
         return null;
       }
@@ -167,7 +196,7 @@ export function createAuthService(
     },
 
     async updateProfile(userId: string, changes: { nombre?: string; apellido?: string; telefono?: string | null }) {
-      const user = await Usuario.findOne({ where: { id: userId, estado: 'activo' } });
+      const user = await Usuario.findOne({ where: { id: userId, estado: 'activo', email_verificado: true } });
       if (!user) {
         throw new HttpError(401, 'UNAUTHENTICATED', 'La sesión ya no es válida');
       }
@@ -179,12 +208,24 @@ export function createAuthService(
       return accessTokens.verify(token);
     },
 
+    verifyEmail(token: string) {
+      return verification.verify(token);
+    },
+
+    async resendVerification(email: string): Promise<void> {
+      if (!verificationConfig.sender) {
+        throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'El correo de verificación no está disponible');
+      }
+      const message = await verification.issueForEmail(email);
+      if (message) await sendVerification(message);
+    },
+
     async requestPasswordReset(email: string): Promise<void> {
       const token = randomBytes(32).toString('base64url');
       const expiresAt = new Date(Date.now() + resetTokenLifetimeMilliseconds);
       const recipient = await database.transaction(async (transaction) => {
         const user = await Usuario.findOne({
-          where: { email: normalizeEmail(email), estado: 'activo' },
+          where: { email: normalizeEmail(email), estado: 'activo', email_verificado: true },
           transaction,
           lock: transaction.LOCK.UPDATE,
         });
@@ -239,7 +280,7 @@ export function createAuthService(
           ]);
         }
         const user = await Usuario.findOne({
-          where: { id: recovery.usuario_id, estado: 'activo' },
+          where: { id: recovery.usuario_id, estado: 'activo', email_verificado: true },
           transaction,
           lock: transaction.LOCK.UPDATE,
         });

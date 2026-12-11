@@ -4,6 +4,7 @@ import { Login } from './auth/Login'
 import { Profile } from './auth/Profile'
 import { Recovery, ResetPassword } from './auth/Recovery'
 import { Register } from './auth/Register'
+import { VerifyEmail } from './auth/VerifyEmail'
 import { useSession } from './auth/session-context'
 import { getPendingAreas } from './navigation/pending-areas'
 import { canViewPatientList, patientListRoles } from './navigation/patient-access'
@@ -318,6 +319,7 @@ export default function App() {
 
                 <Route path="login" element={<Login />} />
                 <Route path="registro" element={<Register />} />
+                <Route path="verificar-correo" element={<VerifyEmail />} />
                 <Route path="recuperar" element={<Recovery />} />
                 <Route path="restablecer" element={<ResetPassword />} />
 

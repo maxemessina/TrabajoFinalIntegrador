@@ -70,6 +70,7 @@ export function Login() {
         <button className="button" type="submit" disabled={loading || (captcha.enabled && !captchaToken)}>{loading ? 'Ingresando…' : 'Ingresar'}</button>
       </form>
       <p><Link to={registro}>Crear cuenta</Link></p>
+      {import.meta.env.VITE_API_MODE === 'database' && <p><Link to="/verificar-correo">Verificar correo de registro</Link></p>}
       <p><Link to="/recuperar">Olvidé mi contraseña</Link></p>
     </section>
   )

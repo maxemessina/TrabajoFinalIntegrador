@@ -59,10 +59,12 @@ type Registration = {
   captcha_token?: string
 }
 
-type RegistrationResponse = { data: { usuario: User; paciente: Patient } }
+type RegistrationResponse = { data: { usuario: User; paciente: Patient; verificacion?: { correo_aceptado: boolean } } }
 function isRegistrationResponse(value: unknown): value is RegistrationResponse {
   if (!isRecord(value) || !isRecord(value.data) || !isUser(value.data.usuario)) return false
-  return isPatient(value.data.paciente)
+  const verification = value.data.verificacion
+  return isPatient(value.data.paciente) && (verification === undefined ||
+    (isRecord(verification) && typeof verification.correo_aceptado === 'boolean'))
 }
 
 type MessageResponse = { data: { message: string } }
@@ -114,6 +116,18 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
       })
       return requireResponse(response).data.message
     },
+    async verifyEmail(token: string) {
+      const response = await client.request('/auth/verificar-correo', isMessageResponse, {
+        method: 'POST', body: { token },
+      })
+      return requireResponse(response).data.message
+    },
+    async resendVerification(email: string, captchaToken?: string) {
+      const response = await client.request('/auth/reenviar-verificacion', isMessageResponse, {
+        method: 'POST', body: { email, ...(captchaToken ? { captcha_token: captchaToken } : {}) },
+      })
+      return requireResponse(response).data.message
+    },
     async getMockRecoveryEmail(email: string) {
       const response = await client.request(
         `/mock/buzon/recuperacion?email=${encodeURIComponent(email)}`,
@@ -131,5 +145,5 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
 }
 
 export const {
-  login, getMe, updateMe, register, requestRecovery, getMockRecoveryEmail, resetPassword,
+  login, getMe, updateMe, register, requestRecovery, getMockRecoveryEmail, resetPassword, verifyEmail, resendVerification,
 } = createAuthApi(api)

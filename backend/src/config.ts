@@ -19,6 +19,17 @@ export type EmailConfig =
   | { provider: 'mock' }
   | { provider: 'resend'; apiKey: string; from: string };
 
+export function readEmailVerificationRequired(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.EMAIL_VERIFICATION_REQUIRED ?? 'false';
+  if (value !== 'true' && value !== 'false') {
+    throw new Error('EMAIL_VERIFICATION_REQUIRED debe ser true o false');
+  }
+  if (value === 'true' && (env.EMAIL_PROVIDER !== 'resend' || env.RECAPTCHA_ENABLED !== 'true')) {
+    throw new Error('La verificación de registro requiere Resend y reCAPTCHA habilitados');
+  }
+  return value === 'true';
+}
+
 export function readEmailConfig(env: NodeJS.ProcessEnv = process.env): EmailConfig {
   const provider = env.EMAIL_PROVIDER ?? 'mock';
   if (provider === 'mock') return { provider };

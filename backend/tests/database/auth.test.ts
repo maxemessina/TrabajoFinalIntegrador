@@ -12,7 +12,8 @@ import { createAuthService } from '../../src/services/auth.service.ts';
 import { createEmailVerificationService } from '../../src/services/email-verification.service.ts';
 import { createVerificacionEmail } from '../../src/database/migrations/013_create_verificacion_email.ts';
 import type { PasswordResetEmail } from '../../src/services/email.service.ts';
-import { createResendEmailService } from '../../src/services/email.service.ts';
+import { createResendEmailService, EmailDeliveryError } from '../../src/services/email.service.ts';
+import { createAccessTokenService } from '../../src/services/access-token.service.ts';
 import { verifyPassword } from '../../src/services/password.service.ts';
 import { requireAuth, requireRoles } from '../../src/middleware/auth.ts';
 import { errorHandler } from '../../src/middleware/errors.ts';
@@ -502,4 +503,95 @@ test('emitir y consumir códigos simultáneamente conserva el estado coherente',
     await service.verify(reissue.value.token);
   }
   assert.equal((await Usuario.findByPk(user.id))?.email_verificado, true);
+});
+
+test('registro protegido requiere verificar correo, permite reenviar y conserva privacidad ante fallos', async (context) => {
+  const logged = context.mock.method(console, 'error', () => {});
+  const deliveries: PasswordResetEmail[] = [];
+  let failDelivery = false;
+  const app = createApp({ corsOrigin: 'http://localhost:5173' }, {
+    database: authDatabase, jwtSecret, emailService, requireEmailVerification: true,
+    verificationSender: {
+      async sendEmailVerification(message) {
+        if (failDelivery) throw new EmailDeliveryError();
+        deliveries.push(message);
+      },
+    },
+    captchaVerifier: {
+      async verify(token) {
+        if (token !== 'captcha-valido') throw new HttpError(400, 'VALIDATION_ERROR', 'CAPTCHA inválido');
+      },
+    },
+  });
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const base = `http://127.0.0.1:${address.port}/api/v1`;
+    const request = (path: string, body: object) => fetch(`${base}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const email = `registro-verificacion-${randomUUID()}@example.invalid`;
+    const input = { nombre: 'Registro', apellido: 'Prueba', email, password: 'contraseña-inicial-3' };
+    assert.equal((await request('/auth/registro', input)).status, 400);
+    assert.equal((await request('/auth/registro', { ...input, captcha_token: 'invalido' })).status, 400);
+    const registered = await request('/auth/registro', { ...input, captcha_token: 'captcha-valido' });
+    assert.equal(registered.status, 201);
+    const data = await readJson<{ data: { usuario: { id: string }; verificacion: { correo_aceptado: boolean } } }>(registered);
+    assert.equal(data.data.verificacion.correo_aceptado, true);
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0]?.recipient, email);
+    const first = deliveries[0];
+    assert.ok(first);
+    const stored = await Usuario.findByPk(data.data.usuario.id);
+    assert.equal(stored?.email_verificado, false);
+    assert.equal((await request('/auth/login', { email, password: input.password, captcha_token: 'captcha-valido' })).status, 401);
+    const jwt = await createAccessTokenService(jwtSecret).issue(data.data.usuario.id);
+    assert.equal((await fetch(`${base}/me`, { headers: { Authorization: `Bearer ${jwt}` } })).status, 401);
+    const beforeRecovery = emails.length;
+    await request('/auth/recuperacion', { email });
+    assert.equal(emails.length, beforeRecovery);
+
+    await TokenVerificacionEmail.update({ expira_en: new Date(Date.now() - 1000) }, {
+      where: { token_hash: createHash('sha256').update(first.token).digest('hex') },
+    });
+    assert.equal((await request('/auth/verificar-correo', { token: first.token })).status, 400);
+    assert.equal((await request('/auth/reenviar-verificacion', { email })).status, 400);
+    assert.equal((await request('/auth/reenviar-verificacion', { email, captcha_token: 'invalido' })).status, 400);
+    const resent = await request('/auth/reenviar-verificacion', { email, captcha_token: 'captcha-valido' });
+    const absent = await request('/auth/reenviar-verificacion', {
+      email: `ausente-${randomUUID()}@example.invalid`, captcha_token: 'captcha-valido',
+    });
+    assert.equal(resent.status, 202);
+    assert.equal(absent.status, 202);
+    assert.deepEqual(await resent.json(), await absent.json());
+    const second = deliveries[1];
+    assert.ok(second);
+    assert.equal((await request('/auth/verificar-correo', { token: second.token })).status, 200);
+    assert.equal((await request('/auth/verificar-correo', { token: second.token })).status, 400);
+    assert.equal((await request('/auth/login', { email, password: input.password, captcha_token: 'captcha-valido' })).status, 200);
+
+    failDelivery = true;
+    const failedEmail = `fallo-registro-${randomUUID()}@example.invalid`;
+    const failed = await request('/auth/registro', { ...input, email: failedEmail, captcha_token: 'captcha-valido' });
+    assert.equal(failed.status, 201);
+    assert.equal((await readJson<{ data: { verificacion: { correo_aceptado: boolean } } }>(failed)).data.verificacion.correo_aceptado, false);
+    assert.equal((await request('/auth/login', { email: failedEmail, password: input.password, captcha_token: 'captcha-valido' })).status, 401);
+    const failedResend = await request('/auth/reenviar-verificacion', { email: failedEmail, captcha_token: 'captcha-valido' });
+    assert.equal(failedResend.status, 202);
+    assert.equal(logged.mock.callCount(), 2);
+    assert.doesNotMatch(JSON.stringify(logged.mock.calls.map((call) => call.arguments)), /@example|captcha-valido|contraseña/);
+    failDelivery = false;
+    await request('/auth/reenviar-verificacion', { email: failedEmail, captcha_token: 'captcha-valido' });
+    const retry = deliveries[2];
+    assert.ok(retry);
+    assert.equal(retry.recipient, failedEmail);
+    assert.equal((await request('/auth/verificar-correo', { token: retry.token })).status, 200);
+    assert.equal((await request('/auth/login', { email: failedEmail, password: input.password, captcha_token: 'captcha-valido' })).status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
 });

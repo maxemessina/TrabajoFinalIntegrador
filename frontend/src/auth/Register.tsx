@@ -22,6 +22,7 @@ export function Register() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [success, setSuccess] = useState(false)
+  const [verification, setVerification] = useState<{ correo_aceptado: boolean } | null>(null)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const captchaRef = useRef<ReCAPTCHA>(null)
   const captcha = readRecaptchaSettings()
@@ -41,12 +42,13 @@ export function Register() {
     setError(null)
     setLoading(true)
     try {
-      await register({
+      const result = await register({
         nombre, apellido, email, password,
         ...(telefono.trim() ? { telefono } : {}),
         ...(fechaNacimiento ? { fecha_nacimiento: fechaNacimiento } : {}),
         ...(captcha.enabled && captchaToken ? { captcha_token: captchaToken } : {}),
       })
+      setVerification(result.verificacion ?? null)
       setPassword('')
       setConfirmation('')
       setSuccess(true)
@@ -62,6 +64,17 @@ export function Register() {
   }
 
   if (success) {
+    if (verification) {
+      return (
+        <section className="content">
+          <h1>Verificá tu correo</h1>
+          <p role="status">{verification.correo_aceptado
+            ? 'Se solicitó el envío de un código. Revisá tu correo para activar la cuenta.'
+            : 'No se pudo enviar el código. Podés solicitar uno nuevo para activar la cuenta.'}</p>
+          <Link to="/verificar-correo" state={{ email, profesional }}>Ingresar código o solicitar otro</Link>
+        </section>
+      )
+    }
     return <section className="content"><h1>Registro completado</h1><p role="status">Tu cuenta fue creada. Iniciá sesión para continuar.</p><Link to={login}>Ir a iniciar sesión</Link></section>
   }
 

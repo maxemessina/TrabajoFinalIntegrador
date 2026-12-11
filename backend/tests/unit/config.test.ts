@@ -1,7 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readApiMode, readAuthConfig, readConfig, readEmailConfig, readRecaptchaConfig } from '../../src/config.ts';
+import { readApiMode, readAuthConfig, readConfig, readEmailConfig, readEmailVerificationRequired, readRecaptchaConfig } from '../../src/config.ts';
+
+test('la verificación de registro requiere Resend y CAPTCHA configurados explícitamente', () => {
+  assert.equal(readEmailVerificationRequired({}), false);
+  assert.equal(readEmailVerificationRequired({ EMAIL_VERIFICATION_REQUIRED: 'false' }), false);
+  assert.throws(() => readEmailVerificationRequired({ EMAIL_VERIFICATION_REQUIRED: 'si' }), /EMAIL_VERIFICATION_REQUIRED/);
+  assert.throws(() => readEmailVerificationRequired({ EMAIL_VERIFICATION_REQUIRED: 'true' }), /Resend y reCAPTCHA/);
+  assert.throws(() => readEmailVerificationRequired({
+    EMAIL_VERIFICATION_REQUIRED: 'true', EMAIL_PROVIDER: 'resend', RECAPTCHA_ENABLED: 'false',
+  }), /Resend y reCAPTCHA/);
+  assert.equal(readEmailVerificationRequired({
+    EMAIL_VERIFICATION_REQUIRED: 'true', EMAIL_PROVIDER: 'resend', RECAPTCHA_ENABLED: 'true',
+  }), true);
+});
 
 test('el proveedor de correo exige configuración explícita y válida', () => {
   assert.deepEqual(readEmailConfig({}), { provider: 'mock' });

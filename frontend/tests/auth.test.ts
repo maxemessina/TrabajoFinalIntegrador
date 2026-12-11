@@ -87,6 +87,29 @@ test('registro rechaza respuestas incompletas o vacías', async () => {
   }
 })
 
+test('registro valida el estado de envío y la verificación utiliza los endpoints correctos', async () => {
+  const input = { nombre: 'Ana', apellido: 'Ejemplo', email: 'ana@example.com', password: 'ejemplo-ficticio' }
+  const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async (url, init) => {
+    const body = JSON.parse(String(init?.body))
+    if (url.endsWith('/auth/registro')) {
+      return Response.json({ data: { usuario: user, paciente: patient, verificacion: { correo_aceptado: false } } })
+    }
+    if (url.endsWith('/auth/verificar-correo')) {
+      assert.deepEqual(body, { token: 'codigo-ficticio' })
+      return Response.json({ data: { message: 'Correo verificado.' } })
+    }
+    assert.equal(url, 'https://mock.example/api/v1/auth/reenviar-verificacion')
+    assert.deepEqual(body, { email: input.email, captcha_token: 'captcha-ficticio' })
+    return Response.json({ data: { message: 'Solicitud recibida.' } })
+  }))
+  assert.equal((await auth.register(input)).verificacion?.correo_aceptado, false)
+  assert.equal(await auth.verifyEmail('codigo-ficticio'), 'Correo verificado.')
+  assert.equal(await auth.resendVerification(input.email, 'captcha-ficticio'), 'Solicitud recibida.')
+  const invalid = createAuthApi(createApiClient('https://mock.example/api/v1', async () =>
+    Response.json({ data: { usuario: user, paciente: patient, verificacion: { correo_aceptado: 'si' } } })))
+  await assert.rejects(invalid.register(input), (error) => error instanceof ApiError && error.code === 'INVALID_RESPONSE')
+})
+
 test('recuperación y restablecimiento envían el contrato y conservan el mensaje', async () => {
   const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async (url, init) => {
     assert.equal(init?.method, 'POST')

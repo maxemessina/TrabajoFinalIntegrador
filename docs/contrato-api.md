@@ -110,7 +110,7 @@ Las 17 entidades están definidas en el [diccionario del DER](DER.md#4-diccionar
 | `fichas_clinicas` | UUID `id`; FK a paciente y profesional; par único | Solo el profesional dueño. |
 | `notas_clinicas` | UUID `id`; `ficha_id` → ficha, `turno_id?` → turno | Solo el profesional dueño de la ficha. |
 | `tokens_recuperacion` | UUID `id`; `usuario_id` → usuario | Interna; no se lista ni devuelve su hash. |
-| `tokens_verificacion_email` | UUID `id`; `usuario_id` → usuario | Interna, preparada para verificar el correo; todavía no está conectada al registro ni expuesta por API. |
+| `tokens_verificacion_email` | UUID `id`; `usuario_id` → usuario | Interna; el hash no se lista ni devuelve. |
 | `notificaciones` | UUID `id`; `turno_id` → turno | Interna; no se ofrece un CRUD público. |
 | `eventos_visita` | UUID `id`; `usuario_id?` → usuario, `profesional_id?` → profesional | Interna; solo agregados administrativos, sujeto a privacidad. |
 
@@ -145,6 +145,8 @@ Los campos públicos derivados `nombre` y `apellido` provienen de `usuarios`; se
 | `POST /auth/login` | Público | `email`, `password`. `200`: `data.access_token`, `token_type` (`Bearer`), `expires_in` en segundos y `usuario`. Credenciales inválidas: `401`. |
 | `POST /auth/recuperacion` | Público | `email`. `202` con el mismo mensaje exista o no la cuenta; no devuelve token. |
 | `POST /auth/restablecimiento` | Público | `token`, `password`. `200` con `data.message` de confirmación; token inválido, usado o expirado: `400 VALIDATION_ERROR`. |
+| `POST /auth/verificar-correo` | Público | `token` de registro. `200` con `data.message`; código inválido, usado o expirado: `400 VALIDATION_ERROR`. |
+| `POST /auth/reenviar-verificacion` | Público | `email` y `captcha_token`. `202` genérico sin confirmar si existe la cuenta ni la entrega; CAPTCHA inválido: `400`; servicio no disponible: `503`. |
 | `GET /me` | Autenticado | `200` con el usuario propio. |
 | `PATCH /me` | Autenticado | Modifica `nombre`, `apellido`, `telefono`; `200` con usuario propio. No cambia email, roles, estado ni contraseña. |
 
@@ -155,6 +157,8 @@ El token de recuperación es aleatorio, de un solo uso, expira a los 30 minutos 
 El proveedor persistente de recuperación puede configurarse con Resend; el correo contiene el código y un enlace sin token. Ante un fallo de entrega del proveedor se registra un error sanitizado y se mantiene la respuesta genérica `202`, que no confirma entrega. Los códigos previos se invalidan también si el envío falla. Por defecto el correo persistente es simulado y no entrega mensajes; ver [configuración](../backend/README.md#correo-de-recuperación-pgsi-31).
 
 Cuando se habilita reCAPTCHA en el backend persistente, registro y login requieren además `captcha_token`. Un token ausente, inválido o expirado devuelve `400 VALIDATION_ERROR`; si el proveedor no está disponible, `503 SERVICE_UNAVAILABLE`. Cada intento necesita un token nuevo. El perfil mock no aplica esta verificación. Para configurar el widget y el backend conjuntamente, consultar el [README del frontend](../frontend/README.md#recaptcha-de-registro-e-inicio-de-sesión).
+
+Si `EMAIL_VERIFICATION_REQUIRED=true`, el registro persistente devuelve además `data.verificacion.correo_aceptado` (booleano): indica si el proveedor aceptó la solicitud, no si entregó el mensaje. La cuenta no puede iniciar sesión ni recuperar contraseña hasta verificar su correo. Si el envío falla, queda pendiente y se puede solicitar un código nuevo. Los códigos de verificación son distintos de los de recuperación, vencen a los 30 minutos, se guardan como hash y son de un solo uso. Reenviar invalida los anteriores incluso ante fallo del proveedor. La opción exige Resend y reCAPTCHA y está desactivada por defecto; no modifica el registro mock. Las cuentas preexistentes se consideran verificadas por compatibilidad, sin demostrar la titularidad de su correo.
 
 Ejemplo de registro (`POST /api/v1/auth/registro`):
 
