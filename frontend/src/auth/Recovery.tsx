@@ -67,7 +67,7 @@ export function Recovery() {
           )}
         </div>
       )}
-      <p><Link to="/restablecer">Ya tengo un token de recuperación</Link></p>
+      <p><Link to="/restablecer">Ya tengo un código de recuperación</Link></p>
       <Link to="/login">Volver a iniciar sesión</Link>
     </section>
   )
@@ -111,9 +111,10 @@ export function ResetPassword() {
   return (
     <section className="content">
       <h1>Restablecer contraseña</h1>
+      <p>Ingresá el código recibido y elegí una nueva contraseña.</p>
       {message ? <p role="status">{message}</p> : (
         <form className="form" onSubmit={handleSubmit}>
-          <label htmlFor="reset-token">Token de recuperación</label>
+          <label htmlFor="reset-token">Código de recuperación</label>
           <input id="reset-token" type="password" autoComplete="off" required value={token} onChange={(event) => setToken(event.target.value)} />
           <label htmlFor="reset-password">Nueva contraseña</label>
           <input id="reset-password" type="password" autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} aria-describedby="reset-password-help" />

@@ -9,10 +9,15 @@ import { readDatabaseUrl } from '../../src/database/connection.ts';
 import { runMigrations } from '../../src/database/migrator.ts';
 import { defineModels } from '../../src/models/index.ts';
 import { createAuthService } from '../../src/services/auth.service.ts';
+import { createEmailVerificationService } from '../../src/services/email-verification.service.ts';
+import { createVerificacionEmail } from '../../src/database/migrations/013_create_verificacion_email.ts';
 import type { PasswordResetEmail } from '../../src/services/email.service.ts';
+import { createResendEmailService, EmailDeliveryError } from '../../src/services/email.service.ts';
+import { createAccessTokenService } from '../../src/services/access-token.service.ts';
 import { verifyPassword } from '../../src/services/password.service.ts';
 import { requireAuth, requireRoles } from '../../src/middleware/auth.ts';
 import { errorHandler } from '../../src/middleware/errors.ts';
+import { HttpError } from '../../src/http-error.ts';
 
 if (!process.env.TEST_DATABASE_URL) {
   throw new Error('TEST_DATABASE_URL debe apuntar a una base exclusiva para pruebas');
@@ -24,7 +29,7 @@ const databaseOptions = { logging: false, dialectOptions: { options: `-c search_
 const adminDatabase = new Sequelize(databaseUrl, { logging: false });
 const database = new Sequelize(databaseUrl, databaseOptions);
 const authDatabase = new Sequelize(databaseUrl, databaseOptions);
-const { Usuario, Rol, UsuarioRol, Paciente, TokenRecuperacion } = defineModels(database);
+const { Usuario, Rol, UsuarioRol, Paciente, TokenRecuperacion, TokenVerificacionEmail } = defineModels(database);
 const jwtSecret = 'test-secret-with-more-than-32-random-looking-bytes';
 const emails: PasswordResetEmail[] = [];
 const emailService = {
@@ -152,6 +157,57 @@ test('registro valida el DTO y crea usuario, rol y perfil de forma segura', asyn
   assert.equal(futureDate.status, 400);
 });
 
+test('login y registro protegidos requieren CAPTCHA válido antes de acceder a la autenticación', async () => {
+  const checked: string[] = [];
+  const app = createApp(
+    { corsOrigin: 'http://localhost:5173' },
+    {
+      database: authDatabase, jwtSecret, emailService,
+      captchaVerifier: {
+        async verify(token) {
+          checked.push(token);
+          if (token === 'proveedor-caido') throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'Proveedor no disponible');
+          if (token !== 'token-valido') throw new HttpError(400, 'VALIDATION_ERROR', 'CAPTCHA inválido');
+        },
+      },
+    },
+  );
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const base = `http://127.0.0.1:${address.port}/api/v1`;
+    const email = `captcha-${randomUUID()}@example.invalid`;
+    const registration = { nombre: 'Captcha', apellido: 'Prueba', email, password: 'contraseña-segura-1' };
+    const login = { email, password: 'contraseña-segura-1' };
+    async function request(path: string, body: object) {
+      return fetch(`${base}${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+    }
+
+    for (const [path, body] of [['/auth/registro', registration], ['/auth/login', login]] as const) {
+      assert.equal((await request(path, body)).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: '' })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'x'.repeat(8193) })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'token-valido', desconocido: true })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'token-invalido' })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'proveedor-caido' })).status, 503);
+    }
+    assert.equal(await Usuario.count({ where: { email } }), 0);
+    assert.equal((await request('/auth/registro', { ...registration, captcha_token: 'token-valido' })).status, 201);
+    assert.equal((await request('/auth/login', { ...login, captcha_token: 'token-valido' })).status, 200);
+    assert.deepEqual(checked, [
+      'token-invalido', 'proveedor-caido', 'token-invalido', 'proveedor-caido', 'token-valido', 'token-valido',
+    ]);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
 test('login, perfil propio, permisos, desactivación y roles vigentes', async () => {
   const email = `login-${randomUUID()}@example.invalid`;
   const password = 'contraseña-segura-2';
@@ -254,6 +310,7 @@ test('recuperación no enumera cuentas y consume tokens de manera atómica', asy
   const invalidated = await post('/auth/restablecimiento', {
     token: firstEmail.token, password: 'contraseña-nueva-4',
   });
+
   assert.equal(invalidated.status, 400);
   const reset = await post('/auth/restablecimiento', {
     token: secondEmail.token, password: 'contraseña-nueva-4',
@@ -291,4 +348,250 @@ test('recuperación no enumera cuentas y consume tokens de manera atómica', asy
     post('/auth/login', { email, password: 'contraseña-concurrente-8' }),
   ]);
   assert.deepEqual(credentials.map((credential) => credential.status).sort(), [200, 401]);
+});
+
+test('el proveedor de correo entrega un código que permite restablecer la contraseña', async () => {
+  const email = `resend-${randomUUID()}@example.invalid`;
+  const password = 'contraseña-inicial-3';
+  await post('/auth/registro', { nombre: 'Correo', apellido: 'Prueba', email, password });
+  let code = '';
+  const provider = createResendEmailService({
+    apiKey: 'secreto-ficticio', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async (_url, init) => {
+    const body = JSON.parse(String(init?.body)) as { to: string[]; text: string };
+    assert.deepEqual(body.to, [email]);
+    code = body.text.split('\n').find((line) => /^[A-Za-z0-9_-]{43}$/.test(line)) ?? '';
+    return Response.json({ id: 'mensaje-ficticio' });
+  });
+  const app = createApp({ corsOrigin: 'https://portal.example.invalid' }, {
+    database: authDatabase, jwtSecret, emailService: provider,
+  });
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/auth/recuperacion`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+    });
+    assert.equal(response.status, 202);
+    assert.equal(code.length, 43);
+    assert.equal((await post('/auth/restablecimiento', { token: code, password: 'contraseña-nueva-4' })).status, 200);
+    assert.equal((await post('/auth/restablecimiento', { token: code, password: 'contraseña-nueva-5' })).status, 400);
+    assert.equal((await post('/auth/login', { email, password: 'contraseña-nueva-4' })).status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test('una falla de correo conserva la respuesta genérica de recuperación y registra el problema sin secretos', async (context) => {
+  const logged = context.mock.method(console, 'error', () => {});
+  const email = `fallo-${randomUUID()}@example.invalid`;
+  await post('/auth/registro', { nombre: 'Correo', apellido: 'Prueba', email, password: 'contraseña-inicial-3' });
+  const provider = createResendEmailService({
+    apiKey: 'secreto-ficticio', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async () => new Response('fallo con datos sensibles', { status: 500 }));
+  const app = createApp({ corsOrigin: 'https://portal.example.invalid' }, {
+    database: authDatabase, jwtSecret, emailService: provider,
+  });
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const url = `http://127.0.0.1:${address.port}/api/v1/auth/recuperacion`;
+    const request = (recipient: string) => fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: recipient }),
+    });
+    const known = await request(email);
+    const unknown = await request('ausente@example.invalid');
+    assert.equal(known.status, 202);
+    assert.equal(unknown.status, 202);
+    assert.deepEqual(await known.json(), await unknown.json());
+    assert.equal(logged.mock.callCount(), 1);
+    assert.doesNotMatch(JSON.stringify(logged.mock.calls[0]?.arguments), /secreto-ficticio|fallo con datos sensibles|@example/);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test('la migración conserva verificadas las cuentas existentes', async () => {
+  const legacySchema = `legacy_test_${randomUUID().replaceAll('-', '')}`;
+  let created = false;
+  const legacyDatabase = new Sequelize(databaseUrl, {
+    logging: false, dialectOptions: { options: `-c search_path=${legacySchema},public` },
+  });
+  try {
+    await adminDatabase.query(`CREATE SCHEMA "${legacySchema}"`);
+    created = true;
+    await legacyDatabase.query('CREATE TABLE usuarios (id uuid PRIMARY KEY DEFAULT gen_random_uuid())');
+    await legacyDatabase.query('INSERT INTO usuarios DEFAULT VALUES');
+    await legacyDatabase.transaction((transaction) =>
+      createVerificacionEmail(legacyDatabase.getQueryInterface(), transaction));
+    const [rows] = await legacyDatabase.query('SELECT email_verificado FROM usuarios');
+    assert.deepEqual(rows, [{ email_verificado: true }]);
+  } finally {
+    await legacyDatabase.close();
+    if (created) await adminDatabase.query(`DROP SCHEMA "${legacySchema}" CASCADE`);
+  }
+});
+
+test('los códigos de verificación se guardan como hash, vencen y se consumen una sola vez', async () => {
+  const service = createEmailVerificationService(authDatabase);
+  const user = await Usuario.create({
+    nombre: 'Verificación', apellido: 'Prueba', email: `verificar-${randomUUID()}@example.invalid`,
+    password_hash: 'hash-ficticio', email_verificado: false,
+  });
+  const first = await service.issue(user.id);
+  assert.equal(first.recipient, user.email);
+  assert.ok(first.expiresAt.getTime() > Date.now());
+  const firstHash = createHash('sha256').update(first.token).digest('hex');
+  const stored = await TokenVerificacionEmail.findOne({ where: { token_hash: firstHash } });
+  assert.ok(stored);
+  assert.notEqual(stored.token_hash, first.token);
+  assert.ok(first.expiresAt.getTime() - Date.now() <= 30 * 60 * 1000);
+
+  const expired = await service.issue(user.id);
+  await assert.rejects(service.verify(first.token), (error) => error instanceof HttpError && error.status === 400);
+  await TokenVerificacionEmail.update({ expira_en: new Date(Date.now() - 1000) }, {
+    where: { token_hash: createHash('sha256').update(expired.token).digest('hex') },
+  });
+  await assert.rejects(service.verify(expired.token), (error) => error instanceof HttpError && error.status === 400);
+  await assert.rejects(service.verify('token-invalido'), (error) => error instanceof HttpError && error.status === 400);
+  assert.equal((await Usuario.findByPk(user.id))?.email_verificado, false);
+
+  const current = await service.issue(user.id);
+  const attempts = await Promise.allSettled([service.verify(current.token), service.verify(current.token)]);
+  assert.deepEqual(attempts.map((attempt) => attempt.status).sort(), ['fulfilled', 'rejected']);
+  const rejected = attempts.find((attempt) => attempt.status === 'rejected');
+  assert.ok(rejected && rejected.status === 'rejected' && rejected.reason instanceof HttpError);
+  assert.equal(rejected.reason.status, 400);
+  assert.equal((await Usuario.findByPk(user.id))?.email_verificado, true);
+  await assert.rejects(service.issue(user.id), (error) => error instanceof HttpError && error.status === 409);
+});
+
+test('verificar correo nunca reactiva una cuenta deshabilitada', async () => {
+  const service = createEmailVerificationService(authDatabase);
+  const user = await Usuario.create({
+    nombre: 'Cuenta', apellido: 'Deshabilitada', email: `deshabilitada-${randomUUID()}@example.invalid`,
+    password_hash: 'hash-ficticio', email_verificado: false,
+  });
+  const message = await service.issue(user.id);
+  await Usuario.update({ estado: 'inactivo' }, { where: { id: user.id } });
+  await assert.rejects(service.verify(message.token), (error) => error instanceof HttpError && error.status === 400);
+  await assert.rejects(service.issue(user.id), (error) => error instanceof HttpError && error.status === 409);
+  const stored = await Usuario.findByPk(user.id);
+  assert.equal(stored?.estado, 'inactivo');
+  assert.equal(stored?.email_verificado, false);
+});
+
+test('emitir y consumir códigos simultáneamente conserva el estado coherente', async () => {
+  const service = createEmailVerificationService(authDatabase);
+  const user = await Usuario.create({
+    nombre: 'Verificación', apellido: 'Concurrente', email: `concurrente-${randomUUID()}@example.invalid`,
+    password_hash: 'hash-ficticio', email_verificado: false,
+  });
+  const current = await service.issue(user.id);
+  const [verification, reissue] = await Promise.allSettled([service.verify(current.token), service.issue(user.id)]);
+  assert.notEqual(verification.status, reissue.status);
+  if (reissue.status === 'fulfilled') {
+    assert.equal((await Usuario.findByPk(user.id))?.email_verificado, false);
+    await service.verify(reissue.value.token);
+  }
+  assert.equal((await Usuario.findByPk(user.id))?.email_verificado, true);
+});
+
+test('registro protegido requiere verificar correo, permite reenviar y conserva privacidad ante fallos', async (context) => {
+  const logged = context.mock.method(console, 'error', () => {});
+  const deliveries: PasswordResetEmail[] = [];
+  let failDelivery = false;
+  const app = createApp({ corsOrigin: 'http://localhost:5173' }, {
+    database: authDatabase, jwtSecret, emailService, requireEmailVerification: true,
+    verificationSender: {
+      async sendEmailVerification(message) {
+        if (failDelivery) throw new EmailDeliveryError();
+        deliveries.push(message);
+      },
+    },
+    captchaVerifier: {
+      async verify(token) {
+        if (token !== 'captcha-valido') throw new HttpError(400, 'VALIDATION_ERROR', 'CAPTCHA inválido');
+      },
+    },
+  });
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const base = `http://127.0.0.1:${address.port}/api/v1`;
+    const request = (path: string, body: object) => fetch(`${base}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const email = `registro-verificacion-${randomUUID()}@example.invalid`;
+    const input = { nombre: 'Registro', apellido: 'Prueba', email, password: 'contraseña-inicial-3' };
+    assert.equal((await request('/auth/registro', input)).status, 400);
+    assert.equal((await request('/auth/registro', { ...input, captcha_token: 'invalido' })).status, 400);
+    const registered = await request('/auth/registro', { ...input, captcha_token: 'captcha-valido' });
+    assert.equal(registered.status, 201);
+    const data = await readJson<{ data: { usuario: { id: string }; verificacion: { correo_aceptado: boolean } } }>(registered);
+    assert.equal(data.data.verificacion.correo_aceptado, true);
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0]?.recipient, email);
+    const first = deliveries[0];
+    assert.ok(first);
+    const stored = await Usuario.findByPk(data.data.usuario.id);
+    assert.equal(stored?.email_verificado, false);
+    assert.equal((await request('/auth/login', { email, password: input.password, captcha_token: 'captcha-valido' })).status, 401);
+    const jwt = await createAccessTokenService(jwtSecret).issue(data.data.usuario.id);
+    assert.equal((await fetch(`${base}/me`, { headers: { Authorization: `Bearer ${jwt}` } })).status, 401);
+    const beforeRecovery = emails.length;
+    await request('/auth/recuperacion', { email });
+    assert.equal(emails.length, beforeRecovery);
+
+    await TokenVerificacionEmail.update({ expira_en: new Date(Date.now() - 1000) }, {
+      where: { token_hash: createHash('sha256').update(first.token).digest('hex') },
+    });
+    assert.equal((await request('/auth/verificar-correo', { token: first.token })).status, 400);
+    assert.equal((await request('/auth/reenviar-verificacion', { email })).status, 400);
+    assert.equal((await request('/auth/reenviar-verificacion', { email, captcha_token: 'invalido' })).status, 400);
+    const resent = await request('/auth/reenviar-verificacion', { email, captcha_token: 'captcha-valido' });
+    const absent = await request('/auth/reenviar-verificacion', {
+      email: `ausente-${randomUUID()}@example.invalid`, captcha_token: 'captcha-valido',
+    });
+    assert.equal(resent.status, 202);
+    assert.equal(absent.status, 202);
+    assert.deepEqual(await resent.json(), await absent.json());
+    const second = deliveries[1];
+    assert.ok(second);
+    assert.equal((await request('/auth/verificar-correo', { token: second.token })).status, 200);
+    assert.equal((await request('/auth/verificar-correo', { token: second.token })).status, 400);
+    assert.equal((await request('/auth/login', { email, password: input.password, captcha_token: 'captcha-valido' })).status, 200);
+
+    failDelivery = true;
+    const failedEmail = `fallo-registro-${randomUUID()}@example.invalid`;
+    const failed = await request('/auth/registro', { ...input, email: failedEmail, captcha_token: 'captcha-valido' });
+    assert.equal(failed.status, 201);
+    assert.equal((await readJson<{ data: { verificacion: { correo_aceptado: boolean } } }>(failed)).data.verificacion.correo_aceptado, false);
+    assert.equal((await request('/auth/login', { email: failedEmail, password: input.password, captcha_token: 'captcha-valido' })).status, 401);
+    const failedResend = await request('/auth/reenviar-verificacion', { email: failedEmail, captcha_token: 'captcha-valido' });
+    assert.equal(failedResend.status, 202);
+    assert.equal(logged.mock.callCount(), 2);
+    assert.doesNotMatch(JSON.stringify(logged.mock.calls.map((call) => call.arguments)), /@example|captcha-valido|contraseña/);
+    failDelivery = false;
+    await request('/auth/reenviar-verificacion', { email: failedEmail, captcha_token: 'captcha-valido' });
+    const retry = deliveries[2];
+    assert.ok(retry);
+    assert.equal(retry.recipient, failedEmail);
+    assert.equal((await request('/auth/verificar-correo', { token: retry.token })).status, 200);
+    assert.equal((await request('/auth/login', { email: failedEmail, password: input.password, captcha_token: 'captcha-valido' })).status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
 });

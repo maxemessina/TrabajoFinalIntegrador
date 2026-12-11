@@ -142,9 +142,43 @@ PGSI-5 implementa `POST /api/v1/auth/registro`, `POST /api/v1/auth/login`, `POST
 
 Las contraseñas se guardan mediante `scrypt` con sal aleatoria; nunca se devuelven. Los JWT HS256 duran una hora, requieren `JWT_SECRET` y contienen solo el ID del usuario; cada solicitud autenticada vuelve a comprobar usuario activo y roles vigentes en PostgreSQL. Usar `Authorization: Bearer <access_token>`. Los endpoints futuros deben aplicar `requireAuth` y `requireRoles(...)`; el perfil de paciente o profesional por sí solo no concede permisos.
 
-La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens previos y consume el token y actualiza la contraseña en una transacción; vence en 30 minutos. Se usa un correo mock que no entrega correo ni imprime email o token. En pruebas, el adaptador se inyecta para verificar el flujo. La entrega final requiere conectar un proveedor real para recuperación, independientemente de completar las notificaciones de turnos. La recuperación no distingue cuentas existentes en su respuesta. El cierre de sesión de v1 es del lado del cliente: descartar el access token; no revoca uno ya emitido.
+La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens previos y consume el token y actualiza la contraseña en una transacción; vence en 30 minutos. Puede usar Resend o el adaptador mock, que no entrega correo. La recuperación no distingue cuentas existentes en su respuesta. El cierre de sesión de v1 es del lado del cliente: descartar el access token; no revoca uno ya emitido.
 
 En modo `database`, si `DATABASE_URL` no está configurada, las rutas de auth devuelven `503` explícito, sin simular registro o login. Con DB configurada se requiere migrar el esquema y establecer `JWT_SECRET` antes de iniciar la API.
+
+### reCAPTCHA en desarrollo (PGSI-31)
+
+El backend persistente admite verificación de Google reCAPTCHA v2 en `POST /auth/registro` y `POST /auth/login`. Por compatibilidad, está desactivada por defecto y no afecta al perfil mock del prototipo. El frontend persistente incluye el widget; configurar ambos lados de forma coordinada según el [README del frontend](../frontend/README.md#recaptcha-de-registro-e-inicio-de-sesión). Esta configuración parcial no completa la seguridad para producción.
+
+Para probar la API de forma aislada, configurar `RECAPTCHA_ENABLED=true`, `RECAPTCHA_SECRET_KEY` con la clave privada y `RECAPTCHA_EXPECTED_HOSTNAME` con el hostname exacto del frontend, sin esquema ni puerto. Guardar la clave privada solo en variables de entorno o `.env` ignorado, nunca en Git ni en el frontend. Si falta o es inválida la configuración, el backend no arranca. El cliente debe enviar `captcha_token` en cada registro y login: falta o token inválido/expirado devuelve `400`; un fallo de Google o una respuesta inesperada devuelve `503`, sin exponer claves ni tokens. La verificación usa HTTPS, timeout y exige el hostname configurado. Cada token es de un solo uso y debe renovarse tras un intento.
+
+El verificador, las rutas y el widget se prueban con dobles, sin llamar a Google ni necesitar claves reales. El reenvío del código de registro también requiere un CAPTCHA nuevo.
+
+### Correo de recuperación (PGSI-31)
+
+En el perfil persistente, el correo usa `EMAIL_PROVIDER=mock` por defecto y muestra una advertencia al iniciar: **no se entrega ningún mensaje**. Para habilitar Resend, configurar variables privadas del backend:
+
+```env
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=CLAVE_PRIVADA
+EMAIL_FROM=remitente@dominio-verificado.example
+```
+
+`CORS_ORIGIN` debe ser el origen exacto del frontend: también se usa para formar el enlace a `/restablecer` del correo. Se exige HTTPS salvo `http://localhost` o `http://127.0.0.1` para desarrollo. Reiniciar el backend después de cambiar la configuración. Crear la clave en Resend y guardar secretos solo en el entorno privado; nunca en Git, `VITE_`, logs o capturas. No configurar el proveedor real con datos demo ni enviar correos sin autorización.
+
+Para una prueba limitada, Resend permite usar `onboarding@resend.dev` solo hacia la dirección asociada a la cuenta de Resend. Para enviar a otros destinatarios es necesario [verificar un dominio propio](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) y usar un remitente de ese dominio. La aceptación por Resend no garantiza la entrega final.
+
+El correo contiene el código y un enlace sin código en la URL; el usuario lo copia en la pantalla de restablecimiento. Las solicitudes nuevas invalidan códigos anteriores, incluso si falla el envío. El backend registra el fallo sin destinatario, token ni respuesta del proveedor, pero mantiene `202` y el mismo mensaje para no revelar si la cuenta existe; no significa que el correo haya sido entregado. El adaptador usa HTTPS con timeout, sin reintentos automáticos. Las pruebas automatizadas usan dobles y PostgreSQL aislado; también se comprobó manualmente la recuperación local con Resend, lo que no garantiza la entrega en otros entornos. Las notificaciones de turnos no están conectadas a este flujo.
+
+### Verificación de registro (PGSI-31)
+
+Después de aplicar la migración `013_create_verificacion_email`, se puede habilitar en el perfil persistente con `EMAIL_VERIFICATION_REQUIRED=true`, además de `EMAIL_PROVIDER=resend` y `RECAPTCHA_ENABLED=true` con sus claves. El backend rechaza el arranque si se activa sin Resend o reCAPTCHA. Configurar también el widget en el frontend. Por compatibilidad, la opción está desactivada por defecto y el perfil mock no cambia.
+
+En un despliegue existente, publicar primero el frontend compatible y mantener la opción desactivada hasta verificar su configuración y el proveedor. Antes de volver a un frontend anterior, desactivar la opción; las cuentas ya pendientes seguirán requiriendo verificación con un frontend compatible.
+
+Con la opción activa, el registro crea la cuenta pendiente y un código en una transacción, luego solicita su envío por Resend. El login, JWT y recuperación no autorizan la cuenta hasta verificarla. El código vence en 30 minutos, se guarda como hash y se consume una sola vez. El correo enlaza a `/verificar-correo` sin incluir el código en la URL. Si el proveedor falla, la cuenta queda pendiente y la pantalla lo informa; se puede solicitar un código nuevo usando CAPTCHA. El reenvío responde de forma genérica aunque la cuenta no exista o falle el proveedor; la respuesta no garantiza entrega. Un reenvío invalida el código anterior aunque falle el envío.
+
+La migración trata como verificadas las cuentas existentes para preservar el acceso; **esto no demuestra que sus direcciones se hayan comprobado realmente**. Desactivar la opción no activa cuentas pendientes: para reenviar sus códigos siguen siendo necesarios Resend y reCAPTCHA. Las pruebas automatizadas usan dobles; falta comprobar el registro con correo real en el entorno elegido.
 
 ## Pacientes (PGSI-6)
 

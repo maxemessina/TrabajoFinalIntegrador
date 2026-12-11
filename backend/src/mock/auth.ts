@@ -149,7 +149,7 @@ export function createMockAuthRouter(emailService?: EmailService, state: MockSta
       await recoveryEmailService.sendPasswordReset({ recipient: account.user.email, token, expiresAt });
     }
     response.status(202).json({
-      data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
+      data: { message: 'Si la cuenta existe y está activa, intentaremos enviar instrucciones de recuperación.' },
     });
   });
 

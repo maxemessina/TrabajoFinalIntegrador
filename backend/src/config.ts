@@ -10,6 +10,59 @@ export type AuthConfig = {
   jwtSecret: string;
 };
 
+export type RecaptchaConfig = {
+  secret: string;
+  hostname: string;
+};
+
+export type EmailConfig =
+  | { provider: 'mock' }
+  | { provider: 'resend'; apiKey: string; from: string };
+
+export function readEmailVerificationRequired(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.EMAIL_VERIFICATION_REQUIRED ?? 'false';
+  if (value !== 'true' && value !== 'false') {
+    throw new Error('EMAIL_VERIFICATION_REQUIRED debe ser true o false');
+  }
+  if (value === 'true' && (env.EMAIL_PROVIDER !== 'resend' || env.RECAPTCHA_ENABLED !== 'true')) {
+    throw new Error('La verificación de registro requiere Resend y reCAPTCHA habilitados');
+  }
+  return value === 'true';
+}
+
+export function readEmailConfig(env: NodeJS.ProcessEnv = process.env): EmailConfig {
+  const provider = env.EMAIL_PROVIDER ?? 'mock';
+  if (provider === 'mock') return { provider };
+  if (provider !== 'resend') throw new Error('EMAIL_PROVIDER debe ser mock o resend');
+  const apiKey = env.RESEND_API_KEY;
+  const from = env.EMAIL_FROM;
+  if (!apiKey || apiKey !== apiKey.trim() || /[\r\n]/.test(apiKey)) {
+    throw new Error('RESEND_API_KEY es obligatoria y no debe tener espacios externos');
+  }
+  if (!from || from !== from.trim() || /[\r\n]/.test(from)) {
+    throw new Error('EMAIL_FROM es obligatorio y no debe tener espacios externos');
+  }
+  return { provider, apiKey, from };
+}
+
+export function readRecaptchaConfig(env: NodeJS.ProcessEnv = process.env): RecaptchaConfig | undefined {
+  const enabled = env.RECAPTCHA_ENABLED ?? 'false';
+  if (enabled !== 'true' && enabled !== 'false') {
+    throw new Error('RECAPTCHA_ENABLED debe ser true o false');
+  }
+  if (enabled === 'false') return undefined;
+  const secret = env.RECAPTCHA_SECRET_KEY;
+  const hostname = env.RECAPTCHA_EXPECTED_HOSTNAME?.toLowerCase();
+  if (!secret || secret !== secret.trim()) {
+    throw new Error('RECAPTCHA_SECRET_KEY es obligatoria y no debe tener espacios externos');
+  }
+  if (!hostname || hostname.length > 253 || hostname.split('.').some((label) =>
+    !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
+    throw new Error('RECAPTCHA_EXPECTED_HOSTNAME debe ser un hostname válido sin esquema ni puerto');
+  }
+  return { secret, hostname };
+}
+
 export function readApiMode(env: NodeJS.ProcessEnv = process.env): 'database' | 'mock' {
   const mode = env.API_MODE ?? 'database';
   if (mode !== 'database' && mode !== 'mock') {

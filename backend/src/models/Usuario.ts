@@ -10,6 +10,7 @@ export function defineUsuario(database: Sequelize) {
     declare password_hash: string;
     declare telefono: string | null;
     declare estado: CreationOptional<'activo' | 'inactivo'>;
+    declare email_verificado: CreationOptional<boolean>;
     declare creado_en: CreationOptional<Date>;
     declare actualizado_en: CreationOptional<Date>;
   }
@@ -27,6 +28,7 @@ export function defineUsuario(database: Sequelize) {
     password_hash: { type: DataTypes.TEXT, allowNull: false },
     telefono: { type: DataTypes.STRING(30), allowNull: true },
     estado: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'activo' },
+    email_verificado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     creado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
     actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   }, {

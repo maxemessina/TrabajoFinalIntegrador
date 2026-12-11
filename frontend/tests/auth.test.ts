@@ -64,6 +64,20 @@ test('registro envía los campos del contrato y valida usuario y paciente', asyn
   assert.deepEqual(await auth.register(input), { usuario: user, paciente: patient })
 })
 
+test('login y registro envían el token CAPTCHA solamente cuando se proporciona', async () => {
+  const input = { nombre: 'Ana', apellido: 'Ejemplo', email: 'ana@example.com', password: 'ejemplo-ficticio' }
+  const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async (url, init) => {
+    const body = JSON.parse(String(init?.body))
+    assert.equal(body.captcha_token, 'captcha-ficticio')
+    if (url.endsWith('/auth/login')) {
+      return Response.json({ data: { access_token: 'token-ficticio', token_type: 'Bearer', expires_in: 3600, usuario: user } })
+    }
+    return Response.json({ data: { usuario: user, paciente: patient } }, { status: 201 })
+  }))
+  await auth.login(input.email, input.password, 'captcha-ficticio')
+  await auth.register({ ...input, captcha_token: 'captcha-ficticio' })
+})
+
 test('registro rechaza respuestas incompletas o vacías', async () => {
   const input = { nombre: 'Ana', apellido: 'Ejemplo', email: 'ana@example.com', password: 'ejemplo-ficticio' }
   for (const response of [Response.json({ data: { usuario: user } }), new Response(null, { status: 204 })]) {
@@ -71,6 +85,29 @@ test('registro rechaza respuestas incompletas o vacías', async () => {
     await assert.rejects(auth.register(input), (error) =>
       error instanceof ApiError && error.code === 'INVALID_RESPONSE')
   }
+})
+
+test('registro valida el estado de envío y la verificación utiliza los endpoints correctos', async () => {
+  const input = { nombre: 'Ana', apellido: 'Ejemplo', email: 'ana@example.com', password: 'ejemplo-ficticio' }
+  const auth = createAuthApi(createApiClient('https://mock.example/api/v1', async (url, init) => {
+    const body = JSON.parse(String(init?.body))
+    if (url.endsWith('/auth/registro')) {
+      return Response.json({ data: { usuario: user, paciente: patient, verificacion: { correo_aceptado: false } } })
+    }
+    if (url.endsWith('/auth/verificar-correo')) {
+      assert.deepEqual(body, { token: 'codigo-ficticio' })
+      return Response.json({ data: { message: 'Correo verificado.' } })
+    }
+    assert.equal(url, 'https://mock.example/api/v1/auth/reenviar-verificacion')
+    assert.deepEqual(body, { email: input.email, captcha_token: 'captcha-ficticio' })
+    return Response.json({ data: { message: 'Solicitud recibida.' } })
+  }))
+  assert.equal((await auth.register(input)).verificacion?.correo_aceptado, false)
+  assert.equal(await auth.verifyEmail('codigo-ficticio'), 'Correo verificado.')
+  assert.equal(await auth.resendVerification(input.email, 'captcha-ficticio'), 'Solicitud recibida.')
+  const invalid = createAuthApi(createApiClient('https://mock.example/api/v1', async () =>
+    Response.json({ data: { usuario: user, paciente: patient, verificacion: { correo_aceptado: 'si' } } })))
+  await assert.rejects(invalid.register(input), (error) => error instanceof ApiError && error.code === 'INVALID_RESPONSE')
 })
 
 test('recuperación y restablecimiento envían el contrato y conservan el mensaje', async () => {
