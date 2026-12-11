@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import type { Server } from 'node:http'
+import { strFromU8, unzipSync } from 'fflate'
 import { createApp } from '../../../backend/src/app.ts'
 import { createDatabase, readDatabaseUrl } from '../../../backend/src/database/connection.ts'
 import { runMigrations } from '../../../backend/src/database/migrator.ts'
@@ -10,6 +11,7 @@ import { ApiError, createApiClient } from '../../src/api/client.ts'
 import { createAuthApi } from '../../src/api/auth.ts'
 import { createPatientsApi } from '../../src/api/patients.ts'
 import { createUsersApi } from '../../src/api/users.ts'
+import { buildPatientWorkbook, collectPatientsForExport } from '../../src/patients/export-patients.ts'
 
 if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL debe apuntar a una base exclusiva para pruebas')
 const databaseUrl = readDatabaseUrl({ DATABASE_URL: process.env.TEST_DATABASE_URL })
@@ -86,6 +88,8 @@ test('los clientes del frontend respetan identidad, perfiles y permisos de Postg
     error instanceof ApiError && error.status === 401 && error.code === 'UNAUTHENTICATED')
 
   const query = { q: '', activo: '', sortBy: 'apellido', order: 'asc', page: 1, limit: 10 } as const
+  await assert.rejects(patients.list('token-invalido', query),
+    (error) => error instanceof ApiError && error.status === 401)
   const own = await patients.list(patient.access_token, query)
   assert.equal(own.data.length, 1)
   const patientId = own.data[0]?.id
@@ -111,11 +115,80 @@ test('los clientes del frontend respetan identidad, perfiles y permisos de Postg
   assert.equal(newPatientProfile.usuario_id, created.id)
   await assert.rejects(patients.get(patient.access_token, newPatientProfile.id),
     (error) => error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND')
+  await assert.rejects(patients.updateBirthDate(patient.access_token, newPatientProfile.id, '1990-01-02'),
+    (error) => error instanceof ApiError && error.status === 404)
+  await assert.rejects(patients.updateBirthDate(first.access_token, patientId, '1990-01-02'),
+    (error) => error instanceof ApiError && error.status === 403)
+  await assert.rejects(patients.remove(newPatient.access_token, newPatientProfile.id),
+    (error) => error instanceof ApiError && error.status === 403)
+  await assert.rejects(patients.updateBirthDate(admin.access_token, newPatientProfile.id, '2999-01-01'),
+    (error) => error instanceof ApiError && error.status === 400)
+  assert.equal((await patients.updateBirthDate(admin.access_token, newPatientProfile.id, '1990-01-02')).fecha_nacimiento, '1990-01-02')
 
   assert.equal((await auth.updateMe(patient.access_token, { nombre: 'Cambio persistente' })).nombre, 'Cambio persistente')
   await stopServer()
   await startServer()
-  const restartedAuth = createAuthApi(createApiClient(base))
+  const restartedClient = createApiClient(base)
+  const restartedAuth = createAuthApi(restartedClient)
+  const restartedPatients = createPatientsApi(restartedClient)
   assert.equal((await restartedAuth.getMe(patient.access_token)).nombre, 'Cambio persistente')
   assert.equal((await restartedAuth.login(created.email, password)).usuario.id, created.id)
+  assert.equal((await restartedPatients.get(admin.access_token, newPatientProfile.id)).fecha_nacimiento, '1990-01-02')
+  await restartedPatients.remove(admin.access_token, newPatientProfile.id)
+  await stopServer()
+  await startServer()
+  const afterRemoval = createApiClient(base)
+  assert.equal((await createPatientsApi(afterRemoval).get(admin.access_token, newPatientProfile.id)).activo, false)
+  await assert.rejects(createAuthApi(afterRemoval).login(created.email, password),
+    (error) => error instanceof ApiError && error.status === 401)
+})
+
+test('búsqueda, paginación y XLSX completo respetan filtros y permisos con PostgreSQL', async () => {
+  await database.query(`
+    INSERT INTO usuarios (id, nombre, apellido, email, password_hash, estado)
+    SELECT gen_random_uuid(), 'Exportable ' || lpad(n::text, 3, '0'), 'LoteExportacion',
+      'exportable' || n || '@ejemplo.invalid', 'hash-ficticio',
+      CASE WHEN n = 102 THEN 'inactivo' ELSE 'activo' END
+    FROM generate_series(0, 102) AS n
+  `)
+  await database.query(`
+    INSERT INTO pacientes (id, usuario_id)
+    SELECT gen_random_uuid(), id FROM usuarios WHERE apellido = 'LoteExportacion'
+  `)
+  await database.query(`
+    INSERT INTO usuario_roles (usuario_id, rol_id)
+    SELECT usuarios.id, roles.id FROM usuarios CROSS JOIN roles
+    WHERE usuarios.apellido = 'LoteExportacion' AND roles.codigo = 'paciente'
+  `)
+
+  const client = createApiClient(base)
+  const auth = createAuthApi(client)
+  const patients = createPatientsApi(client)
+  const admin = await auth.login('integracion.admin@ejemplo.invalid', password)
+  const professional = await auth.login('integracion.profesional1@ejemplo.invalid', password)
+  const query = { q: 'exportable', activo: 'true', sortBy: 'nombre', order: 'desc', page: 2, limit: 10 } as const
+  const visible = await patients.list(admin.access_token, query)
+  assert.equal(visible.meta.total, 102)
+  assert.equal(visible.meta.totalPages, 11)
+  assert.deepEqual(visible.data.map((item) => item.nombre), Array.from({ length: 10 }, (_, index) =>
+    `Exportable ${String(91 - index).padStart(3, '0')}`))
+  assert.equal((await patients.list(professional.access_token, query)).meta.total, 0)
+  const inactive = await patients.list(admin.access_token, { ...query, activo: 'false', page: 1 })
+  assert.equal(inactive.meta.total, 1)
+  assert.equal(inactive.data[0]?.nombre, 'Exportable 102')
+  assert.equal((await patients.list(admin.access_token, { ...query, q: '%', page: 1 })).meta.total, 0)
+
+  const exported = await collectPatientsForExport(patients, admin.access_token, query, visible.meta.total)
+  assert.equal(exported.length, 102)
+  assert.equal(exported[0]?.nombre, 'Exportable 101')
+  assert.equal(exported[101]?.nombre, 'Exportable 000')
+  assert.equal(new Set(exported.map((item) => item.id)).size, 102)
+  const workbook = await buildPatientWorkbook(exported, query)
+  const files = unzipSync(new Uint8Array(await workbook.arrayBuffer()))
+  const sheet = strFromU8(files['xl/worksheets/sheet1.xml'])
+  const strings = strFromU8(files['xl/sharedStrings.xml'])
+  assert.equal((sheet.match(/<row /g) ?? []).length, 109)
+  assert.match(strings, /Exportable 101/)
+  assert.match(strings, /Exportable 000/)
+  assert.doesNotMatch(strings, /Exportable 102/)
 })

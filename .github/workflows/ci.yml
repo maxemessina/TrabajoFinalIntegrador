@@ -58,6 +58,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - run: npm run test:component
       - name: Instalar backend para pruebas de integración mock
         run: npm ci --prefix ../backend
       - name: Verificar contrato integrado sin PostgreSQL
