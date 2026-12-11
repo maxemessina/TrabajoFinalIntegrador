@@ -6,6 +6,7 @@ import { defineModels } from '../models/index.ts';
 import type { CodigoRol } from '../models/Rol.ts';
 import { accessTokenLifetimeSeconds, createAccessTokenService } from './access-token.service.ts';
 import type { EmailService } from './email.service.ts';
+import { EmailDeliveryError } from './email.service.ts';
 import { hashPassword, PasswordValidationError, verifyPassword } from './password.service.ts';
 
 const resetTokenLifetimeMilliseconds = 30 * 60 * 1000;
@@ -205,7 +206,12 @@ export function createAuthService(
       if (!recipient) {
         return;
       }
-      await emailService.sendPasswordReset({ recipient, token, expiresAt });
+      try {
+        await emailService.sendPasswordReset({ recipient, token, expiresAt });
+      } catch (error: unknown) {
+        if (!(error instanceof EmailDeliveryError)) throw error;
+        console.error('Falló el envío del correo de recuperación');
+      }
     },
 
     async resetPassword(token: string, password: string): Promise<void> {

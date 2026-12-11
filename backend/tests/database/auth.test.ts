@@ -10,6 +10,7 @@ import { runMigrations } from '../../src/database/migrator.ts';
 import { defineModels } from '../../src/models/index.ts';
 import { createAuthService } from '../../src/services/auth.service.ts';
 import type { PasswordResetEmail } from '../../src/services/email.service.ts';
+import { createResendEmailService } from '../../src/services/email.service.ts';
 import { verifyPassword } from '../../src/services/password.service.ts';
 import { requireAuth, requireRoles } from '../../src/middleware/auth.ts';
 import { errorHandler } from '../../src/middleware/errors.ts';
@@ -306,6 +307,7 @@ test('recuperación no enumera cuentas y consume tokens de manera atómica', asy
   const invalidated = await post('/auth/restablecimiento', {
     token: firstEmail.token, password: 'contraseña-nueva-4',
   });
+
   assert.equal(invalidated.status, 400);
   const reset = await post('/auth/restablecimiento', {
     token: secondEmail.token, password: 'contraseña-nueva-4',
@@ -343,4 +345,73 @@ test('recuperación no enumera cuentas y consume tokens de manera atómica', asy
     post('/auth/login', { email, password: 'contraseña-concurrente-8' }),
   ]);
   assert.deepEqual(credentials.map((credential) => credential.status).sort(), [200, 401]);
+});
+
+test('el proveedor de correo entrega un código que permite restablecer la contraseña', async () => {
+  const email = `resend-${randomUUID()}@example.invalid`;
+  const password = 'contraseña-inicial-3';
+  await post('/auth/registro', { nombre: 'Correo', apellido: 'Prueba', email, password });
+  let code = '';
+  const provider = createResendEmailService({
+    apiKey: 'secreto-ficticio', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async (_url, init) => {
+    const body = JSON.parse(String(init?.body)) as { to: string[]; text: string };
+    assert.deepEqual(body.to, [email]);
+    code = body.text.split('\n').find((line) => /^[A-Za-z0-9_-]{43}$/.test(line)) ?? '';
+    return Response.json({ id: 'mensaje-ficticio' });
+  });
+  const app = createApp({ corsOrigin: 'https://portal.example.invalid' }, {
+    database: authDatabase, jwtSecret, emailService: provider,
+  });
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/auth/recuperacion`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+    });
+    assert.equal(response.status, 202);
+    assert.equal(code.length, 43);
+    assert.equal((await post('/auth/restablecimiento', { token: code, password: 'contraseña-nueva-4' })).status, 200);
+    assert.equal((await post('/auth/restablecimiento', { token: code, password: 'contraseña-nueva-5' })).status, 400);
+    assert.equal((await post('/auth/login', { email, password: 'contraseña-nueva-4' })).status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test('una falla de correo conserva la respuesta genérica de recuperación y registra el problema sin secretos', async (context) => {
+  const logged = context.mock.method(console, 'error', () => {});
+  const email = `fallo-${randomUUID()}@example.invalid`;
+  await post('/auth/registro', { nombre: 'Correo', apellido: 'Prueba', email, password: 'contraseña-inicial-3' });
+  const provider = createResendEmailService({
+    apiKey: 'secreto-ficticio', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async () => new Response('fallo con datos sensibles', { status: 500 }));
+  const app = createApp({ corsOrigin: 'https://portal.example.invalid' }, {
+    database: authDatabase, jwtSecret, emailService: provider,
+  });
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const url = `http://127.0.0.1:${address.port}/api/v1/auth/recuperacion`;
+    const request = (recipient: string) => fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: recipient }),
+    });
+    const known = await request(email);
+    const unknown = await request('ausente@example.invalid');
+    assert.equal(known.status, 202);
+    assert.equal(unknown.status, 202);
+    assert.deepEqual(await known.json(), await unknown.json());
+    assert.equal(logged.mock.callCount(), 1);
+    assert.doesNotMatch(JSON.stringify(logged.mock.calls[0]?.arguments), /secreto-ficticio|fallo con datos sensibles|@example/);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
 });

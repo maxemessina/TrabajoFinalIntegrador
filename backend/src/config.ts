@@ -15,6 +15,25 @@ export type RecaptchaConfig = {
   hostname: string;
 };
 
+export type EmailConfig =
+  | { provider: 'mock' }
+  | { provider: 'resend'; apiKey: string; from: string };
+
+export function readEmailConfig(env: NodeJS.ProcessEnv = process.env): EmailConfig {
+  const provider = env.EMAIL_PROVIDER ?? 'mock';
+  if (provider === 'mock') return { provider };
+  if (provider !== 'resend') throw new Error('EMAIL_PROVIDER debe ser mock o resend');
+  const apiKey = env.RESEND_API_KEY;
+  const from = env.EMAIL_FROM;
+  if (!apiKey || apiKey !== apiKey.trim() || /[\r\n]/.test(apiKey)) {
+    throw new Error('RESEND_API_KEY es obligatoria y no debe tener espacios externos');
+  }
+  if (!from || from !== from.trim() || /[\r\n]/.test(from)) {
+    throw new Error('EMAIL_FROM es obligatorio y no debe tener espacios externos');
+  }
+  return { provider, apiKey, from };
+}
+
 export function readRecaptchaConfig(env: NodeJS.ProcessEnv = process.env): RecaptchaConfig | undefined {
   const enabled = env.RECAPTCHA_ENABLED ?? 'false';
   if (enabled !== 'true' && enabled !== 'false') {

@@ -151,6 +151,8 @@ Se normaliza el email quitando espacios de extremos y usando minúsculas; máxim
 
 El token de recuperación es aleatorio, de un solo uso, expira a los 30 minutos y se guarda únicamente como hash; su consumo y cambio de contraseña son atómicos. Si la cuenta existe y está activa, se solicita el correo por un servicio real o mock. No incluir el token en logs ni en la respuesta estándar de recuperación. Para el prototipo, solo `API_MODE=mock` ofrece la extensión no contractual `GET /api/v1/mock/buzon/recuperacion?email=...`, que entrega instrucciones ficticias únicamente a cuentas `@ejemplo.invalid`; no está montada en el perfil PostgreSQL. El JWT de acceso expira en 3600 segundos. El cierre de sesión de v1 consiste en eliminar el token del cliente; **no revoca** un JWT ya emitido.
 
+El proveedor persistente de recuperación puede configurarse con Resend; el correo contiene el código y un enlace sin token. Ante un fallo de entrega del proveedor se registra un error sanitizado y se mantiene la respuesta genérica `202`, que no confirma entrega. Los códigos previos se invalidan también si el envío falla. Por defecto el correo persistente es simulado y no entrega mensajes; ver [configuración](../backend/README.md#correo-de-recuperación-pgsi-31).
+
 Cuando se habilita reCAPTCHA en el backend persistente, registro y login requieren además `captcha_token`. Un token ausente, inválido o expirado devuelve `400 VALIDATION_ERROR`; si el proveedor no está disponible, `503 SERVICE_UNAVAILABLE`. Cada intento necesita un token nuevo. El perfil mock no aplica esta verificación. Para configurar el widget y el backend conjuntamente, consultar el [README del frontend](../frontend/README.md#recaptcha-de-registro-e-inicio-de-sesión).
 
 Ejemplo de registro (`POST /api/v1/auth/registro`):
@@ -198,7 +200,7 @@ Solicitud de recuperación:
 Respuesta `202` para una cuenta existente o inexistente:
 
 ```json
-{"data":{"message":"Si la cuenta existe y está activa, recibirá instrucciones de recuperación."}}
+{"data":{"message":"Si la cuenta existe y está activa, intentaremos enviar instrucciones de recuperación."}}
 ```
 
 Ejemplo de login (`POST /api/v1/auth/login`), usando únicamente credenciales ficticias:

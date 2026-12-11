@@ -84,7 +84,7 @@ export function createAuthRouter(dependencies: AuthRouteDependencies, authServic
     const input = parseRecoveryRequest(request.body);
     await service.requestPasswordReset(input.email);
     response.status(202).json({
-      data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
+      data: { message: 'Si la cuenta existe y está activa, intentaremos enviar instrucciones de recuperación.' },
     });
   });
 
