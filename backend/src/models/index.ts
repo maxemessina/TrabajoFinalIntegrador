@@ -11,6 +11,7 @@ import { defineProfesional } from './Profesional.ts';
 import { defineProfesionalEspecialidad } from './ProfesionalEspecialidad.ts';
 import { defineRol } from './Rol.ts';
 import { defineTokenRecuperacion } from './TokenRecuperacion.ts';
+import { defineTokenVerificacionEmail } from './TokenVerificacionEmail.ts';
 import { defineTrabajoProfesional } from './TrabajoProfesional.ts';
 import { defineTurno } from './Turno.ts';
 import { defineUsuario } from './Usuario.ts';
@@ -30,6 +31,7 @@ export function defineModels(database: Sequelize) {
   const HorarioAtencion = defineHorarioAtencion(database);
   const BloqueoAgenda = defineBloqueoAgenda(database);
   const TokenRecuperacion = defineTokenRecuperacion(database);
+  const TokenVerificacionEmail = defineTokenVerificacionEmail(database);
   const EventoVisita = defineEventoVisita(database);
   const Turno = defineTurno(database);
   const Notificacion = defineNotificacion(database);
@@ -110,6 +112,12 @@ export function defineModels(database: Sequelize) {
   TokenRecuperacion.belongsTo(Usuario, {
     as: 'usuario', foreignKey: 'usuario_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT',
   });
+  Usuario.hasMany(TokenVerificacionEmail, {
+    as: 'tokensVerificacionEmail', foreignKey: 'usuario_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT',
+  });
+  TokenVerificacionEmail.belongsTo(Usuario, {
+    as: 'usuario', foreignKey: 'usuario_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT',
+  });
   Usuario.hasMany(EventoVisita, {
     as: 'eventosVisita', foreignKey: 'usuario_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT',
   });
@@ -167,6 +175,6 @@ export function defineModels(database: Sequelize) {
 
   return {
     Usuario, Rol, UsuarioRol, Paciente, Zona, Especialidad, Profesional, ProfesionalEspecialidad, TrabajoProfesional,
-    HorarioAtencion, BloqueoAgenda, TokenRecuperacion, EventoVisita, Turno, Notificacion, FichaClinica, NotaClinica,
+    HorarioAtencion, BloqueoAgenda, TokenRecuperacion, TokenVerificacionEmail, EventoVisita, Turno, Notificacion, FichaClinica, NotaClinica,
   };
 }

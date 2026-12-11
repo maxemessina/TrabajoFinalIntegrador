@@ -62,3 +62,35 @@ test('Resend informa errores de transporte o respuesta sin exponer datos del pro
     apiKey: 'ficticia', from: 'portal@example.invalid', frontendOrigin: 'http://portal.example.invalid',
   }), /HTTPS/);
 });
+
+test('Resend prepara la verificación de correo sin incluir el código en la URL', async () => {
+  let text = '';
+  let subject = '';
+  const service = createResendEmailService({
+    apiKey: 'ficticia', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async (_url, init) => {
+    const body: unknown = JSON.parse(String(init?.body));
+    assert.ok(body && typeof body === 'object' && 'text' in body && 'subject' in body);
+    assert.ok(typeof body.text === 'string' && typeof body.subject === 'string');
+    text = body.text;
+    subject = body.subject;
+    return Response.json({ id: 'mensaje-ficticio' });
+  });
+  await service.sendEmailVerification({
+    recipient: 'paciente@example.invalid', token: 'codigo-ficticio', expiresAt: new Date(),
+  });
+  assert.equal(subject, 'Verificación de correo');
+  assert.match(text, /https:\/\/portal\.example\.invalid\/verificar-correo/);
+  assert.match(text, /codigo-ficticio/);
+  assert.doesNotMatch(text, /verificar-correo[?#]/);
+});
+
+test('el fallo del proveedor de verificación no expone secretos', async () => {
+  const service = createResendEmailService({
+    apiKey: 'clave-ficticia', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async () => new Response('clave-ficticia codigo-ficticio', { status: 500 }));
+  await assert.rejects(service.sendEmailVerification({
+    recipient: 'paciente@example.invalid', token: 'codigo-ficticio', expiresAt: new Date(),
+  }), (error: unknown) => error instanceof EmailDeliveryError &&
+    !/clave-ficticia|codigo-ficticio|paciente@example/.test(error.message));
+});

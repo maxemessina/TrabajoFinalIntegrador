@@ -12,7 +12,7 @@ if (!process.env.TEST_DATABASE_URL) {
 const database = createDatabase(readDatabaseUrl({ DATABASE_URL: process.env.TEST_DATABASE_URL }));
 const {
   Usuario, Rol, UsuarioRol, Paciente, Zona, Especialidad, Profesional, ProfesionalEspecialidad, TrabajoProfesional,
-  HorarioAtencion, BloqueoAgenda, TokenRecuperacion, EventoVisita, Turno, Notificacion, FichaClinica, NotaClinica,
+  HorarioAtencion, BloqueoAgenda, TokenRecuperacion, TokenVerificacionEmail, EventoVisita, Turno, Notificacion, FichaClinica, NotaClinica,
 } = defineModels(database);
 
 before(async () => {
@@ -21,6 +21,7 @@ before(async () => {
     '001_create_usuarios', '002_create_roles', '003_create_pacientes', '004_create_catalogos',
     '005_create_profesionales', '006_create_agenda', '007_create_tokens_recuperacion', '008_create_eventos_visita',
     '009_create_turnos', '010_create_notificaciones', '011_create_fichas_clinicas', '012_create_notas_clinicas',
+    '013_create_verificacion_email',
   ]) {
     assert.ok(results.flat().filter((applied) => applied === name).length <= 1);
   }
@@ -48,6 +49,7 @@ test('los modelos coinciden con las columnas y claves de sus tablas', async () =
     ['horarios_atencion', Object.entries(HorarioAtencion.getAttributes())],
     ['bloqueos_agenda', Object.entries(BloqueoAgenda.getAttributes())],
     ['tokens_recuperacion', Object.entries(TokenRecuperacion.getAttributes())],
+    ['tokens_verificacion_email', Object.entries(TokenVerificacionEmail.getAttributes())],
     ['eventos_visita', Object.entries(EventoVisita.getAttributes())],
     ['turnos', Object.entries(Turno.getAttributes())],
     ['notificaciones', Object.entries(Notificacion.getAttributes())],

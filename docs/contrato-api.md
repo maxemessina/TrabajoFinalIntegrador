@@ -110,6 +110,7 @@ Las 17 entidades están definidas en el [diccionario del DER](DER.md#4-diccionar
 | `fichas_clinicas` | UUID `id`; FK a paciente y profesional; par único | Solo el profesional dueño. |
 | `notas_clinicas` | UUID `id`; `ficha_id` → ficha, `turno_id?` → turno | Solo el profesional dueño de la ficha. |
 | `tokens_recuperacion` | UUID `id`; `usuario_id` → usuario | Interna; no se lista ni devuelve su hash. |
+| `tokens_verificacion_email` | UUID `id`; `usuario_id` → usuario | Interna, preparada para verificar el correo; todavía no está conectada al registro ni expuesta por API. |
 | `notificaciones` | UUID `id`; `turno_id` → turno | Interna; no se ofrece un CRUD público. |
 | `eventos_visita` | UUID `id`; `usuario_id?` → usuario, `profesional_id?` → profesional | Interna; solo agregados administrativos, sujeto a privacidad. |
 

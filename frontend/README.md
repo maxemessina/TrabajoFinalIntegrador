@@ -40,7 +40,7 @@ Configurar también `RECAPTCHA_ENABLED=true`, la clave privada correspondiente y
 
 El botón se habilita al completar el desafío y se solicita uno nuevo después de cada intento. Una configuración inválida o un fallo de carga bloquea el envío; ante un fallo de carga, comprobar la conexión y recargar la página. El perfil mock no usa CAPTCHA y debe conservarlo desactivado. Las pruebas automatizadas simulan Google; las claves y el servicio real requieren configuración por entorno. El correo y la activación de cuentas de registro siguen pendientes.
 
-En el perfil persistente, la recuperación puede enviar un código por correo con el proveedor configurado en el [backend](../backend/README.md#correo-de-recuperación-pgsi-31). El enlace abre la pantalla de restablecimiento y el usuario copia allí el código; este no se incluye en la URL. La respuesta genérica de recuperación no garantiza entrega. El envío real aún requiere comprobación con el proveedor.
+En el perfil persistente, la recuperación puede enviar un código por correo con el proveedor configurado en el [backend](../backend/README.md#correo-de-recuperación-pgsi-31). El enlace abre la pantalla de restablecimiento y el usuario copia allí el código; este no se incluye en la URL. La respuesta genérica de recuperación no garantiza entrega; esta debe comprobarse en cada entorno.
 
 Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 

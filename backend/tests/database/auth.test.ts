@@ -9,6 +9,8 @@ import { readDatabaseUrl } from '../../src/database/connection.ts';
 import { runMigrations } from '../../src/database/migrator.ts';
 import { defineModels } from '../../src/models/index.ts';
 import { createAuthService } from '../../src/services/auth.service.ts';
+import { createEmailVerificationService } from '../../src/services/email-verification.service.ts';
+import { createVerificacionEmail } from '../../src/database/migrations/013_create_verificacion_email.ts';
 import type { PasswordResetEmail } from '../../src/services/email.service.ts';
 import { createResendEmailService } from '../../src/services/email.service.ts';
 import { verifyPassword } from '../../src/services/password.service.ts';
@@ -26,7 +28,7 @@ const databaseOptions = { logging: false, dialectOptions: { options: `-c search_
 const adminDatabase = new Sequelize(databaseUrl, { logging: false });
 const database = new Sequelize(databaseUrl, databaseOptions);
 const authDatabase = new Sequelize(databaseUrl, databaseOptions);
-const { Usuario, Rol, UsuarioRol, Paciente, TokenRecuperacion } = defineModels(database);
+const { Usuario, Rol, UsuarioRol, Paciente, TokenRecuperacion, TokenVerificacionEmail } = defineModels(database);
 const jwtSecret = 'test-secret-with-more-than-32-random-looking-bytes';
 const emails: PasswordResetEmail[] = [];
 const emailService = {
@@ -414,4 +416,90 @@ test('una falla de correo conserva la respuesta genérica de recuperación y reg
   } finally {
     await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
   }
+});
+
+test('la migración conserva verificadas las cuentas existentes', async () => {
+  const legacySchema = `legacy_test_${randomUUID().replaceAll('-', '')}`;
+  let created = false;
+  const legacyDatabase = new Sequelize(databaseUrl, {
+    logging: false, dialectOptions: { options: `-c search_path=${legacySchema},public` },
+  });
+  try {
+    await adminDatabase.query(`CREATE SCHEMA "${legacySchema}"`);
+    created = true;
+    await legacyDatabase.query('CREATE TABLE usuarios (id uuid PRIMARY KEY DEFAULT gen_random_uuid())');
+    await legacyDatabase.query('INSERT INTO usuarios DEFAULT VALUES');
+    await legacyDatabase.transaction((transaction) =>
+      createVerificacionEmail(legacyDatabase.getQueryInterface(), transaction));
+    const [rows] = await legacyDatabase.query('SELECT email_verificado FROM usuarios');
+    assert.deepEqual(rows, [{ email_verificado: true }]);
+  } finally {
+    await legacyDatabase.close();
+    if (created) await adminDatabase.query(`DROP SCHEMA "${legacySchema}" CASCADE`);
+  }
+});
+
+test('los códigos de verificación se guardan como hash, vencen y se consumen una sola vez', async () => {
+  const service = createEmailVerificationService(authDatabase);
+  const user = await Usuario.create({
+    nombre: 'Verificación', apellido: 'Prueba', email: `verificar-${randomUUID()}@example.invalid`,
+    password_hash: 'hash-ficticio', email_verificado: false,
+  });
+  const first = await service.issue(user.id);
+  assert.equal(first.recipient, user.email);
+  assert.ok(first.expiresAt.getTime() > Date.now());
+  const firstHash = createHash('sha256').update(first.token).digest('hex');
+  const stored = await TokenVerificacionEmail.findOne({ where: { token_hash: firstHash } });
+  assert.ok(stored);
+  assert.notEqual(stored.token_hash, first.token);
+  assert.ok(first.expiresAt.getTime() - Date.now() <= 30 * 60 * 1000);
+
+  const expired = await service.issue(user.id);
+  await assert.rejects(service.verify(first.token), (error) => error instanceof HttpError && error.status === 400);
+  await TokenVerificacionEmail.update({ expira_en: new Date(Date.now() - 1000) }, {
+    where: { token_hash: createHash('sha256').update(expired.token).digest('hex') },
+  });
+  await assert.rejects(service.verify(expired.token), (error) => error instanceof HttpError && error.status === 400);
+  await assert.rejects(service.verify('token-invalido'), (error) => error instanceof HttpError && error.status === 400);
+  assert.equal((await Usuario.findByPk(user.id))?.email_verificado, false);
+
+  const current = await service.issue(user.id);
+  const attempts = await Promise.allSettled([service.verify(current.token), service.verify(current.token)]);
+  assert.deepEqual(attempts.map((attempt) => attempt.status).sort(), ['fulfilled', 'rejected']);
+  const rejected = attempts.find((attempt) => attempt.status === 'rejected');
+  assert.ok(rejected && rejected.status === 'rejected' && rejected.reason instanceof HttpError);
+  assert.equal(rejected.reason.status, 400);
+  assert.equal((await Usuario.findByPk(user.id))?.email_verificado, true);
+  await assert.rejects(service.issue(user.id), (error) => error instanceof HttpError && error.status === 409);
+});
+
+test('verificar correo nunca reactiva una cuenta deshabilitada', async () => {
+  const service = createEmailVerificationService(authDatabase);
+  const user = await Usuario.create({
+    nombre: 'Cuenta', apellido: 'Deshabilitada', email: `deshabilitada-${randomUUID()}@example.invalid`,
+    password_hash: 'hash-ficticio', email_verificado: false,
+  });
+  const message = await service.issue(user.id);
+  await Usuario.update({ estado: 'inactivo' }, { where: { id: user.id } });
+  await assert.rejects(service.verify(message.token), (error) => error instanceof HttpError && error.status === 400);
+  await assert.rejects(service.issue(user.id), (error) => error instanceof HttpError && error.status === 409);
+  const stored = await Usuario.findByPk(user.id);
+  assert.equal(stored?.estado, 'inactivo');
+  assert.equal(stored?.email_verificado, false);
+});
+
+test('emitir y consumir códigos simultáneamente conserva el estado coherente', async () => {
+  const service = createEmailVerificationService(authDatabase);
+  const user = await Usuario.create({
+    nombre: 'Verificación', apellido: 'Concurrente', email: `concurrente-${randomUUID()}@example.invalid`,
+    password_hash: 'hash-ficticio', email_verificado: false,
+  });
+  const current = await service.issue(user.id);
+  const [verification, reissue] = await Promise.allSettled([service.verify(current.token), service.issue(user.id)]);
+  assert.notEqual(verification.status, reissue.status);
+  if (reissue.status === 'fulfilled') {
+    assert.equal((await Usuario.findByPk(user.id))?.email_verificado, false);
+    await service.verify(reissue.value.token);
+  }
+  assert.equal((await Usuario.findByPk(user.id))?.email_verificado, true);
 });

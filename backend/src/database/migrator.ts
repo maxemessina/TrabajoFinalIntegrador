@@ -12,6 +12,7 @@ import { createTurnos } from './migrations/009_create_turnos.ts';
 import { createNotificaciones } from './migrations/010_create_notificaciones.ts';
 import { createFichasClinicas } from './migrations/011_create_fichas_clinicas.ts';
 import { createNotasClinicas } from './migrations/012_create_notas_clinicas.ts';
+import { createVerificacionEmail } from './migrations/013_create_verificacion_email.ts';
 
 type Migration = {
   name: string;
@@ -31,6 +32,7 @@ const migrations: readonly Migration[] = [
   { name: '010_create_notificaciones', up: createNotificaciones },
   { name: '011_create_fichas_clinicas', up: createFichasClinicas },
   { name: '012_create_notas_clinicas', up: createNotasClinicas },
+  { name: '013_create_verificacion_email', up: createVerificacionEmail },
 ];
 
 export class MigrationStateError extends Error {
