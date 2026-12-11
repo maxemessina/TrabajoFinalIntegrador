@@ -10,6 +10,29 @@ export type AuthConfig = {
   jwtSecret: string;
 };
 
+export type RecaptchaConfig = {
+  secret: string;
+  hostname: string;
+};
+
+export function readRecaptchaConfig(env: NodeJS.ProcessEnv = process.env): RecaptchaConfig | undefined {
+  const enabled = env.RECAPTCHA_ENABLED ?? 'false';
+  if (enabled !== 'true' && enabled !== 'false') {
+    throw new Error('RECAPTCHA_ENABLED debe ser true o false');
+  }
+  if (enabled === 'false') return undefined;
+  const secret = env.RECAPTCHA_SECRET_KEY;
+  const hostname = env.RECAPTCHA_EXPECTED_HOSTNAME?.toLowerCase();
+  if (!secret || secret !== secret.trim()) {
+    throw new Error('RECAPTCHA_SECRET_KEY es obligatoria y no debe tener espacios externos');
+  }
+  if (!hostname || hostname.length > 253 || hostname.split('.').some((label) =>
+    !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
+    throw new Error('RECAPTCHA_EXPECTED_HOSTNAME debe ser un hostname válido sin esquema ni puerto');
+  }
+  return { secret, hostname };
+}
+
 export function readApiMode(env: NodeJS.ProcessEnv = process.env): 'database' | 'mock' {
   const mode = env.API_MODE ?? 'database';
   if (mode !== 'database' && mode !== 'mock') {

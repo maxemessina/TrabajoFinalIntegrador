@@ -7,13 +7,28 @@ import { createAuthService } from '../services/auth.service.ts';
 import type { AuthService } from '../services/auth.service.ts';
 import type { EmailService } from '../services/email.service.ts';
 import { createMockEmailService } from '../services/email.service.ts';
+import type { CaptchaVerifier } from '../services/recaptcha.service.ts';
 import type { Sequelize } from 'sequelize';
 
 export type AuthRouteDependencies = {
   database: Sequelize;
   jwtSecret: string;
   emailService?: EmailService;
+  captchaVerifier?: CaptchaVerifier;
 };
+
+function captchaBody(value: unknown): { token: string; body: Record<string, unknown> } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Los datos enviados no son válidos');
+  }
+  const { captcha_token: token, ...body } = value as Record<string, unknown>;
+  if (typeof token !== 'string' || token.length === 0 || token.length > 8192 || token !== token.trim()) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Completá la verificación de seguridad', [
+      { field: 'captcha_token', message: 'Debe ser un token de verificación válido' },
+    ]);
+  }
+  return { token, body };
+}
 
 const unavailable: RequestHandler = (_request, _response, next) => {
   next(new HttpError(503, 'SERVICE_UNAVAILABLE', 'La autenticación no está disponible temporalmente'));
@@ -40,7 +55,10 @@ export function createAuthRouter(dependencies: AuthRouteDependencies, authServic
   const authenticate = requireAuth(service);
 
   router.post('/auth/registro', async (request, response) => {
-    const result = await service.register(parseRegistration(request.body));
+    const captcha = dependencies.captchaVerifier ? captchaBody(request.body) : undefined;
+    const input = parseRegistration(captcha ? captcha.body : request.body);
+    if (captcha && dependencies.captchaVerifier) await dependencies.captchaVerifier.verify(captcha.token);
+    const result = await service.register(input);
     response
       .status(201)
       .location(`/api/v1/pacientes/${result.patient.id}`)
@@ -48,7 +66,9 @@ export function createAuthRouter(dependencies: AuthRouteDependencies, authServic
   });
 
   router.post('/auth/login', async (request, response) => {
-    const input = parseLogin(request.body);
+    const captcha = dependencies.captchaVerifier ? captchaBody(request.body) : undefined;
+    const input = parseLogin(captcha ? captcha.body : request.body);
+    if (captcha && dependencies.captchaVerifier) await dependencies.captchaVerifier.verify(captcha.token);
     const result = await service.login(input.email, input.password);
     response.status(200).json({
       data: {

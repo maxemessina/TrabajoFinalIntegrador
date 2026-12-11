@@ -146,6 +146,14 @@ La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens
 
 En modo `database`, si `DATABASE_URL` no está configurada, las rutas de auth devuelven `503` explícito, sin simular registro o login. Con DB configurada se requiere migrar el esquema y establecer `JWT_SECRET` antes de iniciar la API.
 
+### reCAPTCHA en desarrollo (PGSI-31)
+
+El backend persistente admite verificación de Google reCAPTCHA v2 en `POST /auth/registro` y `POST /auth/login`. Por compatibilidad, está desactivada por defecto y no afecta al perfil mock del prototipo. **La interfaz todavía no solicita el desafío:** no habilitarla en un entorno usado por el frontend hasta integrar el widget y sus claves públicas. Esta configuración parcial no completa la seguridad para producción.
+
+Para probar la API de forma aislada, configurar `RECAPTCHA_ENABLED=true`, `RECAPTCHA_SECRET_KEY` con la clave privada y `RECAPTCHA_EXPECTED_HOSTNAME` con el hostname exacto del frontend, sin esquema ni puerto. Guardar la clave privada solo en variables de entorno o `.env` ignorado, nunca en Git ni en el frontend. Si falta o es inválida la configuración, el backend no arranca. El cliente debe enviar `captcha_token` en cada registro y login: falta o token inválido/expirado devuelve `400`; un fallo de Google o una respuesta inesperada devuelve `503`, sin exponer claves ni tokens. La verificación usa HTTPS, timeout y exige el hostname configurado. Cada token es de un solo uso y debe renovarse tras un intento.
+
+El verificador y las rutas se prueban con dobles, sin llamar a Google ni necesitar claves reales. En el siguiente bloque falta integrar el widget, verificar con credenciales de prueba y completar el correo de identidad.
+
 ## Pacientes (PGSI-6)
 
 Están implementados `GET /api/v1/pacientes`, `GET /api/v1/pacientes/:id`, `POST /api/v1/pacientes`, `PATCH /api/v1/pacientes/:id` y `DELETE /api/v1/pacientes/:id`. Las listas validan búsqueda por nombre/apellido, filtro de actividad, orden y paginación; `total` cuenta todos los resultados visibles antes de paginar. Un paciente consulta solo su perfil, un profesional solo perfiles con turnos compartidos no cancelados y el administrador puede consultar todos. La respuesta no incluye email, teléfono, contraseña ni datos clínicos.

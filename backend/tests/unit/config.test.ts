@@ -1,7 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readApiMode, readAuthConfig, readConfig } from '../../src/config.ts';
+import { readApiMode, readAuthConfig, readConfig, readRecaptchaConfig } from '../../src/config.ts';
+
+test('reCAPTCHA es explícito y exige clave y hostname válidos si se habilita', () => {
+  assert.equal(readRecaptchaConfig({}), undefined);
+  assert.equal(readRecaptchaConfig({ RECAPTCHA_ENABLED: 'false' }), undefined);
+  assert.throws(() => readRecaptchaConfig({ RECAPTCHA_ENABLED: 'si' }), /RECAPTCHA_ENABLED/);
+  assert.throws(() => readRecaptchaConfig({ RECAPTCHA_ENABLED: 'true' }), /RECAPTCHA_SECRET_KEY/);
+  for (const hostname of ['', 'https://ejemplo.invalid', 'localhost:5175', 'otro..invalid', '-error.invalid']) {
+    assert.throws(() => readRecaptchaConfig({
+      RECAPTCHA_ENABLED: 'true', RECAPTCHA_SECRET_KEY: 'secreto-ficticio', RECAPTCHA_EXPECTED_HOSTNAME: hostname,
+    }), /RECAPTCHA_EXPECTED_HOSTNAME/);
+  }
+  assert.deepEqual(readRecaptchaConfig({
+    RECAPTCHA_ENABLED: 'true', RECAPTCHA_SECRET_KEY: 'secreto-ficticio', RECAPTCHA_EXPECTED_HOSTNAME: 'LOCALHOST',
+  }), { secret: 'secreto-ficticio', hostname: 'localhost' });
+});
 
 test('el modo mock es explícito y no admite una URL de base de datos', () => {
   assert.equal(readApiMode({}), 'database');

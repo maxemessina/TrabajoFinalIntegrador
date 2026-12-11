@@ -13,6 +13,7 @@ import type { PasswordResetEmail } from '../../src/services/email.service.ts';
 import { verifyPassword } from '../../src/services/password.service.ts';
 import { requireAuth, requireRoles } from '../../src/middleware/auth.ts';
 import { errorHandler } from '../../src/middleware/errors.ts';
+import { HttpError } from '../../src/http-error.ts';
 
 if (!process.env.TEST_DATABASE_URL) {
   throw new Error('TEST_DATABASE_URL debe apuntar a una base exclusiva para pruebas');
@@ -150,6 +151,57 @@ test('registro valida el DTO y crea usuario, rol y perfil de forma segura', asyn
     password, fecha_nacimiento: '2099-01-01',
   });
   assert.equal(futureDate.status, 400);
+});
+
+test('login y registro protegidos requieren CAPTCHA válido antes de acceder a la autenticación', async () => {
+  const checked: string[] = [];
+  const app = createApp(
+    { corsOrigin: 'http://localhost:5173' },
+    {
+      database: authDatabase, jwtSecret, emailService,
+      captchaVerifier: {
+        async verify(token) {
+          checked.push(token);
+          if (token === 'proveedor-caido') throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'Proveedor no disponible');
+          if (token !== 'token-valido') throw new HttpError(400, 'VALIDATION_ERROR', 'CAPTCHA inválido');
+        },
+      },
+    },
+  );
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.on('error', reject);
+  });
+  try {
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('El servidor no tiene un puerto TCP');
+    const base = `http://127.0.0.1:${address.port}/api/v1`;
+    const email = `captcha-${randomUUID()}@example.invalid`;
+    const registration = { nombre: 'Captcha', apellido: 'Prueba', email, password: 'contraseña-segura-1' };
+    const login = { email, password: 'contraseña-segura-1' };
+    async function request(path: string, body: object) {
+      return fetch(`${base}${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+    }
+
+    for (const [path, body] of [['/auth/registro', registration], ['/auth/login', login]] as const) {
+      assert.equal((await request(path, body)).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: '' })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'x'.repeat(8193) })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'token-valido', desconocido: true })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'token-invalido' })).status, 400);
+      assert.equal((await request(path, { ...body, captcha_token: 'proveedor-caido' })).status, 503);
+    }
+    assert.equal(await Usuario.count({ where: { email } }), 0);
+    assert.equal((await request('/auth/registro', { ...registration, captcha_token: 'token-valido' })).status, 201);
+    assert.equal((await request('/auth/login', { ...login, captcha_token: 'token-valido' })).status, 200);
+    assert.deepEqual(checked, [
+      'token-invalido', 'proveedor-caido', 'token-invalido', 'proveedor-caido', 'token-valido', 'token-valido',
+    ]);
+  } finally {
+    await new Promise<void>((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  }
 });
 
 test('login, perfil propio, permisos, desactivación y roles vigentes', async () => {

@@ -1,12 +1,18 @@
 import { createApp } from './app.ts';
-import { loadEnv, readApiMode, readAuthConfig, readConfig } from './config.ts';
+import { loadEnv, readApiMode, readAuthConfig, readConfig, readRecaptchaConfig } from './config.ts';
 import { createDatabase, readDatabaseUrl } from './database/connection.ts';
+import { createRecaptchaVerifier } from './services/recaptcha.service.ts';
 
 loadEnv();
 const config = readConfig();
 const mode = readApiMode();
+const recaptcha = mode === 'database' ? readRecaptchaConfig() : undefined;
 const auth = mode === 'database' && process.env.DATABASE_URL
-  ? { database: createDatabase(readDatabaseUrl()), jwtSecret: readAuthConfig().jwtSecret }
+  ? {
+    database: createDatabase(readDatabaseUrl()),
+    jwtSecret: readAuthConfig().jwtSecret,
+    ...(recaptcha ? { captchaVerifier: createRecaptchaVerifier(recaptcha.secret, recaptcha.hostname) } : {}),
+  }
   : undefined;
 if (auth) {
   await auth.database.authenticate();
