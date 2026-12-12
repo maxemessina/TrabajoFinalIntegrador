@@ -1,13 +1,13 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/auth/restablecimiento
+url: "{{base_url}}/auth/restablecimiento"
 method: POST
 body:
   type: json
-  content: "{\r
-
-    \  \"token\": \"MovN5gim2pP1l4hKIZ24IKP0bsay83icIQj2ZFTpTJc\",\r
-
-    \  \"password\": \"NuevaClave123\"\r
-
-    }"
+  content: '{"token":"{{recuperacion_token}}","password":"NuevaClave123"}'
 order: 8000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/profesionales/{{profesional_demo_id}}/disponibilidad?desde={{fecha_turno}}&hasta={{fecha_turno}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code === 200) { const franjas = pm.response.json().data; pm.test("Dos franjas disponibles", () => pm.expect(franjas.length).to.be.at.least(2)); if (franjas.length >= 2) { pm.collectionVariables.set("franja_1", franjas[0].inicio); pm.collectionVariables.set("franja_1_fin", franjas[0].fin); pm.collectionVariables.set("franja_2", franjas[1].inicio); } }
+    language: text/javascript
+order: 10000

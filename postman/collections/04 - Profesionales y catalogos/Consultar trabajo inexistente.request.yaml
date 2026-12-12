@@ -1,8 +1,14 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos/99999999-9999-4999-8999-999999999998
+url: "{{base_url}}/admin/profesionales/99999999-9999-4999-8999-999999999999/trabajos/99999999-9999-4999-8999-999999999998"
 method: GET
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{admin_token}}"
 order: 39000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 404", () => pm.response.to.have.status(404));
+      if (pm.response.code === 404) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript

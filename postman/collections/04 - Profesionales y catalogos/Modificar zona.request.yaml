@@ -1,11 +1,20 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/zonas/{{zona_id}}
+url: "{{base_url}}/admin/zonas/{{zona_id}}"
 method: PATCH
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{admin_token}}"
 body:
   type: json
-  content: "{\n  \"provincia\": \"Río Negro\"\n}"
+  content: |-
+    {
+      "provincia": "Río Negro"
+    }
 order: 6000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

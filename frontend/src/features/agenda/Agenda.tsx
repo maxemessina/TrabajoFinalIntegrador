@@ -1,11 +1,16 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import { useSession } from '../../auth/session-context'
-import { getTurnos, turnosApi } from '../turnos/turnos'
-import type { Turno } from '../turnos/turnos'
-import { buildTurnosPdf, buildTurnosWorkbook, collectTurnosForExport, downloadFile } from '../turnos/export-turnos'
-import { getHorarios, getBloqueos } from './agenda-api'
-import type { Horario, Bloqueo } from './agenda-api'
+import { downloadFile } from '../../reports/download'
+import { abrirVentanaImpresion } from '../../reports/print'
+import { actualizarEstadoTurno, cancelarTurno, getDisponibilidad, getTurnos, reprogramarTurno, turnosApi } from '../turnos/turnos'
+import type { FranjaDisponible, Turno } from '../turnos/turnos'
+import { buildTurnosWorkbook, collectTurnosForExport, imprimirTurnos } from '../turnos/export-turnos'
+import { getHorarios, getBloqueos } from '../disponibilidad/disponibilidad-api'
+import type { Horario, Bloqueo } from '../disponibilidad/disponibilidad-api'
+import { tramoBloqueo } from './agenda-time'
+import { PROFESIONAL_DEMO_ID } from './agenda-api'
 import './agenda.css'
 
 const DIAS = [
@@ -70,6 +75,11 @@ function fechaEnZona(fecha: string) {
   return `${parte('year')}-${parte('month')}-${parte('day')}`
 }
 
+function hoyEnZona() {
+  const [anio, mes, dia] = fechaEnZona(new Date().toISOString()).split('-').map(Number)
+  return new Date(anio, mes - 1, dia)
+}
+
 function diaSemana(fecha: Date) {
   return fecha.getDay() === 0 ? 7 : fecha.getDay()
 }
@@ -97,11 +107,136 @@ function etiquetaEstado(estado: Turno['estado']) {
   return etiquetas[estado]
 }
 
+function AccionesTurno({ token, turno, onActualizado }: {
+  token: string
+  turno: Turno
+  onActualizado: (turno: Turno) => void
+}) {
+  const [guardando, setGuardando] = useState(false)
+  const [buscando, setBuscando] = useState(false)
+  const [error, setError] = useState('')
+  const [mensaje, setMensaje] = useState('')
+  const [fecha, setFecha] = useState('')
+  const [franjas, setFranjas] = useState<FranjaDisponible[]>([])
+  const [franja, setFranja] = useState('')
+  const [consultada, setConsultada] = useState(false)
+  const consulta = useRef<AbortController | null>(null)
+
+  useEffect(() => () => consulta.current?.abort(), [])
+
+  async function actualizar(operacion: () => Promise<Turno>, exito: string) {
+    if (guardando || buscando) return
+    setGuardando(true)
+    setError('')
+    setMensaje('')
+    try {
+      const resultado = await operacion()
+      onActualizado(resultado)
+      setMensaje(exito)
+      setFranjas([])
+      setFranja('')
+      setConsultada(false)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo actualizar el turno.')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function consultar() {
+    if (!fecha || buscando || guardando) return
+    const controller = new AbortController()
+    consulta.current = controller
+    setBuscando(true)
+    setConsultada(true)
+    setError('')
+    setFranjas([])
+    setFranja('')
+    try {
+      const resultado = await getDisponibilidad(turno.profesional_id, fecha, fecha, controller.signal)
+      if (!controller.signal.aborted) setFranjas(resultado)
+    } catch (reason) {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'No se pudo consultar la disponibilidad.')
+    } finally {
+      if (!controller.signal.aborted) setBuscando(false)
+    }
+  }
+
+  function reprogramar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!franja || !franjas.some(item => item.inicio === franja)) return
+    void actualizar(() => reprogramarTurno(token, turno, franja), 'El turno se reprogramó correctamente.')
+  }
+
+  return (
+    <div className="agenda__actions">
+      {error && <p role="alert">{error}</p>}
+      {mensaje && <p role="status">{mensaje}</p>}
+      {turno.estado === 'reservado' && (
+        <>
+          <div className="turnos-acciones">
+            <button type="button" className="button button-secondary" disabled={guardando || buscando}
+              onClick={() => void actualizar(() => actualizarEstadoTurno(token, turno, 'atendido'), 'Turno marcado como atendido.')}>
+              Marcar atendido
+            </button>
+            <button type="button" className="button button-secondary" disabled={guardando || buscando}
+              onClick={() => void actualizar(() => actualizarEstadoTurno(token, turno, 'ausente'), 'Turno marcado como ausente.')}>
+              Marcar ausente
+            </button>
+            <button type="button" className="button button-secondary" disabled={guardando || buscando}
+              onClick={() => {
+                if (window.confirm('¿Querés cancelar este turno?')) {
+                  void actualizar(() => cancelarTurno(token, turno), 'Turno cancelado.')
+                }
+              }}>Cancelar turno</button>
+          </div>
+          <p>Un turno puede marcarse como atendido o ausente una vez iniciado.</p>
+          <form className="turnos-form-row" onSubmit={reprogramar}>
+            <label>
+              Nueva fecha
+              <input type="date" min={fechaEnZona(new Date().toISOString())} value={fecha} disabled={buscando || guardando}
+                onChange={event => {
+                  setFecha(event.target.value)
+                  setFranjas([])
+                  setFranja('')
+                  setConsultada(false)
+                }} />
+            </label>
+            <button type="button" className="button button-secondary" disabled={!fecha || buscando || guardando}
+              onClick={() => void consultar()}>{buscando ? 'Buscando...' : 'Consultar horarios'}</button>
+            {consultada && !buscando && !error && franjas.length === 0 && <p>No hay horarios disponibles para esa fecha.</p>}
+            {franjas.length > 0 && (
+              <>
+                <label>
+                  Horario
+                  <select value={franja} required onChange={event => setFranja(event.target.value)}>
+                    <option value="">Seleccioná un horario</option>
+                    {franjas.map(item => (
+                      <option key={item.inicio} value={item.inicio}>
+                        {new Intl.DateTimeFormat('es-AR', {
+                          dateStyle: 'short', timeStyle: 'short', timeZone: item.zona_horaria,
+                        }).format(new Date(item.inicio))}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="button" type="submit" disabled={!franja || guardando || buscando}>
+                  {guardando ? 'Guardando...' : 'Confirmar reprogramación'}
+                </button>
+              </>
+            )}
+          </form>
+        </>
+      )}
+    </div>
+  )
+}
+
 export function Agenda() {
   const { session } = useSession()
 
   const [semana, setSemana] = useState(() =>
-    inicioSemana(new Date()),
+    inicioSemana(hoyEnZona()),
   )
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [horarios, setHorarios] = useState<Horario[]>([])
@@ -112,6 +247,7 @@ export function Agenda() {
   const [totalTurnos, setTotalTurnos] = useState(0)
   const [exportando, setExportando] = useState(false)
   const [recargaAgenda, setRecargaAgenda] = useState(0)
+  const [recargaTurnos, setRecargaTurnos] = useState(0)
   const [estadoFiltro, setEstadoFiltro] = useState<Turno['estado'] | ''>('')
   const [busqueda, setBusqueda] = useState('')
   const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
@@ -135,6 +271,7 @@ export function Agenda() {
     async function cargarTurnos() {
       try {
         const filtros = {
+          profesional_id: PROFESIONAL_DEMO_ID,
           desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
           hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
           ...(estadoFiltro ? { estado: estadoFiltro } : {}),
@@ -152,6 +289,7 @@ export function Agenda() {
         const listaCompleta = respuesta.data.length < respuesta.meta.total
           ? await collectTurnosForExport(turnosApi, accessToken, filtros, respuesta.meta.total, controller.signal)
           : respuesta.data
+        if (controller.signal.aborted) return
         setTurnos(listaCompleta)
         setTotalTurnos(respuesta.meta.total)
       } catch (err) {
@@ -172,7 +310,7 @@ export function Agenda() {
     void cargarTurnos()
 
     return () => controller.abort()
-  }, [token, semana, finSemana, estadoFiltro])
+  }, [token, semana, finSemana, estadoFiltro, recargaTurnos])
 
   // Cargar horarios y bloqueos del profesional.
   useEffect(() => {
@@ -185,8 +323,10 @@ export function Agenda() {
       try {
         const horariosData = await getHorarios(accessToken, controller.signal)
         const bloqueosData = await getBloqueos(accessToken, controller.signal)
+        if (controller.signal.aborted) return
         setHorarios(horariosData)
         setBloqueos(bloqueosData)
+        setErrorAgenda('')
       } catch (err) {
         if (!controller.signal.aborted) {
           setErrorAgenda(
@@ -239,8 +379,11 @@ export function Agenda() {
     if (!token || cargando) return
     setExportando(true)
     setError('')
+    let ventana: Window | null = null
     try {
+      if (formato === 'pdf') ventana = abrirVentanaImpresion('Mi agenda')
       const filtros = {
+        profesional_id: PROFESIONAL_DEMO_ID,
         desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
         hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
         ...(estadoFiltro ? { estado: estadoFiltro } : {}),
@@ -253,11 +396,13 @@ export function Agenda() {
         turno.id.toLowerCase().includes(termino) ||
         turno.paciente_id.toLowerCase().includes(termino))
       const titulo = `Agenda ${formatoSemana(semana, sumarDias(finSemana, -1))}`
-      const archivo = formato === 'pdf'
-        ? await buildTurnosPdf(turnosCompletos, titulo)
-        : await buildTurnosWorkbook(turnosCompletos, titulo)
-      downloadFile(archivo, `agenda-${fechaLocalISO(semana)}.${formato}`)
+      if (ventana) imprimirTurnos(ventana, turnosCompletos, titulo)
+      else {
+        const archivo = await buildTurnosWorkbook(turnosCompletos, titulo)
+        downloadFile(archivo, `agenda-${fechaLocalISO(semana)}.xlsx`)
+      }
     } catch (err) {
+      ventana?.close()
       setError(err instanceof Error ? err.message : 'No se pudo exportar la agenda.')
     } finally {
       setExportando(false)
@@ -278,7 +423,7 @@ export function Agenda() {
         <button
           className="agenda__today"
           onClick={() => {
-            setSemana(inicioSemana(new Date()))
+            setSemana(inicioSemana(hoyEnZona()))
             setTurnos([])
             setTotalTurnos(0)
             setTurnoSeleccionado(null)
@@ -292,7 +437,7 @@ export function Agenda() {
           {exportando ? 'Exportando...' : 'Exportar XLSX'}
         </button>
         <button className="agenda__today" onClick={() => void exportarAgenda('pdf')} disabled={cargando || exportando || turnosFiltrados.length === 0}>
-          {exportando ? 'Exportando...' : 'Exportar PDF'}
+          {exportando ? 'Preparando...' : 'Imprimir / Guardar PDF'}
         </button>
       </header>
 
@@ -384,8 +529,7 @@ export function Agenda() {
             const fecha = sumarDias(semana, indice)
             const fechaISO = fechaLocalISO(fecha)
 
-            const esHoy =
-              fecha.toDateString() === new Date().toDateString()
+            const esHoy = fechaISO === fechaEnZona(new Date().toISOString())
 
             const horariosDelDia = horarios.filter((horario) =>
               horario.activo &&
@@ -395,15 +539,11 @@ export function Agenda() {
                 !horario.vigente_hasta ||
                 horario.vigente_hasta >= fechaISO
               ),
-            )
+            ).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio) || a.hora_fin.localeCompare(b.hora_fin))
 
-            const bloqueosDelDia = bloqueos.filter((bloqueo) => {
-              const inicio = new Date(bloqueo.inicio)
-              const fin = new Date(bloqueo.fin)
-              const inicioDia = new Date(fecha)
-              const finDia = sumarDias(fecha, 1)
-
-              return inicio < finDia && fin > inicioDia
+            const bloqueosDelDia = bloqueos.flatMap((bloqueo) => {
+              const tramo = tramoBloqueo(bloqueo.inicio, bloqueo.fin, fechaISO)
+              return tramo ? [{ bloqueo, tramo }] : []
             })
 
             return (
@@ -429,15 +569,14 @@ export function Agenda() {
                     </div>
                   ))}
 
-                  {bloqueosDelDia.map((bloqueo) => (
+                  {bloqueosDelDia.map(({ bloqueo, tramo }) => (
                     <div
                       className="agenda__block"
                       key={bloqueo.id}
                     >
                       <strong>No disponible</strong>
                       <span>
-                        {formatoHora(bloqueo.inicio)} -{' '}
-                        {formatoHora(bloqueo.fin)}
+                        {tramo.desde} - {tramo.hasta}
                       </span>
                       {bloqueo.motivo && (
                         <small>{bloqueo.motivo}</small>
@@ -532,6 +671,13 @@ export function Agenda() {
             <strong>Actualizado:</strong>{' '}
             {formatoHora(turnoSeleccionado.actualizado_en)}
           </p>
+          {token && <AccionesTurno key={turnoSeleccionado.id} token={token} turno={turnoSeleccionado}
+            onActualizado={(actualizado) => {
+              setTurnoSeleccionado(actual => actual?.id === actualizado.id ? actualizado : actual)
+              setError('')
+              setCargando(true)
+              setRecargaTurnos(actual => actual + 1)
+            }} />}
         </div>
       )}
     </section>

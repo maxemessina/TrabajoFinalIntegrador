@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base_url}}/admin/metricas/ausentismo?desde=2026-11-01T00:00:00Z&hasta=2026-12-01T00:00:00Z"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Métrica simulada", () => { const data = pm.response.json().data; pm.expect(data.atendidos).to.be.a("number"); pm.expect(data.ausentes).to.be.a("number"); });
+    language: text/javascript
+order: 1000

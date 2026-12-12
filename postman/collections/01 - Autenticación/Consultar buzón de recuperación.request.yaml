@@ -1,6 +1,11 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/mock/buzon/recuperacion?email=paciente@ejemplo.invalid
+url: "{{base_url}}/mock/buzon/recuperacion?email={{email_prueba}}"
 method: GET
-queryParams:
-  email: paciente@ejemplo.invalid
 order: 7000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code < 300) { const value = pm.response.json().data.token; pm.test("recuperacion_token disponible", () => pm.expect(value).to.exist); if (value) pm.collectionVariables.set("recuperacion_token", String(value)); }
+    language: text/javascript

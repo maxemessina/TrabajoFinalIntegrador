@@ -1,7 +1,63 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readApiMode, readAuthConfig, readConfig } from '../../src/config.ts';
+import { readApiMode, readAuthConfig, readConfig, readEmailConfig, readEmailVerificationRequired, readRecaptchaConfig } from '../../src/config.ts';
+
+test('la verificación de registro requiere Resend y CAPTCHA configurados explícitamente', () => {
+  assert.equal(readEmailVerificationRequired({}), false);
+  assert.equal(readEmailVerificationRequired({ EMAIL_VERIFICATION_REQUIRED: 'false' }), false);
+  assert.throws(() => readEmailVerificationRequired({ EMAIL_VERIFICATION_REQUIRED: 'si' }), /EMAIL_VERIFICATION_REQUIRED/);
+  assert.throws(() => readEmailVerificationRequired({ EMAIL_VERIFICATION_REQUIRED: 'true' }), /Resend y reCAPTCHA/);
+  assert.throws(() => readEmailVerificationRequired({
+    EMAIL_VERIFICATION_REQUIRED: 'true', EMAIL_PROVIDER: 'resend', RECAPTCHA_ENABLED: 'false',
+  }), /Resend y reCAPTCHA/);
+  assert.equal(readEmailVerificationRequired({
+    EMAIL_VERIFICATION_REQUIRED: 'true', EMAIL_PROVIDER: 'resend', RECAPTCHA_ENABLED: 'true',
+  }), true);
+});
+
+test('el proveedor de correo exige configuración explícita y válida', () => {
+  assert.deepEqual(readEmailConfig({}), { provider: 'mock' });
+  assert.throws(() => readEmailConfig({ EMAIL_PROVIDER: 'otro' }), /EMAIL_PROVIDER/);
+  assert.throws(() => readEmailConfig({ EMAIL_PROVIDER: 'resend' }), /RESEND_API_KEY/);
+  assert.throws(() => readEmailConfig({ EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'ficticia' }), /EMAIL_FROM/);
+  assert.throws(() => readEmailConfig({
+    EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'ficticia\n', EMAIL_FROM: 'prueba@example.invalid',
+  }), /RESEND_API_KEY/);
+  assert.deepEqual(readEmailConfig({
+    EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'ficticia', EMAIL_FROM: 'prueba@example.invalid',
+  }), { provider: 'resend', apiKey: 'ficticia', from: 'prueba@example.invalid' });
+});
+
+test('el servidor persistente rechaza Resend incompleto antes de conectar', () => {
+  const result = spawnSync(process.execPath, ['src/server.ts'], {
+    cwd: new URL('../..', import.meta.url),
+    env: {
+      ...process.env, API_MODE: 'database', DATABASE_URL: 'postgres://localhost:1/test',
+      NODE_ENV: 'development', RECAPTCHA_ENABLED: 'false',
+      EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '', EMAIL_FROM: '',
+    },
+    encoding: 'utf8',
+    timeout: 10000,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /RESEND_API_KEY/);
+});
+
+test('reCAPTCHA es explícito y exige clave y hostname válidos si se habilita', () => {
+  assert.equal(readRecaptchaConfig({}), undefined);
+  assert.equal(readRecaptchaConfig({ RECAPTCHA_ENABLED: 'false' }), undefined);
+  assert.throws(() => readRecaptchaConfig({ RECAPTCHA_ENABLED: 'si' }), /RECAPTCHA_ENABLED/);
+  assert.throws(() => readRecaptchaConfig({ RECAPTCHA_ENABLED: 'true' }), /RECAPTCHA_SECRET_KEY/);
+  for (const hostname of ['', 'https://ejemplo.invalid', 'localhost:5175', 'otro..invalid', '-error.invalid']) {
+    assert.throws(() => readRecaptchaConfig({
+      RECAPTCHA_ENABLED: 'true', RECAPTCHA_SECRET_KEY: 'secreto-ficticio', RECAPTCHA_EXPECTED_HOSTNAME: hostname,
+    }), /RECAPTCHA_EXPECTED_HOSTNAME/);
+  }
+  assert.deepEqual(readRecaptchaConfig({
+    RECAPTCHA_ENABLED: 'true', RECAPTCHA_SECRET_KEY: 'secreto-ficticio', RECAPTCHA_EXPECTED_HOSTNAME: 'LOCALHOST',
+  }), { secret: 'secreto-ficticio', hostname: 'localhost' });
+});
 
 test('el modo mock es explícito y no admite una URL de base de datos', () => {
   assert.equal(readApiMode({}), 'database');

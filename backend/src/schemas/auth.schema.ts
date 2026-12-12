@@ -144,6 +144,16 @@ export function parsePasswordReset(value: unknown) {
   return { token, password: passwordField(body, 'password', true) };
 }
 
+export function parseVerificationToken(value: unknown) {
+  const body = objectBody(value);
+  rejectUnknownFields(body, ['token']);
+  const token = stringField(body, 'token');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'El código de verificación no es válido o expiró');
+  }
+  return { token };
+}
+
 export function parseProfileUpdate(value: unknown) {
   const body = objectBody(value);
   rejectUnknownFields(body, ['nombre', 'apellido', 'telefono']);

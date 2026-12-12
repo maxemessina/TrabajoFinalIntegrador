@@ -1,4 +1,10 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/especialidades/77777777-7777-4777-8777-777777777777
+url: "{{base_url}}/especialidades/77777777-7777-4777-8777-777777777777"
 method: GET
 order: 13000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

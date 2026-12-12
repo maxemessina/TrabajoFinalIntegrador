@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base_url}}/admin/metricas/ausentismo?desde=2026-11-01T00:00:00Z&hasta=2026-12-01T00:00:00Z"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{paciente_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 403", () => pm.response.to.have.status(403));
+      if (pm.response.code === 403) pm.test("Acceso denegado", () => pm.expect(pm.response.json().error.code).to.eql("FORBIDDEN"));
+    language: text/javascript
+order: 2000

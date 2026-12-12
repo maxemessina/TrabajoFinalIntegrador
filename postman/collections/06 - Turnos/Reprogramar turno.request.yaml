@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url}}/turnos/{{turno_id}}"
+method: PATCH
+auth:
+  type: bearer
+  credentials:
+    token: "{{paciente_token}}"
+body:
+  type: json
+  content: |-
+    {
+      "inicio": "{{franja_2}}",
+      "version": {{turno_version}}
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code < 300) { const value = pm.response.json().data.version; pm.test("turno_version disponible", () => pm.expect(value).to.exist); if (value) pm.collectionVariables.set("turno_version", String(value)); }
+    language: text/javascript
+order: 5000

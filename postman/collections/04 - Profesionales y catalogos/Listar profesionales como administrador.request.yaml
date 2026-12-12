@@ -1,8 +1,14 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales?visible=true&page=1&limit=10&sortBy=apellido&order=asc
+url: "{{base_url}}/admin/profesionales?visible=true&page=1&limit=10&sortBy=apellido&order=asc"
 method: GET
 auth:
   type: bearer
   credentials:
-    token: "{{token}}"
+    token: "{{admin_token}}"
 order: 25000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

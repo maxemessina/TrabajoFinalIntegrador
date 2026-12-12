@@ -1,4 +1,10 @@
 $kind: http-request
-url: http://localhost:3000/api/v1/admin/profesionales
+url: "{{base_url}}/admin/profesionales"
 method: GET
 order: 33000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 401", () => pm.response.to.have.status(401));
+      if (pm.response.code === 401) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript
