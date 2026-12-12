@@ -269,6 +269,47 @@ test('un paciente no puede administrar profesionales', async () => {
   assert.equal(created.status, 403);
 });
 
+test('GET /profesionales/me devuelve el perfil del profesional autenticado y respeta los roles', async () => {
+  // Sin autenticación
+  const unauthorized = await request('/profesionales/me');
+  assert.equal(unauthorized.status, 401);
+
+  // Un paciente no puede acceder
+  const forbiddenPatient = await request(
+    '/profesionales/me',
+    'GET',
+    patientToken,
+  );
+  assert.equal(forbiddenPatient.status, 403);
+
+  // Un administrador tampoco puede acceder
+  const forbiddenAdmin = await request(
+    '/profesionales/me',
+    'GET',
+    adminToken,
+  );
+  assert.equal(forbiddenAdmin.status, 403);
+
+  // Creamos un profesional y generamos su token
+  const { user, profesional } = await createProfessional('Me');
+  const professionalToken = await accessTokens.issue(user.id);
+
+  const response = await request(
+    '/profesionales/me',
+    'GET',
+    professionalToken,
+  );
+
+  assert.equal(response.status, 200);
+
+  const { data } = await response.json();
+
+  assert.equal(data.id, profesional.id);
+  assert.equal(data.nombre, 'Usuario');
+  assert.equal(data.apellido, 'Me');
+  assert.equal('usuario_id' in data, false);
+});
+
 // ALTA Y ASIGNACION DE ROL
 
 test('el administrador crea un profesional y asigna su rol', async () => {
