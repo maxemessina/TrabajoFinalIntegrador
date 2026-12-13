@@ -1,5 +1,5 @@
 
-import { api, isRecord } from './client'
+import { api, isRecord } from './client.ts'
 
 export type Trabajo = {
   id: string

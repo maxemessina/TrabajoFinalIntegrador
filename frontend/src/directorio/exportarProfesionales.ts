@@ -1,6 +1,69 @@
 
-import { obtenerProfesionales } from '../api/profesionales'
-import type { Profesional, Catalogo, FiltrosProfesionales} from '../api/profesionales'
+import { obtenerProfesionales } from '../api/profesionales.ts'
+import type { Catalogo, FiltrosProfesionales, Profesional } from '../api/profesionales.ts'
+
+export async function recolectarProfesionalesParaExportar(
+    filtros: FiltrosProfesionales,
+    obtenerPagina: typeof obtenerProfesionales = obtenerProfesionales,
+): Promise<Profesional[]> {
+    const profesionales: Profesional[] = []
+    const limite = 10
+    let pagina = 1
+
+    while (true) {
+        const resultado = await obtenerPagina({
+            ...filtros,
+            page: pagina,
+            limit: limite,
+        })
+
+        if (!resultado) {
+            throw new Error('No se pudo completar la exportación.')
+        }
+
+        profesionales.push(...resultado.data)
+
+        if (pagina >= resultado.meta.totalPages) {
+            break
+        }
+
+        pagina++
+    }
+
+    return profesionales
+}
+
+export async function crearLibroProfesionales(
+    profesionales: Profesional[],
+    zonas: Catalogo[],
+    especialidades: Catalogo[],
+): Promise<Blob> {
+    const { default: writeExcelFile } = await import('write-excel-file/universal')
+
+    return writeExcelFile([
+        ['Directorio de profesionales'],
+        ['Total de profesionales', profesionales.length],
+        [],
+        ['Nombre', 'Apellido', 'Matrícula', 'Zona', 'Especialidades', 'Dirección', 'Contacto público'],
+        ...profesionales.map(profesional => [
+            profesional.nombre,
+            profesional.apellido,
+            profesional.matricula,
+            zonas.find(zona => zona.id === profesional.zona_id)?.nombre ?? 'No informada',
+            profesional.especialidad_ids.map(id =>
+                especialidades.find(especialidad => especialidad.id === id)?.nombre ?? 'No informada'
+            ).join(', '),
+            profesional.direccion_atencion,
+            profesional.contacto_publico ?? 'No informado',
+        ]),
+    ], {
+        sheet: 'Profesionales',
+        columns: [
+            { width: 22 }, { width: 22 }, { width: 18 }, { width: 22 },
+            { width: 30 }, { width: 30 }, { width: 30 },
+        ],
+    }).toBlob()
+}
 
 export async function exportarProfesionales(
     filtros: FiltrosProfesionales,
@@ -17,32 +80,7 @@ export async function exportarProfesionales(
         ventana.document.title = 'Directorio de profesionales'
         ventana.document.body.textContent = 'Preparando reporte...'
 
-        const resultado = await obtenerProfesionales({
-            ...filtros,
-            page: 1,
-            limit: 10
-        })
-
-        if (!resultado) {
-            throw new Error('No se pudo obtener el listado.')
-        }
-
-        const profesionales: Profesional[] = [...resultado.data]
-
-        for (let pagina = 2; pagina <= resultado.meta.totalPages; pagina++) {
-            const siguiente = await obtenerProfesionales({
-                ...filtros,
-                page: pagina,
-                limit: 10
-            })
-
-            if (!siguiente) {
-                throw new Error('No se pudo completar la exportación.')
-            }
-
-            profesionales.push(...siguiente.data)
-        }
-
+        const profesionales = await recolectarProfesionalesParaExportar(filtros)
         const documento = ventana.document
 
         documento.body.replaceChildren()
@@ -111,19 +149,17 @@ export async function exportarProfesionales(
 
         const cuerpo = tabla.createTBody()
 
-        profesionales.forEach(p => {
+        profesionales.forEach(profesional => {
             const fila = cuerpo.insertRow()
 
             const datos = [
-                `${p.nombre} ${p.apellido}`,
-                p.matricula,
-                zonas.find(z => z.id === p.zona_id)?.nombre
-                    ?? 'No informada',
-                p.especialidad_ids.map(id =>
-                    especialidades.find(e => e.id === id)?.nombre
-                        ?? 'No informada'
+                `${profesional.nombre} ${profesional.apellido}`,
+                profesional.matricula,
+                zonas.find(zona => zona.id === profesional.zona_id)?.nombre ?? 'No informada',
+                profesional.especialidad_ids.map(id =>
+                    especialidades.find(especialidad => especialidad.id === id)?.nombre ?? 'No informada'
                 ).join(', '),
-                p.direccion_atencion
+                profesional.direccion_atencion
             ]
 
             datos.forEach(dato => {
@@ -140,4 +176,13 @@ export async function exportarProfesionales(
         ventana.close()
         throw error
     }
+}
+
+export async function exportarProfesionalesXlsx(
+    filtros: FiltrosProfesionales,
+    zonas: Catalogo[],
+    especialidades: Catalogo[],
+): Promise<Blob> {
+    const profesionales = await recolectarProfesionalesParaExportar(filtros)
+    return crearLibroProfesionales(profesionales, zonas, especialidades)
 }
