@@ -10,8 +10,8 @@ import { buildTurnosWorkbook, collectTurnosForExport, imprimirTurnos } from '../
 import { getHorarios, getBloqueos } from '../disponibilidad/disponibilidad-api'
 import type { Horario, Bloqueo } from '../disponibilidad/disponibilidad-api'
 import { tramoBloqueo } from './agenda-time'
-import { PROFESIONAL_DEMO_ID } from './agenda-api'
 import './agenda.css'
+import { obtenerMiProfesional } from '../../api/profesionales'
 
 const DIAS = [
   'Lunes',
@@ -234,6 +234,7 @@ function AccionesTurno({ token, turno, onActualizado }: {
 
 export function Agenda() {
   const { session } = useSession()
+  const [profesionalId, setProfesionalId] = useState<string | null>(null)
 
   const [semana, setSemana] = useState(() =>
     inicioSemana(hoyEnZona()),
@@ -260,18 +261,56 @@ export function Agenda() {
   )
 
   const token = session?.token
+    useEffect(() => {
+    if (!token) {
+      setProfesionalId(null)
+      return
+    }
+
+    const accessToken = token
+    const controller = new AbortController()
+
+    async function cargarProfesional() {
+      try {
+        const respuesta = await obtenerMiProfesional(
+          accessToken,
+          controller.signal
+        )
+
+        if (!controller.signal.aborted) {
+          setProfesionalId(respuesta?.data.id ?? null)
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setProfesionalId(null)
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'No se pudo obtener el perfil profesional.'
+          )
+        }
+      }
+    }
+
+    void cargarProfesional()
+
+    return () => controller.abort()
+  }, [token])
 
   // Cargar turnos de la semana.
   useEffect(() => {
-    const accessToken: string = token ?? ''
-    if (accessToken.length === 0) return
+const accessToken: string = token ?? ''
+const idProfesional = profesionalId
+
+if (!accessToken || !idProfesional) return
+
 
     const controller = new AbortController()
 
     async function cargarTurnos() {
       try {
         const filtros = {
-          profesional_id: PROFESIONAL_DEMO_ID,
+          profesional_id: idProfesional ?? undefined,
           desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
           hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
           ...(estadoFiltro ? { estado: estadoFiltro } : {}),
@@ -310,7 +349,7 @@ export function Agenda() {
     void cargarTurnos()
 
     return () => controller.abort()
-  }, [token, semana, finSemana, estadoFiltro, recargaTurnos])
+  }, [token, profesionalId, semana, finSemana, estadoFiltro, recargaTurnos])
 
   // Cargar horarios y bloqueos del profesional.
   useEffect(() => {
@@ -376,20 +415,23 @@ export function Agenda() {
   }
 
   async function exportarAgenda(formato: 'pdf' | 'xlsx') {
-    if (!token || cargando) return
+    if (!token || !profesionalId || cargando) return
+    const idProfesional = profesionalId
     setExportando(true)
     setError('')
     let ventana: Window | null = null
     try {
       if (formato === 'pdf') ventana = abrirVentanaImpresion('Mi agenda')
       const filtros = {
-        profesional_id: PROFESIONAL_DEMO_ID,
+        profesional_id: idProfesional,
         desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
         hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
         ...(estadoFiltro ? { estado: estadoFiltro } : {}),
         sortBy: 'inicio' as const,
         order: 'asc' as const,
       }
+
+
       const listaCompleta = await collectTurnosForExport(turnosApi, token, filtros, totalTurnos)
       const termino = busqueda.trim().toLowerCase()
       const turnosCompletos = listaCompleta.filter((turno) => !termino ||
