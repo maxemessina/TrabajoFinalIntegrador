@@ -1,5 +1,6 @@
 
 import { obtenerProfesionales } from '../api/profesionales.ts'
+import { abrirVentanaImpresion } from '../reports/print.ts'
 import type { Catalogo, FiltrosProfesionales, Profesional } from '../api/profesionales.ts'
 
 export async function recolectarProfesionalesParaExportar(
@@ -68,58 +69,18 @@ export async function crearLibroProfesionales(
 export async function exportarProfesionales(
     filtros: FiltrosProfesionales,
     zonas: Catalogo[],
-    especialidades: Catalogo[]
+    especialidades: Catalogo[],
 ) {
-    const ventana = window.open('', '_blank')
-
-    if (!ventana) {
-        throw new Error('Permití las ventanas emergentes para exportar.')
-    }
+    const ventana = abrirVentanaImpresion('Directorio de profesionales')
 
     try {
         ventana.document.title = 'Directorio de profesionales'
         ventana.document.body.textContent = 'Preparando reporte...'
 
         const profesionales = await recolectarProfesionalesParaExportar(filtros)
+
         const documento = ventana.document
-
         documento.body.replaceChildren()
-
-        const estilo = documento.createElement('style')
-
-        estilo.textContent = `
-            body {
-                font-family: Arial, sans-serif;
-                padding: 24px;
-                color: #17343f;
-            }
-
-            h1 {
-                color: #095b6d;
-            }
-
-            table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 12px;
-            }
-
-            th, td {
-                padding: 10px;
-                border: 1px solid #ccc;
-                text-align: left;
-            }
-
-            th {
-                background: #e8f1f3;
-            }
-
-            tr {
-                break-inside: avoid;
-            }
-        `
-
-        documento.head.appendChild(estilo)
 
         const titulo = documento.createElement('h1')
         titulo.textContent = 'Portal Salud - Directorio de profesionales'
@@ -132,14 +93,7 @@ export async function exportarProfesionales(
 
         const tabla = documento.createElement('table')
         const encabezado = tabla.createTHead().insertRow()
-
-        const columnas = [
-            'Nombre y apellido',
-            'Matrícula',
-            'Zona',
-            'Especialidades',
-            'Dirección'
-        ]
+        const columnas = ['Nombre y apellido', 'Matrícula', 'Zona', 'Especialidades', 'Dirección']
 
         columnas.forEach(columna => {
             const celda = documento.createElement('th')
@@ -159,7 +113,7 @@ export async function exportarProfesionales(
                 profesional.especialidad_ids.map(id =>
                     especialidades.find(especialidad => especialidad.id === id)?.nombre ?? 'No informada'
                 ).join(', '),
-                profesional.direccion_atencion
+                profesional.direccion_atencion,
             ]
 
             datos.forEach(dato => {
@@ -167,11 +121,54 @@ export async function exportarProfesionales(
             })
         })
 
-        documento.body.append(titulo, fecha, total, tabla)
+        const detalles = documento.createElement('section')
+        const tituloDetalles = documento.createElement('h2')
+        tituloDetalles.textContent = 'Información pública de los profesionales'
+        detalles.appendChild(tituloDetalles)
+
+        profesionales.forEach(profesional => {
+            const perfil = documento.createElement('article')
+            perfil.className = 'perfil-detalle'
+
+            const nombre = documento.createElement('h3')
+            nombre.textContent = `${profesional.nombre} ${profesional.apellido}`
+
+            const descripcion = documento.createElement('p')
+            descripcion.textContent = `Descripción: ${profesional.descripcion || 'No informada'}`
+
+            const contacto = documento.createElement('p')
+            contacto.textContent = `Contacto público: ${profesional.contacto_publico || 'No informado'}`
+
+            const tituloTrabajos = documento.createElement('h4')
+            tituloTrabajos.textContent = 'Trabajos publicados'
+
+            perfil.append(nombre, descripcion, contacto, tituloTrabajos)
+
+            if (profesional.trabajos.length === 0) {
+                const vacio = documento.createElement('p')
+                vacio.textContent = 'Sin trabajos publicados.'
+                perfil.appendChild(vacio)
+            } else {
+                const lista = documento.createElement('ul')
+
+                profesional.trabajos.forEach(trabajo => {
+                    const item = documento.createElement('li')
+                    item.textContent = trabajo.descripcion
+                        ? `${trabajo.titulo}: ${trabajo.descripcion}`
+                        : trabajo.titulo
+                    lista.appendChild(item)
+                })
+
+                perfil.appendChild(lista)
+            }
+
+            detalles.appendChild(perfil)
+        })
+
+        documento.body.append(titulo, fecha, total, tabla, detalles)
 
         ventana.focus()
         ventana.print()
-
     } catch (error) {
         ventana.close()
         throw error

@@ -36,6 +36,7 @@
 }
 
 .historial-form input,
+.historial-form select,
 .historial-form textarea,
 .historial-selector select {
   width: 100%;
@@ -44,6 +45,24 @@
   padding: .7rem;
   font: inherit;
   background: white;
+}
+
+.historial-crear {
+  margin-top: 1rem;
+}
+
+.historial-fichas {
+  display: grid;
+  gap: .75rem;
+  margin-top: 1rem;
+}
+
+.historial-fichas article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
 }
 
 .historial-panel small {

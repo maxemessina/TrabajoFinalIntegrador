@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base_url}}/admin/especialidades"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{paciente_token}}"
+order: 22000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 403", () => pm.response.to.have.status(403));
+      if (pm.response.code === 403) pm.test("Error del contrato", () => { const e = pm.response.json().error; pm.expect(e.code).to.be.a("string"); pm.expect(e.message).to.be.a("string"); });
+    language: text/javascript

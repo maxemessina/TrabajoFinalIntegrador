@@ -72,6 +72,8 @@ export function createApp(
       auth.jwtSecret,
       auth.emailService ?? createMockEmailService(),
       models,
+      { ...(auth.verificationSender ? { sender: auth.verificationSender } : {}),
+        required: auth.requireEmailVerification ?? false },
     );
 
     app.use('/api/v1', createAuthRouter(auth, authService));

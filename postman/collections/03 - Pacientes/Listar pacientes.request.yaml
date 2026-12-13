@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base_url}}/pacientes?q=Paciente&page=1&limit=1&sortBy=nombre&order=asc"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code === 200) pm.test("Filtro y paginación", () => { const r = pm.response.json(); pm.expect(r.meta.page).to.eql(1); pm.expect(r.meta.limit).to.eql(1); pm.expect(r.meta.total).to.be.at.least(1); pm.expect(r.data).to.have.lengthOf(1); pm.expect(r.data[0].nombre.toLowerCase()).to.include("paciente"); });
+    language: text/javascript

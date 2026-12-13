@@ -19,7 +19,7 @@ export function defineBloqueoAgenda(database: Sequelize) {
     fin: { type: DataTypes.DATE, allowNull: false },
     motivo: { type: DataTypes.STRING(255), allowNull: true },
     creado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
-    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: literal('CURRENT_TIMESTAMP') },
+    actualizado_en: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   }, {
     sequelize: database,
     modelName: 'BloqueoAgenda',

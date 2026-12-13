@@ -13,9 +13,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .container { width: min(100% - 2rem, 70rem); margin-inline: auto; }
 .header { background: #164e63; color: white; }
-.header-content { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; }
+.header-content { display: flex; flex-direction: column; align-items: stretch; gap: .75rem; padding-block: 1rem; }
 .brand { color: white; font-size: 1.15rem; font-weight: 700; text-decoration: none; }
 nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.main-nav { align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.nav-links, .nav-account { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.nav-account { margin-left: auto; }
 nav a { color: #e7f6f7; text-decoration: none; }
 nav a:hover, nav a.active { text-decoration: underline; text-underline-offset: .3em; }
 .nav-button { border: 0; padding: 0; background: none; color: #e7f6f7; font: inherit; cursor: pointer; }
@@ -29,6 +32,10 @@ h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.15; margin: .5rem 0 1.
 .notice { background: #e3f1f0; border-left: 4px solid #218076; padding: 1rem; margin-block: 2rem; }
 .button { display: inline-block; background: #075d70; color: white; border-radius: .4rem; padding: .75rem 1rem; text-decoration: none; font-weight: 600; }
 .button:hover { background: #164e63; }
+.patient-detail .button-secondary { background: #e3f1f0; color: #075d70; }
+.patient-detail .button-secondary:hover { background: #cbe4e1; }
+.patient-detail .button-danger { background: #9c2525; }
+.patient-detail .button-danger:hover { background: #791d1d; }
 .home-section { margin-top: 3rem; }
 .quick-links, .area-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
 .quick-links a { display: block; height: 100%; padding: 1rem; background: white; border: 1px solid #d5e4e3; border-radius: .4rem; font-weight: 600; }
@@ -50,7 +57,8 @@ dt { font-weight: 700; margin-top: 1rem; }
 dd { margin-left: 0; }
 .footer { border-top: 1px solid #d5e4e3; color: #526b72; padding-block: 1.25rem; font-size: .9rem; }
 @media (max-width: 600px) {
-  .header-content { align-items: flex-start; flex-direction: column; }
+  .main-nav { align-items: flex-start; flex-direction: column; }
+  .nav-account { margin-left: 0; }
   .main { padding-block: 2.5rem; }
 }
 
@@ -540,6 +548,8 @@ dd { margin-left: 0; }
 .dashboard-exportacion {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 12px;
     margin: 20px 0;
 }

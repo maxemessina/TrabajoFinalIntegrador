@@ -111,7 +111,7 @@ test('el registro simulado crea un paciente con el contrato y permite iniciar se
   });
   assert.equal(recovery.status, 202);
   assert.deepEqual(await recovery.json(), {
-    data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
+    data: { message: 'Si la cuenta existe y está activa, intentaremos enviar instrucciones de recuperación.' },
   });
 });
 
@@ -192,7 +192,7 @@ test('el buzón mock entrega instrucciones solo para cuentas ficticias y permite
     const requested = await post('/auth/recuperacion', { email });
     assert.equal(requested.status, 202);
     assert.deepEqual(await requested.json(), {
-      data: { message: 'Si la cuenta existe y está activa, recibirá instrucciones de recuperación.' },
+      data: { message: 'Si la cuenta existe y está activa, intentaremos enviar instrucciones de recuperación.' },
     });
 
     const mailbox = await fetch(`${url}/mock/buzon/recuperacion?email=${encodeURIComponent(email)}`);

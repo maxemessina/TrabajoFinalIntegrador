@@ -48,8 +48,8 @@ export function ensureNoMockPendingAppointments(
 export const demoTurnoId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 export function createMockTurnosState(): MockTurno[] {
-  const inicio = new Date('2020-01-06T12:00:00.000Z');
-  const fin = new Date('2020-01-06T12:30:00.000Z');
+  const inicio = new Date('2026-11-30T12:00:00.000Z');
+  const fin = new Date('2026-11-30T12:30:00.000Z');
   return [{
     id: demoTurnoId, paciente_id: '44444444-4444-4444-8444-444444444444',
     profesional_id: '99999999-9999-4999-8999-999999999999',

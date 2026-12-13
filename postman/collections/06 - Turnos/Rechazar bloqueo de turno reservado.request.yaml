@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base_url}}/profesionales/{{profesional_demo_id}}/bloqueos"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{profesional_token}}"
+body:
+  type: json
+  content: '{"inicio":"{{franja_1}}","fin":"{{franja_1_fin}}","motivo":"Prueba ficticia"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 409", () => pm.response.to.have.status(409));
+      if (pm.response.code === 409) pm.test("Conflicto de bloqueo", () => pm.expect(pm.response.json().error.code).to.eql("CONFLICT"));
+    language: text/javascript
+order: 2500

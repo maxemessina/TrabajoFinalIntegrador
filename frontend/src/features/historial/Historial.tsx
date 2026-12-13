@@ -1,180 +1,157 @@
-
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { collectPages } from '../../api/pagination'
+import { patientsApi } from '../../api/patients'
+import type { Patient } from '../../api/patients'
 import { useSession } from '../../auth/session-context'
+import { turnosApi } from '../turnos/turnos'
+import type { Turno } from '../turnos/turnos'
+import { crearFicha, crearNota, getFichas, getNotas } from './historial-api'
 import type { Ficha, Nota } from './historial-api'
-import {
-  crearFicha,
-  crearNota,
-  getFichas,
-  getNotas,
-} from './historial-api'
 import './historial.css'
+
+function fechaTurno(fecha: string) {
+  return new Intl.DateTimeFormat('es-AR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(new Date(fecha))
+}
+
+function mensajeError(error: unknown) {
+  return error instanceof Error ? error.message : 'No se pudo completar la operación.'
+}
 
 export default function Historial() {
   const { session } = useSession()
   const token = session?.token
-
+  const multirol = session?.user.roles.includes('paciente') ?? false
   const [fichas, setFichas] = useState<Ficha[]>([])
+  const [pacientes, setPacientes] = useState<Patient[]>([])
+  const [turnos, setTurnos] = useState<Turno[]>([])
   const [fichaSeleccionada, setFichaSeleccionada] = useState('')
   const [notas, setNotas] = useState<Nota[]>([])
+  const [mostrarCrear, setMostrarCrear] = useState(false)
   const [pacienteId, setPacienteId] = useState('')
   const [contenido, setContenido] = useState('')
   const [turnoId, setTurnoId] = useState('')
   const [cargando, setCargando] = useState(true)
+  const [cargandoNotas, setCargandoNotas] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  const [errorCarga, setErrorCarga] = useState('')
+  const [errorNotas, setErrorNotas] = useState('')
   const [mensaje, setMensaje] = useState('')
-
-  const cargarFichas = useCallback(async () => {
-    if (!token) return
-
-    try {
-      const resultado = await getFichas(token)
-
-      setFichas(resultado)
-      setError('')
-
-      if (
-        resultado.length > 0 &&
-        !resultado.some((ficha) => ficha.id === fichaSeleccionada)
-      ) {
-        setFichaSeleccionada(resultado[0].id)
-      }
-
-      if (resultado.length === 0) {
-        setFichaSeleccionada('')
-        setNotas([])
-      }
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'No se pudieron cargar las fichas.',
-      )
-    } finally {
-      setCargando(false)
-    }
-  }, [token, fichaSeleccionada])
-
-  const cargarNotas = useCallback(async () => {
-    if (!token || !fichaSeleccionada) return
-
-    try {
-      const resultado = await getNotas(token, fichaSeleccionada)
-      setNotas(resultado)
-      setError('')
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'No se pudieron cargar las notas.',
-      )
-    }
-  }, [token, fichaSeleccionada])
+  const [intento, setIntento] = useState(0)
+  const [intentoNotas, setIntentoNotas] = useState(0)
 
   useEffect(() => {
-    const accessToken = token
-    if (!accessToken) return
+    if (!token) return
     const controller = new AbortController()
-    void getFichas(accessToken, controller.signal)
-      .then((resultado) => {
-        if (controller.signal.aborted) return
-        setFichas(resultado)
-        setError('')
-        setFichaSeleccionada((actual) => {
-          if (resultado.length === 0) return ''
-          const primera = resultado[0]
-          if (!primera) return ''
-          return resultado.some((ficha) => ficha.id === actual) ? actual : primera.id
-        })
-        if (resultado.length === 0) setNotas([])
-      })
-      .catch((e: unknown) => {
+    void Promise.all([
+      getFichas(token, controller.signal),
+      collectPages((page, limit) => patientsApi.list(token, {
+        q: '', activo: '', sortBy: 'id', order: 'asc', page, limit,
+      }, controller.signal)),
+      collectPages((page, limit) => turnosApi.getTurnos(token, {
+        estado: 'atendido', sortBy: 'id', order: 'asc', page, limit,
+      }, controller.signal)),
+    ]).then(([nuevasFichas, nuevosPacientes, nuevosTurnos]) => {
+      if (controller.signal.aborted) return
+      setFichas(nuevasFichas)
+      setPacientes(nuevosPacientes)
+      setTurnos(nuevosTurnos)
+      setErrorCarga('')
+    }).catch((reason: unknown) => {
+      if (!controller.signal.aborted) setErrorCarga(mensajeError(reason))
+    }).finally(() => {
+      if (!controller.signal.aborted) setCargando(false)
+    })
+    return () => controller.abort()
+  }, [token, intento])
+
+  useEffect(() => {
+    if (!token || !fichaSeleccionada) return
+    const controller = new AbortController()
+    void getNotas(token, fichaSeleccionada, controller.signal)
+      .then(resultado => {
         if (!controller.signal.aborted) {
-          setError(e instanceof Error ? e.message : 'No se pudieron cargar las fichas.')
+          setNotas(resultado)
+          setErrorNotas('')
         }
+      })
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) setErrorNotas(mensajeError(reason))
       })
       .finally(() => {
-        if (!controller.signal.aborted) setCargando(false)
+        if (!controller.signal.aborted) setCargandoNotas(false)
       })
-
     return () => controller.abort()
-  }, [token])
+  }, [token, fichaSeleccionada, intentoNotas])
 
-  useEffect(() => {
-    const accessToken = token
-    if (!accessToken || !fichaSeleccionada) return
-    const controller = new AbortController()
-    void getNotas(accessToken, fichaSeleccionada, controller.signal)
-      .then((resultado) => {
-        if (controller.signal.aborted) return
-        setNotas(resultado)
-        setError('')
-      })
-      .catch((e: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(e instanceof Error ? e.message : 'No se pudieron cargar las notas.')
-        }
-      })
+  const profesionalId = fichas[0]?.profesional_id
+  const turnosPropios = multirol
+    ? turnos.filter(turno => profesionalId && turno.profesional_id === profesionalId)
+    : turnos
+  const fichaActual = fichas.find(ficha => ficha.id === fichaSeleccionada)
+  const nombrePaciente = (id: string) => {
+    const paciente = pacientes.find(item => item.id === id)
+    return paciente ? `${paciente.nombre} ${paciente.apellido}` : 'Paciente no disponible'
+  }
+  const pacientesElegibles = pacientes.filter(paciente =>
+    !fichas.some(ficha => ficha.paciente_id === paciente.id) &&
+    turnosPropios.some(turno => turno.paciente_id === paciente.id))
+  const turnosFicha = fichaActual
+    ? turnosPropios.filter(turno => turno.paciente_id === fichaActual.paciente_id &&
+      turno.profesional_id === fichaActual.profesional_id)
+    : []
 
-    return () => controller.abort()
-  }, [token, fichaSeleccionada])
-
-  async function agregarFicha(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-
-    if (!token || !pacienteId.trim()) return
-
+  function seleccionarFicha(id: string) {
+    if (id === fichaSeleccionada) return
+    setFichaSeleccionada(id)
+    setNotas([])
+    setCargandoNotas(true)
+    setContenido('')
+    setTurnoId('')
     setError('')
+    setErrorNotas('')
     setMensaje('')
-
-    try {
-      const nueva = await crearFicha(token, pacienteId.trim())
-
-      setPacienteId('')
-      setMensaje('Ficha creada correctamente.')
-
-      await cargarFichas()
-      setNotas([])
-      setFichaSeleccionada(nueva.id)
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'No se pudo crear la ficha.',
-      )
-    }
+    setMostrarCrear(false)
   }
 
-  async function agregarNota(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-
-    if (!token || !fichaSeleccionada || !contenido.trim()) return
-
+  async function agregarFicha(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!token || !pacienteId || guardando) return
     setGuardando(true)
     setError('')
     setMensaje('')
-
     try {
-      await crearNota(
-        token,
-        fichaSeleccionada,
-        contenido.trim(),
-        turnoId.trim() || undefined,
-      )
+      const nueva = await crearFicha(token, pacienteId)
+      setFichas(actual => [nueva, ...actual])
+      setPacienteId('')
+      seleccionarFicha(nueva.id)
+      setMensaje('Ficha creada correctamente.')
+    } catch (reason) {
+      setError(mensajeError(reason))
+    } finally {
+      setGuardando(false)
+    }
+  }
 
+  async function agregarNota(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!token || !fichaSeleccionada || !contenido.trim() || guardando || cargandoNotas || errorNotas) return
+    setGuardando(true)
+    setError('')
+    setMensaje('')
+    try {
+      const nueva = await crearNota(token, fichaSeleccionada, contenido.trim(), turnoId || undefined)
+      setNotas(actual => [nueva, ...actual])
       setContenido('')
       setTurnoId('')
       setMensaje('Nota registrada correctamente.')
-
-      await cargarNotas()
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'No se pudo registrar la nota.',
-      )
+    } catch (reason) {
+      setError(mensajeError(reason))
     } finally {
       setGuardando(false)
     }
@@ -184,105 +161,95 @@ export default function Historial() {
     <section className="historial-page">
       <header>
         <h1>Historial clínico</h1>
-        <p>
-          Consultá las fichas de tus pacientes y registrá nuevas notas de
-          evolución.
-        </p>
+        <p>Consultá las fichas de tus pacientes y registrá nuevas notas de evolución.</p>
       </header>
 
-      {error && <div className="notice notice-error">{error}</div>}
-      {mensaje && <div className="notice notice-success">{mensaje}</div>}
-
-      {!token && (
-        <div className="notice notice-error">
-          Necesitás iniciar sesión para consultar el historial clínico.
-        </div>
-      )}
-
-      <section className="historial-panel">
-        <h2>Crear ficha de paciente</h2>
-
-        <form className="historial-form" onSubmit={agregarFicha}>
-          <label>
-            ID del paciente
-            <input
-              value={pacienteId}
-              onChange={(e) => setPacienteId(e.target.value)}
-              placeholder="UUID del paciente"
-              required
-            />
-          </label>
-
-          <button className="button" type="submit" disabled={!token}>
-            Crear ficha
-          </button>
-        </form>
-
-        <small>
-          Solo se puede crear una ficha si existe un turno atendido entre
-          el paciente y el profesional.
-        </small>
-      </section>
+      {error && <div className="notice notice-error" role="alert">{error}</div>}
+      {errorCarga && <div className="notice notice-error" role="alert">{errorCarga}</div>}
+      {mensaje && <div className="notice notice-success" role="status">{mensaje}</div>}
 
       <section className="historial-panel">
         <h2>Fichas clínicas</h2>
+        <button className="button" type="button" disabled={cargando || guardando || Boolean(errorCarga)} onClick={() => {
+          setMostrarCrear(actual => !actual)
+          setError('')
+          setMensaje('')
+        }}>
+          {mostrarCrear ? 'Cancelar creación' : 'Crear ficha de paciente'}
+        </button>
 
-        {cargando ? (
-          <p>Cargando fichas...</p>
-        ) : fichas.length === 0 ? (
+        {mostrarCrear && (
+          <form className="historial-form historial-crear" onSubmit={agregarFicha}>
+            <p>Solo se puede crear una ficha para un paciente con un turno atendido.</p>
+            {multirol && !profesionalId ? (
+              <p>No se puede identificar el perfil profesional con los datos disponibles. Consultá al administrador.</p>
+            ) : pacientesElegibles.length === 0 ? (
+              <p>No hay pacientes con turnos atendidos que aún no tengan ficha.</p>
+            ) : (
+              <>
+                <label>
+                  Paciente
+                  <select required value={pacienteId} onChange={event => setPacienteId(event.target.value)}>
+                    <option value="">Seleccioná un paciente</option>
+                    {pacientesElegibles.map(paciente => (
+                      <option key={paciente.id} value={paciente.id}>{paciente.nombre} {paciente.apellido}</option>
+                    ))}
+                  </select>
+                </label>
+                <button className="button" type="submit" disabled={!pacienteId || guardando}>
+                  {guardando ? 'Guardando...' : 'Crear ficha'}
+                </button>
+              </>
+            )}
+          </form>
+        )}
+
+        {cargando ? <p role="status">Cargando fichas...</p> : errorCarga ? null : fichas.length === 0 ? (
           <p>Todavía no hay fichas clínicas registradas.</p>
         ) : (
-          <label className="historial-selector">
-            Seleccionar paciente
-
-            <select
-              value={fichaSeleccionada}
-              onChange={(e) => {
-                setNotas([])
-                setFichaSeleccionada(e.target.value)
-              }}
-            >
-              {fichas.map((ficha) => (
-                <option key={ficha.id} value={ficha.id}>
-                  Paciente {ficha.paciente_id}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="historial-fichas">
+            {fichas.map(ficha => (
+              <article className="historial-nota" key={ficha.id}>
+                <strong>{nombrePaciente(ficha.paciente_id)}</strong>
+                <button className="button" type="button" disabled={guardando} onClick={() => seleccionarFicha(ficha.id)}>
+                  Ver ficha
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+        {!cargando && errorCarga && (
+          <button type="button" className="button" onClick={() => {
+            setCargando(true)
+            setErrorCarga('')
+            setIntento(actual => actual + 1)
+          }}>Reintentar carga</button>
         )}
       </section>
 
-      {fichaSeleccionada && (
+      {fichaActual && (
         <>
           <section className="historial-panel">
-            <h2>Registrar nueva nota</h2>
-
+            <h2>Ficha de {nombrePaciente(fichaActual.paciente_id)}</h2>
             <form className="historial-form" onSubmit={agregarNota}>
               <label>
-                Contenido
-                <textarea
-                  rows={5}
-                  value={contenido}
-                  onChange={(e) => setContenido(e.target.value)}
-                  placeholder="Escribí la nota clínica..."
-                  required
-                />
+                Contenido de la nota
+                <textarea rows={5} value={contenido} onChange={event => setContenido(event.target.value)}
+                  placeholder="Escribí la nota clínica..." required />
               </label>
-
               <label>
-                ID del turno (opcional)
-                <input
-                  value={turnoId}
-                  onChange={(e) => setTurnoId(e.target.value)}
-                  placeholder="UUID de un turno atendido"
-                />
+                Turno atendido (opcional)
+                <select value={turnoId} onChange={event => setTurnoId(event.target.value)}>
+                  <option value="">Sin asociar a un turno</option>
+                  {turnosFicha.map(turno => (
+                    <option key={turno.id} value={turno.id}>
+                      {fechaTurno(turno.inicio)} - {nombrePaciente(turno.paciente_id)}
+                    </option>
+                  ))}
+                </select>
               </label>
-
-              <button
-                className="button"
-                type="submit"
-                disabled={guardando || !token}
-              >
+              <p>Solo se muestran los turnos de este paciente marcados como atendidos en tu agenda. Un turno puede marcarse como atendido una vez iniciado.</p>
+              <button className="button" type="submit" disabled={guardando || cargandoNotas || Boolean(errorNotas)}>
                 {guardando ? 'Guardando...' : 'Guardar nota'}
               </button>
             </form>
@@ -290,24 +257,29 @@ export default function Historial() {
 
           <section className="historial-panel">
             <h2>Notas registradas</h2>
-
-            {notas.length === 0 ? (
+            {cargandoNotas ? <p role="status">Cargando notas...</p> : errorNotas ? (
+              <div role="alert">
+                <p>{errorNotas}</p>
+                <button className="button" type="button" onClick={() => {
+                  setCargandoNotas(true)
+                  setErrorNotas('')
+                  setIntentoNotas(actual => actual + 1)
+                }}>Reintentar carga de notas</button>
+              </div>
+            ) : notas.length === 0 ? (
               <p>Esta ficha todavía no tiene notas.</p>
             ) : (
               <div className="historial-notas">
-                {notas.map((nota) => (
-                  <article className="historial-nota" key={nota.id}>
-                    <div className="historial-nota-fecha">
-                      {new Date(nota.creado_en).toLocaleString('es-AR')}
-                    </div>
-
-                    <p>{nota.contenido}</p>
-
-                    {nota.turno_id && (
-                      <small>Turno: {nota.turno_id}</small>
-                    )}
-                  </article>
-                ))}
+                {notas.map(nota => {
+                  const turno = turnosFicha.find(item => item.id === nota.turno_id)
+                  return (
+                    <article className="historial-nota" key={nota.id}>
+                      <div className="historial-nota-fecha">{fechaTurno(nota.creado_en)}</div>
+                      <p>{nota.contenido}</p>
+                      {nota.turno_id && <small>{turno ? `Turno: ${fechaTurno(turno.inicio)}` : 'Turno asociado no disponible'}</small>}
+                    </article>
+                  )
+                })}
               </div>
             )}
           </section>

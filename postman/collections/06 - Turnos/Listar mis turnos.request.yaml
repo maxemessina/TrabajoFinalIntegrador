@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base_url}}/turnos?estado=atendido&page=1&limit=10"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{paciente_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      pm.test("Lista y paginación", () => { const r = pm.response.json(); pm.expect(r.data).to.be.an("array"); pm.expect(r.meta.total).to.be.a("number"); });
+    language: text/javascript
+order: 1000

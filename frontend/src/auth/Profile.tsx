@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { getMe, updateMe } from '../api/auth'
 import type { User } from '../api/auth'
 import { ApiError } from '../api/client'
+import { patientsApi } from '../api/patients'
+import { canViewPatientList } from '../navigation/patient-access'
 import { useSession } from './session-context'
 import { FormError } from './form-errors'
 import { profileChanges } from './validation'
@@ -67,7 +70,60 @@ export function Profile() {
           onUnauthenticated={() => signOut('La sesión no es válida o venció. Iniciá sesión nuevamente.')}
         />
       ) : <button className="button" onClick={() => { setSaved(false); setEditing(true) }}>Editar perfil</button>}
+      {token && user.roles.includes('paciente') && !canViewPatientList(user.roles) && (
+        <PatientProfileAccess token={token} userId={user.id} onUnauthenticated={() => signOut('La sesión no es válida o venció. Iniciá sesión nuevamente.')} />
+      )}
     </section>
+  )
+}
+
+function PatientProfileAccess({ token, userId, onUnauthenticated }: {
+  token: string
+  userId: string
+  onUnauthenticated: () => void
+}) {
+  const navigate = useNavigate()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const pending = useRef<AbortController | null>(null)
+
+  useEffect(() => () => pending.current?.abort(), [token])
+
+  async function openPatientProfile() {
+    if (pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await patientsApi.list(token, {
+        q: '', activo: '', sortBy: 'apellido', order: 'asc', page: 1, limit: 10,
+      }, controller.signal)
+      if (controller.signal.aborted) return
+      const own = result.data.find(patient => patient.usuario_id === userId)
+      if (!own) {
+        setError('No se encontró tu perfil de paciente.')
+        return
+      }
+      navigate(`/pacientes/${own.id}`)
+    } catch (reason) {
+      if (!controller.signal.aborted) {
+        if (reason instanceof ApiError && reason.status === 401) onUnauthenticated()
+        else setError(reason)
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false)
+      if (pending.current === controller) pending.current = null
+    }
+  }
+
+  return (
+    <div>
+      <FormError error={error} />
+      <p><button className="button" type="button" disabled={loading} onClick={() => void openPatientProfile()}>
+        {loading ? 'Cargando…' : 'Mis datos de paciente'}
+      </button></p>
+    </div>
   )
 }
 

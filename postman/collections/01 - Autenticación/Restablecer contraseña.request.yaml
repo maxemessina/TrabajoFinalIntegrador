@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/auth/restablecimiento"
+method: POST
+body:
+  type: json
+  content: '{"token":"{{recuperacion_token}}","password":"NuevaClave123"}'
+order: 8000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+    language: text/javascript

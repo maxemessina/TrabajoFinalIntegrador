@@ -10,15 +10,15 @@ import type { MockProfesional } from './profesionales.ts';
 import type { MockAgendaState } from './agenda.ts';
 import type { MockTurno } from './turnos.ts';
 
-const visitas = [
-  { ocurrido_en: new Date('2020-01-06T12:00:00Z'), profesional_id: null, tipo: 'inicio' },
-  { ocurrido_en: new Date('2020-01-06T12:10:00Z'), profesional_id: '99999999-9999-4999-8999-999999999999', tipo: 'perfil' },
-];
-
 export function createMockMetricasRouter(
   state: MockState, profesionales: MockProfesional[], agenda: MockAgendaState, turnos: MockTurno[],
 ) {
   const router = Router();
+  const inicio = new Date();
+  const visitas = [
+    { ocurrido_en: inicio, profesional_id: null, tipo: 'inicio' },
+    { ocurrido_en: inicio, profesional_id: '99999999-9999-4999-8999-999999999999', tipo: 'perfil' },
+  ];
 
   for (const tipo of ['ausentismo', 'ocupacion', 'trafico'] as const) {
     router.get(`/admin/metricas/${tipo}`, (request, response) => {

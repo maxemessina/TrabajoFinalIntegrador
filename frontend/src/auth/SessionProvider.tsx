@@ -26,9 +26,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout)
   }, [session])
 
-  async function signIn(email: string, password: string) {
+  async function signIn(email: string, password: string, captchaToken?: string) {
     setNotice('')
-    const result = await login(email, password)
+    const result = await login(email, password, captchaToken)
     setSession({
       token: result.access_token,
       user: result.usuario,

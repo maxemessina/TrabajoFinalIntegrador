@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/profesionales?zona_id=55555555-5555-4555-8555-555555555555&especialidad_id=77777777-7777-4777-8777-777777777777&page=1&limit=10&sortBy=apellido&order=asc"
+method: GET
+order: 23000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) pm.test("Respuesta con data", () => pm.expect(pm.response.json()).to.have.property("data"));
+      if (pm.response.code === 200) pm.test("Filtros y paginación", () => { const r = pm.response.json(); pm.expect(r.meta.page).to.eql(1); pm.expect(r.meta.limit).to.eql(10); pm.expect(r.data).to.have.lengthOf.at.least(1); r.data.forEach(p => { pm.expect(p.zona_id).to.eql("55555555-5555-4555-8555-555555555555"); pm.expect(p.especialidad_ids).to.include("77777777-7777-4777-8777-777777777777"); }); });
+    language: text/javascript

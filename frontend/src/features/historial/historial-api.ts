@@ -1,5 +1,6 @@
 
 import { api, isRecord } from '../../api/client'
+import { collectPages } from '../../api/pagination'
 
 export interface Ficha {
   id: string
@@ -20,7 +21,7 @@ export interface Nota {
 
 interface ListResponse<T> {
   data: T[]
-  meta?: {
+  meta: {
     page: number
     limit: number
     total: number
@@ -34,7 +35,7 @@ function isFicha(value: unknown): value is Ficha {
     typeof value.id === 'string' &&
     typeof value.paciente_id === 'string' &&
     typeof value.profesional_id === 'string' &&
-    typeof value.creado_en === 'string' &&
+    typeof value.creado_en === 'string' && Number.isFinite(Date.parse(value.creado_en)) &&
     typeof value.actualizado_en === 'string'
   )
 }
@@ -46,7 +47,7 @@ function isNota(value: unknown): value is Nota {
     typeof value.ficha_id === 'string' &&
     (typeof value.turno_id === 'string' || value.turno_id === null) &&
     typeof value.contenido === 'string' &&
-    typeof value.creado_en === 'string' &&
+    typeof value.creado_en === 'string' && Number.isFinite(Date.parse(value.creado_en)) &&
     typeof value.actualizado_en === 'string'
   )
 }
@@ -55,7 +56,7 @@ function isFichaList(value: unknown): value is ListResponse<Ficha> {
   return (
     isRecord(value) &&
     Array.isArray(value.data) &&
-    value.data.every(isFicha)
+    value.data.every(isFicha) && isPagination(value.meta)
   )
 }
 
@@ -63,8 +64,15 @@ function isNotaList(value: unknown): value is ListResponse<Nota> {
   return (
     isRecord(value) &&
     Array.isArray(value.data) &&
-    value.data.every(isNota)
+    value.data.every(isNota) && isPagination(value.meta)
   )
+}
+
+function isPagination(value: unknown): value is ListResponse<Ficha>['meta'] {
+  return isRecord(value) && typeof value.page === 'number' && Number.isSafeInteger(value.page) &&
+    typeof value.limit === 'number' && Number.isSafeInteger(value.limit) &&
+    typeof value.total === 'number' && Number.isSafeInteger(value.total) && value.total >= 0 &&
+    typeof value.totalPages === 'number' && Number.isSafeInteger(value.totalPages) && value.totalPages >= 0
 }
 
 function isFichaResponse(value: unknown): value is { data: Ficha } {
@@ -84,16 +92,10 @@ function requireData<T>(response: T | null, message: string): T {
 }
 
 export async function getFichas(token: string, signal?: AbortSignal): Promise<Ficha[]> {
-  const response = await api.request(
-    '/fichas',
-    isFichaList,
-    { token, signal },
-  )
-
-  return requireData(
-    response,
+  return collectPages(async (page, limit) => requireData(
+    await api.request(`/fichas?page=${page}&limit=${limit}`, isFichaList, { token, signal }),
     'La API no devolvió las fichas.',
-  ).data
+  ))
 }
 
 export async function crearFicha(
@@ -121,16 +123,10 @@ export async function getNotas(
   fichaId: string,
   signal?: AbortSignal,
 ): Promise<Nota[]> {
-  const response = await api.request(
-    `/fichas/${encodeURIComponent(fichaId)}/notas`,
-    isNotaList,
-    { token, signal },
-  )
-
-  return requireData(
-    response,
+  return collectPages(async (page, limit) => requireData(
+    await api.request(`/fichas/${encodeURIComponent(fichaId)}/notas?page=${page}&limit=${limit}`, isNotaList, { token, signal }),
     'La API no devolvió las notas.',
-  ).data
+  ))
 }
 
 export async function crearNota(
