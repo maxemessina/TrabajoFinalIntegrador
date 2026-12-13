@@ -28,6 +28,7 @@ export type TurnoListQuery = {
   desde?: string;
   hasta?: string;
   estado?: TurnoEstado;
+  q?: string;
   paciente_id?: string;
   profesional_id?: string;
   page: number;
@@ -143,6 +144,7 @@ export function parseTurnoListQuery(value: unknown): TurnoListQuery {
     'desde',
     'hasta',
     'estado',
+    'q',
     'paciente_id',
     'profesional_id',
     'page',
@@ -173,6 +175,15 @@ export function parseTurnoListQuery(value: unknown): TurnoListQuery {
       validationError('estado', 'El estado no es válido');
     }
     estado = query.estado as TurnoEstado;
+  }
+    let q: string | undefined;
+
+  if (query.q !== undefined) {
+    if (typeof query.q !== 'string' || query.q.length > 100) {
+      validationError('q', 'Debe ser un texto de hasta 100 caracteres');
+    }
+
+    q = query.q.trim();
   }
 
   function optionalUuid(field: 'paciente_id' | 'profesional_id') {
@@ -216,6 +227,7 @@ const profesionalId = optionalUuid('profesional_id');
   ...(desde ? { desde } : {}),
   ...(hasta ? { hasta } : {}),
   ...(estado ? { estado } : {}),
+  ...(q ? { q } : {}),
   ...(pacienteId ? { paciente_id: pacienteId } : {}),
   ...(profesionalId ? { profesional_id: profesionalId } : {}),
   page,

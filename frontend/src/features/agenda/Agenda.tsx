@@ -251,6 +251,15 @@ export function Agenda() {
   const [recargaTurnos, setRecargaTurnos] = useState(0)
   const [estadoFiltro, setEstadoFiltro] = useState<Turno['estado'] | ''>('')
   const [busqueda, setBusqueda] = useState('')
+  const [busquedaAplicada, setBusquedaAplicada] = useState('')
+
+useEffect(() => {
+  const timeout = setTimeout(() => {
+    setBusquedaAplicada(busqueda.trim())
+  }, 300)
+
+  return () => clearTimeout(timeout)
+}, [busqueda])
   const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
   const [turnoSeleccionado, setTurnoSeleccionado] =
     useState<Turno | null>(null)
@@ -313,11 +322,12 @@ if (!accessToken || !idProfesional) return
           profesional_id: idProfesional ?? undefined,
           desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
           hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
-          ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+                    ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+          ...(busquedaAplicada ? { q: busquedaAplicada } : {}),
           page: 1,
           limit: 100,
           sortBy: 'inicio' as const,
-          order: 'asc' as const,
+          order: orden,
         }
         const respuesta = await getTurnos(
           accessToken,
@@ -349,7 +359,7 @@ if (!accessToken || !idProfesional) return
     void cargarTurnos()
 
     return () => controller.abort()
-  }, [token, profesionalId, semana, finSemana, estadoFiltro, recargaTurnos])
+  }, [token, profesionalId, semana, finSemana, estadoFiltro, recargaTurnos, busquedaAplicada, orden])
 
   // Cargar horarios y bloqueos del profesional.
   useEffect(() => {
@@ -383,27 +393,24 @@ if (!accessToken || !idProfesional) return
   }, [token, recargaAgenda])
 
   // Agrupar los turnos según el día de la semana.
-  const turnosFiltrados = useMemo(() => {
-    const termino = busqueda.trim().toLocaleLowerCase('es-AR')
-    return turnos
-      .filter((turno) => !termino ||
-        turno.id.toLowerCase().includes(termino) ||
-        turno.paciente_id.toLowerCase().includes(termino))
-      .sort((a, b) => {
-        const diferencia = Date.parse(a.inicio) - Date.parse(b.inicio)
-        return orden === 'asc' ? diferencia : -diferencia
-      })
-  }, [turnos, busqueda, orden])
+  const turnosFiltrados = useMemo(() => turnos, [turnos])
 
-  const turnosPorDia = useMemo(() => {
+    const turnosPorDia = useMemo(() => {
     return DIAS.map((_, indice) => {
       const fecha = sumarDias(semana, indice)
 
-      return turnosFiltrados.filter((turno) => {
-        return fechaEnZona(turno.inicio) === fechaLocalISO(fecha)
-      })
+      return turnosFiltrados
+        .filter((turno) => {
+          return fechaEnZona(turno.inicio) === fechaLocalISO(fecha)
+        })
+        .sort((a, b) => {
+          const diferencia =
+            new Date(a.inicio).getTime() - new Date(b.inicio).getTime()
+
+          return orden === 'asc' ? diferencia : -diferencia
+        })
     })
-  }, [turnosFiltrados, semana])
+  }, [turnosFiltrados, semana, orden])
 
   function cambiarSemana(cantidad: number) {
     setSemana((actual) => sumarDias(actual, cantidad * 7))
@@ -427,16 +434,14 @@ if (!accessToken || !idProfesional) return
         desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
         hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
         ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+        ...(busquedaAplicada ? { q: busquedaAplicada } : {}),
         sortBy: 'inicio' as const,
-        order: 'asc' as const,
+        order: orden,
       }
 
 
       const listaCompleta = await collectTurnosForExport(turnosApi, token, filtros, totalTurnos)
-      const termino = busqueda.trim().toLowerCase()
-      const turnosCompletos = listaCompleta.filter((turno) => !termino ||
-        turno.id.toLowerCase().includes(termino) ||
-        turno.paciente_id.toLowerCase().includes(termino))
+      const turnosCompletos = listaCompleta
       const titulo = `Agenda ${formatoSemana(semana, sumarDias(finSemana, -1))}`
       if (ventana) imprimirTurnos(ventana, turnosCompletos, titulo)
       else {
