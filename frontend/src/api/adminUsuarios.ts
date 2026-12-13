@@ -1,5 +1,5 @@
 
-import { api, isRecord } from './client'
+import { api, isRecord } from './client.ts'
 import type { User, Role } from './auth'
 import type { Listado } from './profesionales'
 
