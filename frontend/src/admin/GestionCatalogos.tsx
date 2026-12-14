@@ -5,6 +5,7 @@ import { useSession } from '../auth/session-context'
 import { listarCatalogos, obtenerCatalogo, crearCatalogo, editarCatalogo, eliminarCatalogo } from '../api/adminCatalogos'
 import type { TipoCatalogo, DatosCatalogo } from '../api/adminCatalogos'
 import type { Catalogo } from '../api/profesionales'
+import { exportarCatalogosPDF, exportarCatalogosXLSX } from './exportarAdministracion'
 
 export function GestionCatalogos({ tipo }: { tipo: TipoCatalogo }) {
     const { session } = useSession()
@@ -15,6 +16,7 @@ export function GestionCatalogos({ tipo }: { tipo: TipoCatalogo }) {
 
     const [elementos, setElementos] = useState<Catalogo[]>([])
     const [busqueda, setBusqueda] = useState('')
+    const [busquedaDebounced, setBusquedaDebounced] = useState('')
     const [estado, setEstado] = useState('')
     const [orden, setOrden] = useState('asc')
     const [pagina, setPagina] = useState(1)
@@ -34,6 +36,14 @@ export function GestionCatalogos({ tipo }: { tipo: TipoCatalogo }) {
     const [mensaje, setMensaje] = useState('')
 
     useEffect(() => {
+        const temporizador = window.setTimeout(() => {
+            setBusquedaDebounced(busqueda)
+        }, 300)
+
+        return () => window.clearTimeout(temporizador)
+    }, [busqueda])
+
+    useEffect(() => {
         if (!administrador || !token) return
 
         const controller = new AbortController()
@@ -42,7 +52,7 @@ export function GestionCatalogos({ tipo }: { tipo: TipoCatalogo }) {
             tipo,
             token,
             pagina,
-            busqueda,
+            busquedaDebounced,
             estado,
             orden,
             controller.signal
@@ -72,7 +82,7 @@ export function GestionCatalogos({ tipo }: { tipo: TipoCatalogo }) {
             })
 
         return () => controller.abort()
-    }, [tipo, token, administrador, pagina, busqueda, estado, orden, revision])
+    }, [tipo, token, administrador, pagina, busquedaDebounced, estado, orden, revision])
 
     function prepararConsulta() {
         setCargando(true)
@@ -83,6 +93,39 @@ export function GestionCatalogos({ tipo }: { tipo: TipoCatalogo }) {
         prepararConsulta()
         setPagina(1)
         setRevision(valor => valor + 1)
+    }
+
+    async function exportarCatalogo(formato: 'pdf' | 'xlsx') {
+        setError('')
+        setMensaje('')
+
+        try {
+            if (formato === 'pdf') {
+                await exportarCatalogosPDF(
+                    tipo,
+                    token,
+                    busquedaDebounced.trim(),
+                    estado,
+                    orden
+                )
+            } else {
+                await exportarCatalogosXLSX(
+                    tipo,
+                    token,
+                    busquedaDebounced.trim(),
+                    estado,
+                    orden
+                )
+            }
+
+            setMensaje('Reporte generado correctamente.')
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : 'No se pudo generar el reporte.'
+            )
+        }
     }
 
     function nuevo() {
@@ -250,6 +293,22 @@ export function GestionCatalogos({ tipo }: { tipo: TipoCatalogo }) {
 
                 <button type="button" onClick={nuevo} disabled={guardando}>
                     {esZona ? 'Nueva zona' : 'Nueva especialidad'}
+                </button>
+
+                <button
+                    type="button"
+                    disabled={cargando || guardando}
+                    onClick={() => void exportarCatalogo('pdf')}
+                >
+                    Exportar PDF
+                </button>
+
+                <button
+                    type="button"
+                    disabled={cargando || guardando}
+                    onClick={() => void exportarCatalogo('xlsx')}
+                >
+                    Exportar Excel
                 </button>
             </div>
 

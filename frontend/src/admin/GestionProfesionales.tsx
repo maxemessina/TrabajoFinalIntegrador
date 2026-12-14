@@ -37,11 +37,11 @@ export function GestionProfesionales() {
 
     const [profesionales, setProfesionales] = useState<ProfesionalAdmin[]>([])
     const [usuarios, setUsuarios] = useState<UsuarioDisponible[]>([])
-    const [zonas, setZonas] = useState<Catalogo[]>([])
-    const [especialidades, setEspecialidades] = useState<Catalogo[]>([])
-
     const [busqueda, setBusqueda] = useState('')
+    const [busquedaDebounced, setBusquedaDebounced] = useState('')
+    const [especialidades, setEspecialidades] = useState<Catalogo[]>([])
     const [zona, setZona] = useState('')
+    const [zonas, setZonas] = useState<Catalogo[]>([])
     const [especialidad, setEspecialidad] = useState('')
     const [visibilidad, setVisibilidad] = useState('')
     const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
@@ -91,12 +91,20 @@ export function GestionProfesionales() {
     }, [administrador, token])
 
     useEffect(() => {
+        const timeout = setTimeout(() => {
+            setBusquedaDebounced(busqueda)
+        }, 300)
+
+        return () => clearTimeout(timeout)
+    }, [busqueda])
+
+    useEffect(() => {
         if (!administrador || !token) return
 
         const controller = new AbortController()
 
         listarProfesionalesAdmin({
-            q: busqueda.trim(),
+            q: busquedaDebounced.trim(),
             zona_id: zona,
             especialidad_id: especialidad,
             visible: visibilidad,
@@ -126,8 +134,7 @@ export function GestionProfesionales() {
             })
 
         return () => controller.abort()
-    }, [administrador, token, busqueda, zona, especialidad, visibilidad, pagina, orden, revision])
-
+    }, [administrador, token, busquedaDebounced, zona, especialidad, visibilidad, pagina, orden, revision])
     function prepararConsulta() {
         setCargando(true)
         setError('')
