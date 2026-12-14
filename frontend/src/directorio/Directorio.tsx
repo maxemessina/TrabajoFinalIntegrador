@@ -14,18 +14,12 @@ export function Directorio() {
     const [especialidades, setEspecialidades] = useState<Catalogo[]>([])
 
     const [busqueda, setBusqueda] = useState('')
+    const [busquedaDebounced, setBusquedaDebounced] = useState('')
     const [zona, setZona] = useState('')
     const [especialidad, setEspecialidad] = useState('')
     const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
     const [pagina, setPagina] = useState(1)
-
-    const [meta, setMeta] = useState<Paginacion>({
-        page: 1,
-        limit: 10,
-        total: 0,
-        totalPages: 0
-    })
-
+    const [meta, setMeta] = useState<Paginacion>({page: 1, limit: 10, total: 0, totalPages: 0})
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState('')
     const [errorCatalogos, setErrorCatalogos] = useState('')
@@ -39,10 +33,10 @@ export function Directorio() {
             obtenerTodasLasZonas(controller.signal),
             obtenerTodasLasEspecialidades(controller.signal)
         ])
-            .then(([zonas, especialidades]) => {
+            .then(([zonasResultado, especialidadesResultado]) => {
                 if (controller.signal.aborted) return
-                setZonas(zonas)
-                setEspecialidades(especialidades)
+                setZonas(zonasResultado)
+                setEspecialidades(especialidadesResultado)
             })
             .catch(() => {
                 if (!controller.signal.aborted) {
@@ -54,10 +48,18 @@ export function Directorio() {
     }, [])
 
     useEffect(() => {
+        const timeout = setTimeout(() => {
+            setBusquedaDebounced(busqueda)
+        }, 300)
+
+        return () => clearTimeout(timeout)
+    }, [busqueda])
+
+    useEffect(() => {
         const controller = new AbortController()
 
         obtenerProfesionales({
-            q: busqueda.trim(),
+            q: busquedaDebounced.trim(),
             zona_id: zona,
             especialidad_id: especialidad,
             page: pagina,
@@ -90,7 +92,7 @@ export function Directorio() {
             })
 
         return () => controller.abort()
-    }, [busqueda, zona, especialidad, pagina, orden])
+    }, [busquedaDebounced, zona, especialidad, pagina, orden])
 
     function prepararConsulta() {
         setCargando(true)

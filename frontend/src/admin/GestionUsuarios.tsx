@@ -5,6 +5,7 @@ import { listarUsuarios, obtenerUsuario, crearUsuario, editarUsuario, eliminarUs
 import type { AltaUsuario, DatosUsuario, FiltrosUsuarios } from '../api/adminUsuarios'
 import { useSession } from '../auth/session-context'
 import { FormularioUsuario } from './FormularioUsuario'
+import { exportarUsuariosPDF, exportarUsuariosXLSX } from './exportarAdministracion'
 
 const rolesDisponibles: Role[] = [
     'paciente',
@@ -19,6 +20,7 @@ export function GestionUsuarios() {
 
     const [usuarios, setUsuarios] = useState<User[]>([])
     const [busqueda, setBusqueda] = useState('')
+    const [busquedaDebounced, setBusquedaDebounced] = useState('')
     const [estado, setEstado] = useState<FiltrosUsuarios['estado']>()
     const [rol, setRol] = useState<Role>()
     const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
@@ -38,6 +40,14 @@ export function GestionUsuarios() {
     const [rolesSeleccionados, setRolesSeleccionados] = useState<Role[]>([])
 
     useEffect(() => {
+        const temporizador = window.setTimeout(() => {
+            setBusquedaDebounced(busqueda)
+        }, 300)
+
+        return () => window.clearTimeout(temporizador)
+    }, [busqueda])
+
+    useEffect(() => {
         if (!autorizado || !token) return
 
         const controller = new AbortController()
@@ -48,7 +58,7 @@ export function GestionUsuarios() {
 
             try {
                 const respuesta = await listarUsuarios({
-                    q: busqueda.trim() || undefined,
+                    q: busquedaDebounced.trim() || undefined,
                     estado,
                     rol,
                     page: pagina,
@@ -85,7 +95,7 @@ export function GestionUsuarios() {
         void cargar()
 
         return () => controller.abort()
-    }, [token, autorizado, busqueda, estado, rol, pagina, sortBy, orden, actualizacion])
+    }, [token, autorizado, busquedaDebounced, estado, rol, pagina, sortBy, orden, actualizacion])
 
     function actualizarListado(texto: string) {
         setMensaje(texto)
@@ -263,6 +273,33 @@ export function GestionUsuarios() {
         setSortBy('apellido')
         setOrden('asc')
         setPagina(1)
+    }
+
+    async function exportarUsuarios(formato: 'pdf' | 'xlsx') {
+        setError('')
+        setMensaje('')
+
+        try {
+            const filtros: FiltrosUsuarios = {
+                q: busquedaDebounced.trim() || undefined,
+                estado,
+                rol,
+                sortBy,
+                order: orden
+            }
+
+            if (formato === 'pdf') {
+                await exportarUsuariosPDF(filtros, token)
+            } else {
+                await exportarUsuariosXLSX(filtros, token)
+            }
+
+            setMensaje('Reporte de usuarios generado correctamente.')
+        } catch (error) {
+            setError(error instanceof Error
+                ? error.message
+                : 'No se pudo generar el reporte.')
+        }
     }
 
     if (!autorizado) {
@@ -445,6 +482,20 @@ export function GestionUsuarios() {
 
                 <button onClick={limpiarFiltros}>
                     Limpiar filtros
+                </button>
+
+                <button
+                    disabled={cargando || procesando}
+                    onClick={() => void exportarUsuarios('pdf')}
+                >
+                    Exportar PDF
+                </button>
+
+                <button
+                    disabled={cargando || procesando}
+                    onClick={() => void exportarUsuarios('xlsx')}
+                >
+                    Exportar Excel
                 </button>
             </div>
 
