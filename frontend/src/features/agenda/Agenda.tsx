@@ -271,10 +271,7 @@ useEffect(() => {
 
   const token = session?.token
     useEffect(() => {
-    if (!token) {
-      setProfesionalId(null)
-      return
-    }
+  if (!token) return
 
     const accessToken = token
     const controller = new AbortController()
