@@ -2,7 +2,7 @@
 
 ## 1. Objetivo y alcance
 
-Este documento describe el modelo PostgreSQL de esta revisión y mantiene su fuente editable en Markdown. Las migraciones `001`–`012` son la fuente de verdad del esquema; el diagrama contiene las 17 tablas que esas migraciones crean. Las reglas se identifican como restricciones de base o validaciones de servicio para no presentar propuestas como garantías del esquema.
+Este documento describe el modelo PostgreSQL de esta revisión y mantiene su fuente editable en Markdown. Las migraciones `001`–`013` son la fuente de verdad del esquema; el diagrama contiene las 18 tablas que esas migraciones crean. Las reglas se identifican como restricciones de base o validaciones de servicio para no presentar propuestas como garantías del esquema.
 
 El [contrato API v1](contrato-api.md) documenta representaciones, permisos, operaciones y ejemplos; continúa marcado como propuesta, no como aprobación de equipo.
 
@@ -10,7 +10,7 @@ Las páginas de requisitos compartidas como fotos cubren solo parte de `Prototip
 
 La consigna del **prototipo** pide un sistema navegable con respuestas mock y sin generar movimientos en la base de datos. El modelo siguiente contempla la **aplicación final** con persistencia real. Para evaluar el prototipo, usar datos ficticios y un modo mock sin escrituras persistentes; altas, bajas y modificaciones pueden simularse en memoria o responder 2xx, aclarando el comportamiento. Mantener la misma forma de respuesta acordada para no obligar al frontend a cambiar al conectar PostgreSQL.
 
-El Markdown es la fuente editable. Se incluyen exportaciones PDF y SVG legibles; el formato de la plantilla oficial no reemplaza ni debe convertirse a partir de estos archivos del DER.
+El Markdown es la fuente descriptiva y `DER-final.drawio` es la fuente editable del diagrama; `DER-final.svg` y `DER-final.pdf` son sus exportaciones. Las tres representan el mismo esquema, incluidas las claves compuestas y restricciones implementadas. El formato de la plantilla oficial no reemplaza ni debe convertirse a partir de estos archivos del DER.
 
 ### Criterios de diseño propuestos
 
@@ -32,6 +32,7 @@ erDiagram
     USUARIOS ||--o| PACIENTES : posee
     USUARIOS ||--o| PROFESIONALES : posee
     USUARIOS ||--o{ TOKENS_RECUPERACION : solicita
+    USUARIOS ||--o{ TOKENS_VERIFICACION_EMAIL : verifica
     ZONAS ||--o{ PROFESIONALES : agrupa
     PROFESIONALES ||--o{ PROFESIONAL_ESPECIALIDADES : ofrece
     ESPECIALIDADES ||--o{ PROFESIONAL_ESPECIALIDADES : clasifica
@@ -55,6 +56,7 @@ erDiagram
         string nombre
         string apellido
         string estado
+        boolean email_verificado
     }
     ROLES {
         smallint id PK
@@ -149,6 +151,13 @@ erDiagram
         string tipo
         timestamptz ocurrido_en
     }
+    TOKENS_VERIFICACION_EMAIL {
+        uuid id PK
+        uuid usuario_id FK
+        string token_hash UK
+        timestamptz expira_en
+        timestamptz usado_en
+    }
 ```
 
 ### Lectura de cardinalidades
@@ -160,8 +169,8 @@ erDiagram
 - PostgreSQL; nombres de tablas y columnas en `snake_case`. Las PK son UUID salvo `roles` y las tablas de unión, que tienen clave compuesta.
 - Cada PK UUID tiene un valor predeterminado `gen_random_uuid()` en PostgreSQL. `creado_en` y `actualizado_en` tienen `CURRENT_TIMESTAMP` como valor predeterminado al insertar; la actualización posterior de `actualizado_en` corresponde a la aplicación. Las tablas de unión tienen solo `creado_en`.
 - `Obligatorio` significa `NOT NULL`; `opcional` admite `NULL`. Las longitudes de cadenas son límites máximos propuestos, no validación suficiente por sí sola.
-- Todas las FKs creadas por las migraciones `001`–`012` usan `RESTRICT`; no se configura borrado en cascada. Los catálogos y usuarios se desactivan en vez de eliminarse cuando tienen referencias.
-- Las migraciones son la fuente de verdad del esquema. Los modelos y asociaciones Sequelize deben reflejarlas; no depender de `sync({ force: true })` en producción.
+- Todas las FKs creadas por las migraciones `001`–`013` usan `RESTRICT`; no se configura borrado en cascada. Los catálogos y usuarios se desactivan en vez de eliminarse cuando tienen referencias.
+- Las migraciones son la fuente de verdad del esquema. Los modelos Sequelize describen las columnas y las asociaciones simples; algunas claves únicas de soporte y las dos FKs compuestas de `notas_clinicas` solo están declaradas por las migraciones. No depender de `sync({ force: true })` en producción.
 - Se indica cada identificador con `_id`; las fechas de nacimiento usan `date`, horarios recurrentes `time` y eventos concretos `timestamptz`.
 
 ## 4. Diccionario de datos
@@ -180,6 +189,7 @@ En cada tabla se sobreentienden los campos comunes de la sección 3. Todos los I
 | `password_hash` | text | Obligatorio; hash seguro, nunca contraseña en texto plano. |
 | `telefono` | varchar(30) | Opcional; solo mostrar si corresponde y está autorizado. |
 | `estado` | varchar(20) | `activo` o `inactivo`; predeterminado `activo`. |
+| `email_verificado` | boolean | Obligatorio; predeterminado `true`. Indica si se verificó el correo electrónico del usuario. |
 
 #### `roles` y `usuario_roles`
 
@@ -228,6 +238,20 @@ Se propone una matrícula única global para simplificar. Si una persona puede t
 
 El token es de un solo uso, expira y su consumo debe ser atómico. No incluirlo en logs. La respuesta pública de recuperación no debe revelar si el email existe.
 
+#### `tokens_verificacion_email`
+
+| Campo | Tipo | Regla y finalidad |
+|---|---|---|
+| `id` | UUID | PK. |
+| `usuario_id` | UUID | FK → `usuarios.id`; obligatorio. |
+| `token_hash` | varchar(255) | Obligatorio y único; almacenar solo el hash del token. |
+| `expira_en` | timestamptz | Obligatorio; fecha y hora de expiración. |
+| `usado_en` | timestamptz | Opcional; se completa cuando se consume el token. |
+| `creado_en` | timestamptz | Obligatorio; predeterminado `CURRENT_TIMESTAMP`. |
+| `actualizado_en` | timestamptz | Obligatorio; predeterminado `CURRENT_TIMESTAMP`. |
+
+El token se utiliza para verificar el correo asociado a un usuario. Su hash no debe exponerse ni incluirse en logs. La tabla tiene un índice sobre `usuario_id` para consultar los tokens de cada usuario.
+
 ### 4.2. Directorio y catálogos
 
 #### `zonas`
@@ -239,14 +263,14 @@ El token es de un solo uso, expira y su consumo debe ser atómico. No incluirlo 
 | `provincia` | varchar(100) | Obligatoria. |
 | `activa` | boolean | Obligatoria; predeterminado `true`. |
 
-Definir unicidad por (`provincia`, `nombre`) sin distinguir mayúsculas/minúsculas. Se propone Argentina como alcance inicial; ampliar el modelo si se necesitan otros países.
+La migración `004` aplica unicidad a (`provincia`, `nombre`) normalizados sin distinguir mayúsculas/minúsculas con la intercalación ICU `und-x-icu`. Se propone Argentina como alcance inicial; ampliar el modelo si se necesitan otros países.
 
 #### `especialidades`
 
 | Campo | Tipo | Regla y finalidad |
 |---|---|---|
 | `id` | UUID | PK. |
-| `nombre` | varchar(100) | Obligatorio y único sin distinguir mayúsculas/minúsculas. |
+| `nombre` | varchar(100) | Obligatorio y único sin distinguir mayúsculas/minúsculas con la intercalación ICU `und-x-icu`. |
 | `activa` | boolean | Obligatoria; predeterminado `true`. |
 
 #### `profesional_especialidades`
@@ -338,7 +362,7 @@ Restricción única (`paciente_id`, `profesional_id`). Se propone crear la ficha
 | `paciente_id`, `profesional_id` | UUID | Obligatorios; copias técnicas de los titulares de la ficha para reforzar integridad con claves foráneas compuestas. |
 | `contenido` | text | Obligatorio; evolución o nota clínica. |
 
-Las FKs compuestas (`ficha_id`, `paciente_id`, `profesional_id`) y (`turno_id`, `paciente_id`, `profesional_id`) implementadas por la migración `012` garantizan la correspondencia; la segunda permite `turno_id` nulo. El servicio obtiene los titulares de la ficha y valida permisos y estado del turno. El profesional dueño de la ficha es el autor responsable en este diseño; registrar auditoría de cambios antes de habilitar edición o eliminación clínica en producción.
+Las FKs compuestas (`ficha_id`, `paciente_id`, `profesional_id`) y (`turno_id`, `paciente_id`, `profesional_id`) implementadas por la migración `012` garantizan la correspondencia; la segunda permite `turno_id` nulo. Para que esas FKs puedan referenciar sus destinos, la misma migración agrega claves únicas de soporte (`id`, `paciente_id`, `profesional_id`) a `fichas_clinicas` y `turnos`. Esas restricciones compuestas no se expresan completas mediante las asociaciones Sequelize de los modelos. El servicio obtiene los titulares de la ficha y valida permisos y estado del turno. El profesional dueño de la ficha es el autor responsable en este diseño; registrar auditoría de cambios antes de habilitar edición o eliminación clínica en producción.
 
 ### 4.5. Notificaciones y métricas
 
@@ -385,6 +409,20 @@ Es una propuesta mínima para contar **visitas de página**, no visitantes únic
 | Paciente + profesional → ficha | Una ficha por combinación; contiene cero o más notas. |
 | Ficha → nota → turno | Cada nota pertenece a una ficha y puede referenciar un turno de esa misma pareja paciente-profesional. |
 | Turno → notificaciones | Uno a muchos, con unicidad por versión y tipo. |
+| Usuario → tokens de recuperación/verificación | Uno a muchos; cada token pertenece a un usuario. Los hashes de ambos tipos son únicos. |
+| Usuario/profesional → eventos de visita | Cada referencia es opcional; un usuario o profesional puede estar asociado a cero o muchos eventos. `tipo` condiciona si `profesional_id` debe ser nulo. |
+
+Las claves candidatas y foráneas compuestas implementadas son:
+
+| Tabla | Clave o restricción | Uso |
+|---|---|---|
+| `zonas` | Única normalizada (`provincia`, `nombre`) | Evita repetir una localidad dentro de la provincia, sin distinguir mayúsculas y minúsculas. |
+| `fichas_clinicas` | Única (`paciente_id`, `profesional_id`) | Una ficha por pareja. También única (`id`, `paciente_id`, `profesional_id`) como destino de la FK de notas. |
+| `turnos` | Única (`id`, `paciente_id`, `profesional_id`) | Clave de soporte para validar que el turno asociado a una nota corresponde a los titulares de la ficha. |
+| `notas_clinicas` | FK (`ficha_id`, `paciente_id`, `profesional_id`) y FK opcional (`turno_id`, `paciente_id`, `profesional_id`) | Ambas impiden combinar una ficha o un turno con titulares distintos. `turno_id` puede ser nulo. |
+| `notificaciones` | Única (`turno_id`, `turno_version`, `tipo`) | Evita duplicar el mismo tipo para una versión del turno. |
+
+`usuarios.email` tiene un índice único sobre `lower(email)`; `especialidades.nombre`, sobre `lower(nombre COLLATE "und-x-icu")`; y `zonas`, la clave normalizada indicada arriba. No son restricciones únicas ordinarias sobre el texto original. `turnos` además tiene una exclusión GiST que impide intervalos reservados solapados por profesional.
 
 No usar `ON DELETE CASCADE` desde usuarios, pacientes, profesionales, turnos o fichas hacia información clínica o transaccional. En la primera versión, desactivar usuarios/catálogos y cancelar turnos según corresponda; conservar el historial. La eliminación definitiva y sus plazos requieren definir obligaciones legales y una política específica antes de producción.
 
@@ -406,7 +444,9 @@ Como criterio de evaluación acordado, los listados deben soportar orden, filtro
 
 Las migraciones crean índices únicos normalizados para email, zonas y especialidades; índices inversos para las tablas de unión; índices de zona para profesionales, profesional para trabajos, usuario para tokens, profesional/día para horarios, profesional/inicio para bloqueos y turnos, paciente/inicio para turnos, ficha/fecha para notas, estado/fecha para notificaciones y tipo/fecha o profesional/fecha para eventos. La migración `009` también crea la exclusión GiST de turnos reservados. No se crea un índice independiente de visibilidad para profesionales.
 
-Esta lista describe el esquema de las migraciones `001`–`012`; revisar el plan de consultas antes de añadir otros índices. Para búsqueda parcial insensible a mayúsculas, evaluar `pg_trgm` si el volumen lo justifica.
+También se crea un índice sobre `tokens_verificacion_email.usuario_id` para consultar los tokens de verificación asociados a cada usuario.
+
+Esta lista describe el esquema de las migraciones `001`–`013`; revisar el plan de consultas antes de añadir otros índices. Para búsqueda parcial insensible a mayúsculas, evaluar `pg_trgm` si el volumen lo justifica.
 
 ## 7. Seguridad y datos sensibles
 
