@@ -1,0 +1,21 @@
+$kind: collection
+description: Colección para API persistente. Usar solo con PostgreSQL local de integración y datos ficticios. Incluye consultas, autenticación y permisos; no incluye escrituras ni eliminaciones.
+variables:
+  base_url: http://localhost:3002/api/v1
+  admin_email: integracion.admin@ejemplo.invalid
+  profesional_email: integracion.profesional1@ejemplo.invalid
+  paciente_email: integracion.paciente@ejemplo.invalid
+  admin_password: ""
+  profesional_password: ""
+  paciente_password: ""
+  admin_token: ""
+  profesional_token: ""
+  paciente_token: ""
+  paciente_id: 3b9d977b-6776-411c-8c98-2fbd3d47b05e
+  profesional_id: ab0d9586-d7b9-4e39-8a0c-3d16933bf6ac
+  turno_id: ec9f506e-b0a3-4324-9343-b010b193dfef
+  ficha_id: 384d32d9-cf86-4d54-b054-be30157ecd5a
+  desde_fecha: 2026-12-14
+  hasta_fecha: 2026-12-20
+  desde_iso: 2026-12-01T00:00:00.000Z
+  hasta_iso: 2027-01-01T00:00:00.000Z
