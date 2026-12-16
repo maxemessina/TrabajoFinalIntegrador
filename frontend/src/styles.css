@@ -600,3 +600,58 @@ dd { margin-left: 0; }
         color: #000;
     }
 }
+
+/* Gráfico de ocupación - PGSI-36 */
+
+.home-metricas-grafico {
+    margin-top: 24px;
+}
+
+.home-metricas-grafico h3 {
+    color: #115e59;
+    margin-top: 0;
+}
+
+.grafico-ocupacion {
+    margin: 20px 0;
+}
+
+.grafico-ocupacion-barra {
+    width: 100%;
+    height: 28px;
+    overflow: hidden;
+    background: #dce9e8;
+    border-radius: 8px;
+}
+
+.grafico-ocupacion-valor {
+    height: 100%;
+    background: #0f766e;
+    border-radius: 8px;
+    transition: width 0.3s ease;
+}
+
+.grafico-ocupacion-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 12px;
+    font-size: 14px;
+}
+
+.grafico-ocupacion-leyenda span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.grafico-ocupacion-indicador {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: #0f766e;
+}
+
+.grafico-ocupacion-indicador.disponible {
+    background: #dce9e8;
+}

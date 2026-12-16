@@ -22,6 +22,7 @@ import { Agenda } from './features/agenda/Agenda'
 import Disponibilidad from './features/disponibilidad/Disponibilidad'
 import Historial from './features/historial/Historial'
 import type { Role } from './api/auth'
+import { ResumenMetricasHome } from './admin/ResumenMetricasHome'
 
 function Layout() {
     const { session, signOut } = useSession()
@@ -46,10 +47,10 @@ function Layout() {
                             {session?.user.roles.some(
                                 role => role === 'paciente' || role === 'profesional'
                             ) && (
-                                <NavLink to="/mis-turnos">
-                                    Mis turnos
-                                </NavLink>
-                            )}
+                                    <NavLink to="/mis-turnos">
+                                        Mis turnos
+                                    </NavLink>
+                                )}
 
                             {session?.user.roles.includes('profesional') && (
                                 <>
@@ -137,6 +138,7 @@ function Layout() {
     )
 }
 
+
 function Home() {
     const { session } = useSession()
     const pendingAreas = getPendingAreas(session?.user.roles ?? [])
@@ -159,6 +161,10 @@ function Home() {
                     Las funcionalidades utilizan una API con datos simulados.
                 </p>
             </section>
+
+            {session?.user.roles.includes('administrador') && (
+                <ResumenMetricasHome />
+            )}
 
             <section className="home-section" aria-labelledby="access-heading">
                 <h2 id="access-heading">Accesos rápidos</h2>
@@ -231,7 +237,6 @@ function Home() {
                                     </li>
                                 </>
                             )}
-
                         </ul>
                     </>
                 ) : (
@@ -251,7 +256,6 @@ function Home() {
                         <li>
                             <Link to="/recuperar">Recuperar contraseña</Link>
                         </li>
-
                     </ul>
                 )}
             </section>

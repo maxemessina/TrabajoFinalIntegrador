@@ -76,7 +76,8 @@ export function readApiMode(env: NodeJS.ProcessEnv = process.env): 'database' | 
 
 export function loadEnv() {
   const result = dotenv.config({
-    path: fileURLToPath(new URL('../../.env', import.meta.url)),
+    path: process.env.DOTENV_CONFIG_PATH
+      ?? fileURLToPath(new URL('../../.env.compartida.local', import.meta.url)),
     quiet: true,
   });
 
