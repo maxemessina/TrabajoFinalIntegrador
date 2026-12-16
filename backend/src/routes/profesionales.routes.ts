@@ -72,6 +72,21 @@ export function createProfesionalesRouter(
   const authorize = requireRoles('administrador');
 
   // PROFESIONALES PUBLICOS
+    router.get('/profesionales/me', authenticate, requireRoles('profesional'), async (request, response) => {
+    const profesional = await profesionales.getByUserId(
+      request.auth!.userId,
+    );
+
+    if (!profesional) {
+      throw new HttpError(
+        404,
+        'NOT_FOUND',
+        'Perfil profesional no encontrado',
+      );
+    }
+
+    response.status(200).json({ data: profesional });
+  });
 
   router.get('/profesionales', async (request, response) => {
     const query = parseProfesionalListQuery(

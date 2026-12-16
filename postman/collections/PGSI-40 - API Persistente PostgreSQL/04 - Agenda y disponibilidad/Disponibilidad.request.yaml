@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/profesionales/{{profesional_id}}/disponibilidad?desde={{desde_fecha}}&hasta={{hasta_fecha}}"
+method: GET
+queryParams:
+  desde: "{{desde_fecha}}"
+  hasta: "{{hasta_fecha}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('HTTP 200', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 2000

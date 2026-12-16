@@ -112,6 +112,26 @@ export function createMockProfesionalesRouter(
     return profesionales.find((item) => item.id === id.toLowerCase());
   }
 
+  router.get('/profesionales/me', (request, response) => {
+    const account = authorizeMock(state, request, ['profesional']);
+
+    const profesional = profesionales.find(
+      (item) => item.usuario_id === account.user.id,
+    );
+
+    if (!profesional) {
+      throw new HttpError(
+        404,
+        'NOT_FOUND',
+        'Perfil profesional no encontrado',
+      );
+    }
+
+    response.status(200).json({
+      data: resource(profesional, false),
+    });
+  });
+
   for (const admin of [false, true]) {
     const path = admin ? '/admin/profesionales' : '/profesionales';
     router.get(path, (request, response) => {

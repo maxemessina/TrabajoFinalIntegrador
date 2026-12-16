@@ -47,6 +47,56 @@ test('el perfil mock permite iniciar sesión con cada rol ficticio', async () =>
     assert.deepEqual((await me.json()).data, data.usuario);
   }
 });
+test('GET /profesionales/me devuelve el perfil del profesional autenticado y respeta los roles', async () => {
+  const login = async (email: string) => {
+    const response = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        password: 'Demo123456',
+      }),
+    });
+
+    assert.equal(response.status, 200);
+
+    const { data } = await response.json();
+    return data.access_token as string;
+  };
+
+  // Sin autenticación
+  const unauthorized = await fetch(`${base}/profesionales/me`);
+  assert.equal(unauthorized.status, 401);
+
+  // Un paciente no puede consultar el perfil profesional
+  const patientToken = await login('paciente@ejemplo.invalid');
+  const forbiddenPatient = await fetch(`${base}/profesionales/me`, {
+    headers: { Authorization: `Bearer ${patientToken}` },
+  });
+  assert.equal(forbiddenPatient.status, 403);
+
+  // Un administrador tampoco puede acceder a esta ruta
+  const adminToken = await login('admin@ejemplo.invalid');
+  const forbiddenAdmin = await fetch(`${base}/profesionales/me`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(forbiddenAdmin.status, 403);
+
+  // El profesional autenticado obtiene su propio perfil
+  const professionalToken = await login('profesional@ejemplo.invalid');
+  const response = await fetch(`${base}/profesionales/me`, {
+    headers: { Authorization: `Bearer ${professionalToken}` },
+  });
+
+  assert.equal(response.status, 200);
+
+  const { data } = await response.json();
+
+  assert.equal(data.id, '99999999-9999-4999-8999-999999999999');
+  assert.equal(data.nombre, 'Profesional');
+  assert.equal(data.apellido, 'Demo');
+  assert.equal('usuario_id' in data, false);
+});
 
 test('perfil mock valida credenciales y permite editar solo el perfil autenticado', async () => {
   const login = await fetch(`${base}/auth/login`, {

@@ -10,8 +10,8 @@ import { buildTurnosWorkbook, collectTurnosForExport, imprimirTurnos } from '../
 import { getHorarios, getBloqueos } from '../disponibilidad/disponibilidad-api'
 import type { Horario, Bloqueo } from '../disponibilidad/disponibilidad-api'
 import { tramoBloqueo } from './agenda-time'
-import { PROFESIONAL_DEMO_ID } from './agenda-api'
 import './agenda.css'
+import { obtenerMiProfesional } from '../../api/profesionales'
 
 const DIAS = [
   'Lunes',
@@ -234,6 +234,7 @@ function AccionesTurno({ token, turno, onActualizado }: {
 
 export function Agenda() {
   const { session } = useSession()
+  const [profesionalId, setProfesionalId] = useState<string | null>(null)
 
   const [semana, setSemana] = useState(() =>
     inicioSemana(hoyEnZona()),
@@ -250,6 +251,15 @@ export function Agenda() {
   const [recargaTurnos, setRecargaTurnos] = useState(0)
   const [estadoFiltro, setEstadoFiltro] = useState<Turno['estado'] | ''>('')
   const [busqueda, setBusqueda] = useState('')
+  const [busquedaAplicada, setBusquedaAplicada] = useState('')
+
+useEffect(() => {
+  const timeout = setTimeout(() => {
+    setBusquedaAplicada(busqueda.trim())
+  }, 300)
+
+  return () => clearTimeout(timeout)
+}, [busqueda])
   const [orden, setOrden] = useState<'asc' | 'desc'>('asc')
   const [turnoSeleccionado, setTurnoSeleccionado] =
     useState<Turno | null>(null)
@@ -260,25 +270,61 @@ export function Agenda() {
   )
 
   const token = session?.token
+    useEffect(() => {
+  if (!token) return
+
+    const accessToken = token
+    const controller = new AbortController()
+
+    async function cargarProfesional() {
+      try {
+        const respuesta = await obtenerMiProfesional(
+          accessToken,
+          controller.signal
+        )
+
+        if (!controller.signal.aborted) {
+          setProfesionalId(respuesta?.data.id ?? null)
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setProfesionalId(null)
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'No se pudo obtener el perfil profesional.'
+          )
+        }
+      }
+    }
+
+    void cargarProfesional()
+
+    return () => controller.abort()
+  }, [token])
 
   // Cargar turnos de la semana.
   useEffect(() => {
-    const accessToken: string = token ?? ''
-    if (accessToken.length === 0) return
+const accessToken: string = token ?? ''
+const idProfesional = profesionalId
+
+if (!accessToken || !idProfesional) return
+
 
     const controller = new AbortController()
 
     async function cargarTurnos() {
       try {
         const filtros = {
-          profesional_id: PROFESIONAL_DEMO_ID,
+          profesional_id: idProfesional ?? undefined,
           desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
           hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
-          ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+                    ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+          ...(busquedaAplicada ? { q: busquedaAplicada } : {}),
           page: 1,
           limit: 100,
           sortBy: 'inicio' as const,
-          order: 'asc' as const,
+          order: orden,
         }
         const respuesta = await getTurnos(
           accessToken,
@@ -310,7 +356,7 @@ export function Agenda() {
     void cargarTurnos()
 
     return () => controller.abort()
-  }, [token, semana, finSemana, estadoFiltro, recargaTurnos])
+  }, [token, profesionalId, semana, finSemana, estadoFiltro, recargaTurnos, busquedaAplicada, orden])
 
   // Cargar horarios y bloqueos del profesional.
   useEffect(() => {
@@ -344,27 +390,24 @@ export function Agenda() {
   }, [token, recargaAgenda])
 
   // Agrupar los turnos según el día de la semana.
-  const turnosFiltrados = useMemo(() => {
-    const termino = busqueda.trim().toLocaleLowerCase('es-AR')
-    return turnos
-      .filter((turno) => !termino ||
-        turno.id.toLowerCase().includes(termino) ||
-        turno.paciente_id.toLowerCase().includes(termino))
-      .sort((a, b) => {
-        const diferencia = Date.parse(a.inicio) - Date.parse(b.inicio)
-        return orden === 'asc' ? diferencia : -diferencia
-      })
-  }, [turnos, busqueda, orden])
+  const turnosFiltrados = useMemo(() => turnos, [turnos])
 
-  const turnosPorDia = useMemo(() => {
+    const turnosPorDia = useMemo(() => {
     return DIAS.map((_, indice) => {
       const fecha = sumarDias(semana, indice)
 
-      return turnosFiltrados.filter((turno) => {
-        return fechaEnZona(turno.inicio) === fechaLocalISO(fecha)
-      })
+      return turnosFiltrados
+        .filter((turno) => {
+          return fechaEnZona(turno.inicio) === fechaLocalISO(fecha)
+        })
+        .sort((a, b) => {
+          const diferencia =
+            new Date(a.inicio).getTime() - new Date(b.inicio).getTime()
+
+          return orden === 'asc' ? diferencia : -diferencia
+        })
     })
-  }, [turnosFiltrados, semana])
+  }, [turnosFiltrados, semana, orden])
 
   function cambiarSemana(cantidad: number) {
     setSemana((actual) => sumarDias(actual, cantidad * 7))
@@ -376,25 +419,26 @@ export function Agenda() {
   }
 
   async function exportarAgenda(formato: 'pdf' | 'xlsx') {
-    if (!token || cargando) return
+    if (!token || !profesionalId || cargando) return
+    const idProfesional = profesionalId
     setExportando(true)
     setError('')
     let ventana: Window | null = null
     try {
       if (formato === 'pdf') ventana = abrirVentanaImpresion('Mi agenda')
       const filtros = {
-        profesional_id: PROFESIONAL_DEMO_ID,
+        profesional_id: idProfesional,
         desde: `${fechaLocalISO(semana)}T00:00:00-03:00`,
         hasta: `${fechaLocalISO(finSemana)}T00:00:00-03:00`,
         ...(estadoFiltro ? { estado: estadoFiltro } : {}),
+        ...(busquedaAplicada ? { q: busquedaAplicada } : {}),
         sortBy: 'inicio' as const,
-        order: 'asc' as const,
+        order: orden,
       }
+
+
       const listaCompleta = await collectTurnosForExport(turnosApi, token, filtros, totalTurnos)
-      const termino = busqueda.trim().toLowerCase()
-      const turnosCompletos = listaCompleta.filter((turno) => !termino ||
-        turno.id.toLowerCase().includes(termino) ||
-        turno.paciente_id.toLowerCase().includes(termino))
+      const turnosCompletos = listaCompleta
       const titulo = `Agenda ${formatoSemana(semana, sumarDias(finSemana, -1))}`
       if (ventana) imprimirTurnos(ventana, turnosCompletos, titulo)
       else {
