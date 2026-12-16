@@ -254,6 +254,20 @@ export function createProfesionalService(models: ApplicationModels) {
   }
 
   // VALIDACIONES DE CATALOGOS
+    async function getByUserId(
+    usuarioId: string,
+    transaction?: Transaction,
+  ) {
+    const profesional = await Profesional.findOne({
+      where: { usuario_id: usuarioId },
+      include: [includeUsuario({}, true)],
+      ...(transaction !== undefined ? { transaction } : {}),
+    });
+
+    return profesional
+      ? toResource(profesional, false, transaction)
+      : null;
+  }
 
   async function validateCatalogos(
     zonaId: string,
@@ -385,6 +399,7 @@ export function createProfesionalService(models: ApplicationModels) {
     },
 
     get,
+    getByUserId,
 
     // ALTA DE PROFESIONALES
 

@@ -55,6 +55,23 @@ test('disponibilidad y turnos mock comparten agenda, pacientes y permisos', asyn
     assert.equal(turno.fin, slots[0]?.fin);
     assert.equal((await request(`/turnos/${turno.id}`, 'GET', otherPatient)).status, 404);
     assert.equal((await availability()).length, 7);
+    // Las franjas contiguas no se consideran superpuestas.
+assert.equal(slots[0]?.fin, slots[1]?.inicio);
+assert.ok((await availability()).some((item) => item.inicio === slots[1]?.inicio));
+
+const adjacentBooking = await request('/turnos', 'POST', patient, {
+  profesional_id: demo.id,
+  inicio: slots[1]?.inicio,
+});
+assert.equal(adjacentBooking.status, 201);
+
+const adjacentTurno = (await adjacentBooking.json()).data;
+assert.equal(adjacentTurno.inicio, slots[1]?.inicio);
+
+assert.equal(
+  (await request(`/turnos/${adjacentTurno.id}?version=1`, 'DELETE', professional)).status,
+  200,
+);
     assert.equal((await request(`/pacientes/${patientProfile.id}`, 'GET', professional)).status, 200);
     assert.equal((await (await request('/turnos?estado=reservado', 'GET', professional)).json()).meta.total, 1);
     assert.equal((await request(`/pacientes/${patientProfile.id}`, 'DELETE', admin)).status, 409);
@@ -85,6 +102,14 @@ test('disponibilidad y turnos mock comparten agenda, pacientes y permisos', asyn
     const secondTurno = (await successful.json()).data;
     assert.equal((await request(`/turnos/${secondTurno.id}?version=1`, 'DELETE', professional)).status, 200);
     assert.equal((await request(blockPath, 'POST', professional, { inicio: slots[2]?.inicio, fin: slots[2]?.fin })).status, 201);
+    // No se permite reservar una franja que ya está bloqueada.
+assert.equal(
+  (await request('/turnos', 'POST', patient, {
+    profesional_id: demo.id,
+    inicio: slots[2]?.inicio,
+  })).status,
+  409,
+);
     assert.equal((await availability()).length, 7);
     assert.equal((await request(`/horarios/${schedule.id}`, 'DELETE', professional)).status, 204);
     assert.deepEqual(await availability(), []);

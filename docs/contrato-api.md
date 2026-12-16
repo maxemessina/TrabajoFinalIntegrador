@@ -91,7 +91,7 @@ Para no dejar turnos sin un titular habilitado, desactivar un usuario o retirar 
 
 ## 4. Entidades del DER y representación
 
-Las 17 entidades están definidas en el [diccionario del DER](DER.md#4-diccionario-de-datos). La siguiente tabla fija sus claves, relaciones y exposición para la API; las validaciones y restricciones de integridad del DER siguen aplicando.
+Las 18 entidades están definidas en el [diccionario del DER](DER.md#4-diccionario-de-datos). La siguiente tabla fija sus claves, relaciones y exposición para la API; las validaciones y restricciones de integridad del DER siguen aplicando.
 
 | Entidad | PK; FK principales | Exposición |
 |---|---|---|

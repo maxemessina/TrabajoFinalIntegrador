@@ -81,10 +81,10 @@ export function loadEnv() {
     quiet: true,
   });
 
-  const error: unknown = result.error;
-  if (error && !(typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
-    throw error;
-  }
+const error: unknown = result.error;
+if (error && !(typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
+  throw error;
+}
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {

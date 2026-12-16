@@ -1,7 +1,6 @@
-
 import { api, isRecord } from '../../api/client'
 import { collectPages } from '../../api/pagination'
-import { PROFESIONAL_DEMO_ID } from '../agenda/agenda-api'
+import { obtenerMiProfesional } from '../../api/profesionales'
 
 export interface Horario {
   id: string
@@ -94,7 +93,18 @@ function isEmptyResponse(value: unknown): value is unknown {
   return value === null || value === undefined || isRecord(value)
 }
 
-const base = `/profesionales/${PROFESIONAL_DEMO_ID}`
+async function obtenerBaseProfesional(
+  token: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const respuesta = await obtenerMiProfesional(token, signal)
+
+  if (!respuesta?.data.id) {
+    throw new Error('No se pudo identificar al profesional autenticado.')
+  }
+
+  return `/profesionales/${encodeURIComponent(respuesta.data.id)}`
+}
 
 function requireData<T>(response: T | null, message: string): T {
   if (response === null) {
@@ -105,6 +115,8 @@ function requireData<T>(response: T | null, message: string): T {
 }
 
 export async function getHorarios(token: string, signal?: AbortSignal): Promise<Horario[]> {
+  const base = await obtenerBaseProfesional(token, signal)
+
   return collectPages(async (page, limit) => requireData(
     await api.request(`${base}/horarios?page=${page}&limit=${limit}`, isHorarioList, { token, signal }),
     'No se pudieron obtener los horarios.',
@@ -112,6 +124,8 @@ export async function getHorarios(token: string, signal?: AbortSignal): Promise<
 }
 
 export async function getBloqueos(token: string, signal?: AbortSignal): Promise<Bloqueo[]> {
+  const base = await obtenerBaseProfesional(token, signal)
+
   return collectPages(async (page, limit) => requireData(
     await api.request(`${base}/bloqueos?page=${page}&limit=${limit}`, isBloqueoList, { token, signal }),
     'No se pudieron obtener los bloqueos.',
@@ -129,6 +143,8 @@ export async function crearHorario(
     activo?: boolean
   },
 ): Promise<Horario> {
+  const base = await obtenerBaseProfesional(token)
+
   const response = await api.request(
     `${base}/horarios`,
     isHorarioResponse,
@@ -176,6 +192,8 @@ export async function crearBloqueo(
     motivo?: string
   },
 ): Promise<Bloqueo> {
+  const base = await obtenerBaseProfesional(token)
+
   const response = await api.request(
     `${base}/bloqueos`,
     isBloqueoResponse,
