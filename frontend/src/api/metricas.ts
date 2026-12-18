@@ -37,6 +37,11 @@ export type ProfesionalFiltro = {
     apellido: string
 }
 
+export type EstadoApi = {
+    status: 'ok'
+    mode: 'database' | 'mock'
+}
+
 function esPeriodo(value: unknown): value is Periodo {
     return isRecord(value) &&
         typeof value.desde === 'string' &&
@@ -108,6 +113,13 @@ function esListadoProfesionales(value: unknown): value is {
         value.data.every(esProfesional) &&
         isRecord(value.meta) &&
         typeof value.meta.totalPages === 'number'
+}
+
+function esEstadoApi(value: unknown): value is { data: EstadoApi } {
+    return isRecord(value) &&
+        isRecord(value.data) &&
+        value.data.status === 'ok' &&
+        (value.data.mode === 'database' || value.data.mode === 'mock')
 }
 
 function construirParametros(filtros: FiltrosMetricas) {
@@ -184,4 +196,18 @@ export async function obtenerProfesionalesMetricas(
     } while (pagina <= totalPaginas)
 
     return profesionales
+}
+
+export async function obtenerEstadoApi(signal?: AbortSignal) {
+    const respuesta = await api.request(
+        '/health',
+        esEstadoApi,
+        { signal }
+    )
+
+    if (!respuesta) {
+        throw new Error('No se pudo consultar el estado de la API.')
+    }
+
+    return respuesta.data
 }

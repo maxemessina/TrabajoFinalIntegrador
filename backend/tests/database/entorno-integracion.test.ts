@@ -112,7 +112,7 @@ test('el servidor persistente aplica configuración, contrato y conserva cambios
   const health = await fetch(`${baseUrl}/health`, { headers: { Origin: frontendOrigin } });
   assert.equal(health.status, 200);
   assert.equal(health.headers.get('access-control-allow-origin'), frontendOrigin);
-  assert.deepEqual(await health.json(), { data: { status: 'ok' } });
+  assert.deepEqual(await health.json(), { data: { status: 'ok', mode: 'database' } });
 
   const preflightHeaders = {
     Origin: frontendOrigin, 'Access-Control-Request-Method': 'PATCH',
