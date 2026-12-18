@@ -4,12 +4,14 @@ import { useSession } from '../auth/session-context'
 import {
     obtenerAusentismo,
     obtenerOcupacion,
-    obtenerEstadoApi
+    obtenerEstadoApi,
+    obtenerProfesionalesMetricas
 } from '../api/metricas'
 import type {
     Ausentismo,
     Ocupacion,
-    FiltrosMetricas
+    FiltrosMetricas,
+    ProfesionalFiltro
 } from '../api/metricas'
 
 function fechaInput(fecha: Date) {
@@ -56,6 +58,8 @@ export function ResumenMetricasHome() {
 
     const [ocupacion, setOcupacion] = useState<Ocupacion | null>(null)
     const [ausentismo, setAusentismo] = useState<Ausentismo | null>(null)
+    const [profesionales, setProfesionales] = useState<ProfesionalFiltro[]>([])
+    const [profesionalId, setProfesionalId] = useState('')
     const [desde, setDesde] = useState(() => {
         const hoy = new Date()
         return fechaInput(new Date(hoy.getFullYear(), hoy.getMonth(), 1))
@@ -91,6 +95,33 @@ export function ResumenMetricasHome() {
         return () => controller.abort()
     }, [token, session?.user.roles])
 
+    useEffect(() => {
+        if (!token) return
+
+        const controller = new AbortController()
+
+        async function cargarProfesionales() {
+            try {
+                const resultado = await obtenerProfesionalesMetricas(
+                    token,
+                    controller.signal
+                )
+
+                if (!controller.signal.aborted) {
+                    setProfesionales(resultado)
+                }
+            } catch {
+                if (!controller.signal.aborted) {
+                    setMensaje('No se pudieron cargar los profesionales.')
+                }
+            }
+        }
+
+        void cargarProfesionales()
+
+        return () => controller.abort()
+    }, [token])
+
     async function consultarMetricas() {
         if (!token) return
 
@@ -120,7 +151,8 @@ export function ResumenMetricasHome() {
 
             const filtros: FiltrosMetricas = {
                 desde: fechaIso(desde),
-                hasta: fechaIso(hasta, true)
+                hasta: fechaIso(hasta, true),
+                profesional_id: profesionalId || undefined
             }
 
             const resultados = await Promise.allSettled([
@@ -193,6 +225,23 @@ export function ResumenMetricasHome() {
                     />
                 </label>
 
+                <label>
+                    Profesional
+                    <select
+                        value={profesionalId}
+                        onChange={(event) => setProfesionalId(event.target.value)}
+                        disabled={cargando}
+                    >
+                        <option value="">Todos los profesionales</option>
+
+                        {profesionales.map((profesional) => (
+                            <option key={profesional.id} value={profesional.id}>
+                                {profesional.nombre} {profesional.apellido}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                
                 <button
                     type="button"
                     onClick={consultarMetricas}

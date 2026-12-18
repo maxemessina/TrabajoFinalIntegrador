@@ -31,10 +31,18 @@ export function Login() {
     setError('')
     setLoading(true)
     try {
-      await signIn(email, password, captcha.enabled ? captchaToken ?? undefined : undefined)
-      const destino = profesional
-        ? `/mis-turnos?${new URLSearchParams({ profesional })}`
-        : '/perfil'
+      const usuario = await signIn(
+        email,
+        password,
+        captcha.enabled ? captchaToken ?? undefined : undefined
+      )
+
+      const destino = usuario.roles.includes('administrador')
+        ? '/'
+        : profesional
+          ? `/mis-turnos?${new URLSearchParams({ profesional })}`
+          : '/perfil'
+          
       navigate(destino, { replace: true })
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'No se pudo iniciar sesión. Intentá nuevamente.')
