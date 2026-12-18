@@ -241,7 +241,6 @@ export function ResumenMetricasHome() {
                         ))}
                     </select>
                 </label>
-                
                 <button
                     type="button"
                     onClick={consultarMetricas}

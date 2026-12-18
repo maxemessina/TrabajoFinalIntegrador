@@ -42,7 +42,6 @@ export function Login() {
         : profesional
           ? `/mis-turnos?${new URLSearchParams({ profesional })}`
           : '/perfil'
-          
       navigate(destino, { replace: true })
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'No se pudo iniciar sesión. Intentá nuevamente.')
