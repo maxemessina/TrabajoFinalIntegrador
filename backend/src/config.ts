@@ -77,14 +77,14 @@ export function readApiMode(env: NodeJS.ProcessEnv = process.env): 'database' | 
 export function loadEnv() {
   const result = dotenv.config({
     path: process.env.DOTENV_CONFIG_PATH
-      ?? fileURLToPath(new URL('../../.env', import.meta.url)),
+      ?? fileURLToPath(new URL('../../.env.compartida.local', import.meta.url)),
     quiet: true,
   });
 
-  const error: unknown = result.error;
-  if (error && !(typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
-    throw error;
-  }
+const error: unknown = result.error;
+if (error && !(typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
+  throw error;
+}
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {

@@ -1,9 +1,16 @@
 import { Router } from 'express';
 
-const router = Router();
+export function createHealthRouter(mode: 'database' | 'mock') {
+  const router = Router();
 
-router.get('/health', (_req, res) => {
-  res.status(200).json({ data: { status: 'ok' } });
-});
+  router.get('/health', (_req, res) => {
+    res.status(200).json({
+      data: {
+        status: 'ok',
+        mode,
+      },
+    });
+  });
 
-export default router;
+  return router;
+}
