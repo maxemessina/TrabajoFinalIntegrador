@@ -1,15 +1,15 @@
 # Inicio local con la base compartida
 
-Guía provisional para trabajar en la entrega final con frontend y backend locales y una base PostgreSQL compartida en Render. No modifica los servicios publicados del prototipo.
+Guía para trabajar con frontend y backend locales y una base PostgreSQL compartida en Render. Las operaciones de la aplicación modifican esa base; coordinar su uso con el equipo.
 
 ## Antes de comenzar
 
 - Instalar Git, Node.js `^22.18.0 || >=24` y npm. No es necesario instalar PostgreSQL localmente para usar la base compartida.
-- Tener el repositorio en la versión acordada con el equipo. La guía y los cambios de PGSI-30 estarán en `dev` solo después de integrarlos; mientras tanto, usar la rama indicada por quien los preparó. No descartar cambios propios al cambiar de rama.
+- Tener el repositorio en la versión acordada con el equipo. No descartar cambios propios al cambiar de rama.
 - Pedir a quien administra la base que habilite la IP pública de tu conexión en Render. Si cambia tu IP, tendrá que actualizarla.
 - Recibir por un canal privado la **External Database URL** y la contraseña de las cuentas demo. La URL contiene credenciales de PostgreSQL: no publicarla, subirla a Git ni colocarla en el frontend.
 
-La base ya debe tener las migraciones y el seed de integración aplicados por la persona que la preparó. No repetirlos por cuenta propia: coordinar cualquier cambio de esquema con el equipo.
+Esta guía supone una base de integración aislada, con acceso restringido y el seed de integración aplicado por quien la preparó. No usar las cuentas demo en un entorno público. No repetir migraciones ni seeds por cuenta propia: coordinar cualquier cambio de esquema con el equipo.
 
 ## 1. Configurar el backend
 
@@ -62,7 +62,7 @@ $env:DOTENV_CONFIG_PATH = '..\.env.compartida.local'
 node -r dotenv/config --input-type=module -e "const u = new URL(process.env.DATABASE_URL); console.log('Host:', u.hostname, 'Base:', u.pathname.slice(1), 'SSL:', u.searchParams.get('sslmode'))"
 ```
 
-Verificar que el host y la base coincidan con los informados por quien administra Render y que aparezca `SSL: verify-full`. Si no coinciden, no continuar. Las variables ya presentes en el entorno tienen prioridad sobre el archivo; el `.env` habitual de la raíz solo completa valores faltantes.
+Verificar que el host y la base coincidan con los informados por quien administra Render y que aparezca `SSL: verify-full`. Si no coinciden, no continuar. Las variables ya presentes en el entorno tienen prioridad sobre el archivo seleccionado; el backend no carga otro archivo como respaldo.
 
 Comprobar la conexión e iniciar la API:
 
@@ -117,6 +117,6 @@ Usar la contraseña demo recibida por privado con cualquiera de estas cuentas fi
 | Profesional 1 | `integracion.profesional1@ejemplo.invalid` |
 | Profesional 2 | `integracion.profesional2@ejemplo.invalid` |
 
-Las cuentas y los datos son compartidos: los cambios de una persona afectan a las demás y persisten al reiniciar. Coordinar modificaciones o bajas de cuentas y usar **solo datos ficticios**. El seed no restablece registros ni cambia contraseñas al repetirlo. La agenda y disponibilidad del frontend todavía usan un profesional demo fijo; la integración general de múltiples profesionales sigue pendiente.
+Las cuentas y los datos son compartidos: los cambios de una persona afectan a las demás y persisten al reiniciar. Coordinar modificaciones o bajas de cuentas y usar **solo datos ficticios**. El seed no restablece registros ni cambia contraseñas al repetirlo. Agenda y disponibilidad usan el perfil del profesional autenticado.
 
 Para pruebas automáticas con PostgreSQL, usar **otra base exclusiva de pruebas** y `TEST_DATABASE_URL`, nunca la base compartida. Ver las [instrucciones de pruebas del backend](../backend/README.md#comprobaciones) y del [frontend](../frontend/README.md#módulos-disponibles-y-modo-prototipo).

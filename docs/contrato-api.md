@@ -2,13 +2,13 @@
 
 ## 1. Alcance y estado
 
-Propuesta para PGSI-2, a revisar por Máximo, Priscila y Valentina en el PR a `dev`. Es el acuerdo para implementar frontend, mocks y API; **no indica que los endpoints ya existan**. El [DER](DER.md) es la referencia de persistencia y sus restricciones. Si una revisión cambia una decisión compartida, actualizar ambos documentos y los consumidores afectados.
+Contrato de la API v1 utilizado por el frontend y el backend. El [DER](DER.md) es la referencia de persistencia y sus restricciones. Si una revisión cambia el contrato, actualizar también las pruebas y los consumidores afectados.
 
-La implementación PostgreSQL ya incluye autenticación, modelos y operaciones de negocio; consultar el [README del backend](../backend/README.md) para su estado. El perfil de evaluación PGSI-29 está implementado parcialmente: usa datos ficticios y simula cambios en memoria, sin escribir en PostgreSQL. Ambos perfiles deben respetar los mismos métodos, permisos, estados y formas de respuesta.
+La implementación PostgreSQL incluye autenticación, modelos y operaciones de negocio; consultar el [README del backend](../backend/README.md) para configuración y limitaciones. El perfil mock usa datos ficticios y simula cambios en memoria sin escribir en PostgreSQL; dispone de algunas extensiones específicas que se señalan en este documento.
 
 ### Responsabilidades
 
-| Responsable | Alcance previsto |
+| Responsable | Área |
 |---|---|
 | Máximo | Identidad, pacientes, infraestructura compartida, persistencia y notificaciones. |
 | Priscila | Profesionales, zonas, especialidades, administración y métricas. |
@@ -518,7 +518,9 @@ Ejemplo `GET /api/v1/admin/metricas/ausentismo?desde=2026-11-01T00:00:00Z&hasta=
 
 La captura real de visitas no se activa hasta definir consentimiento, retención y privacidad; mientras esté deshabilitada, tráfico devuelve `503 SERVICE_UNAVAILABLE`, no un cero que parezca real. El prototipo puede devolver datos ficticios. El canal de origen no forma parte de este contrato.
 
-Las notificaciones son internas, sin endpoint público en v1. Al reservar o reprogramar se programa confirmación y un recordatorio 24 horas antes; la clave (`turno_id`, `turno_version`, `tipo`) evita trabajos duplicados. Al cancelar o reprogramar se invalidan trabajos pendientes de versiones anteriores y se revisa el estado/versión antes del envío. Reclamación atómica, reintentos controlados y errores sanitizados son obligatorios; la clave no garantiza entrega exactamente una vez. Provisionalmente, cuando faltan 24 horas o menos se omite el recordatorio, sujeto a acuerdo del equipo; el horario del aviso al profesional sigue pendiente. No enviar contenido clínico por correo hasta acordar consentimiento y canal seguro.
+Las notificaciones son internas, sin endpoint público en v1. Al reservar o reprogramar se programa una confirmación al paciente; si faltan más de 24 horas, también se programa un recordatorio 24 horas antes. El aviso al profesional se programa 24 horas antes o inmediatamente si falta menos tiempo. Solo se generan avisos profesionales para reservas nuevas o reprogramadas, no retroactivamente. El correo profesional no contiene identidad del paciente ni datos clínicos: enlaza a agenda e historial protegidos.
+
+La clave (`turno_id`, `turno_version`, `tipo`) evita trabajos duplicados. Al cancelar o reprogramar se invalidan trabajos pendientes de versiones anteriores y se revisa el estado y la versión antes del envío. La cola usa reclamación atómica, reintentos controlados y errores sanitizados; la clave no garantiza entrega exactamente una vez. El consumidor está desactivado por defecto y necesita PostgreSQL, Resend y un proceso activo; consultar su [configuración y límites](../backend/README.md#notificaciones).
 
 ## 12. Health y evolución del contrato
 
@@ -528,4 +530,4 @@ Las notificaciones son internas, sin endpoint público en v1. Al reservar o repr
 {"data":{"status":"ok"}}
 ```
 
-Solo verifica que el proceso responde, no la base de datos. No cambiar las formas descritas sin actualizar el contrato, las pruebas y los consumidores en el PR. La aprobación del equipo en el PR a `dev` es la revisión de PGSI-2; hasta entonces las decisiones son propuestas, no aprobaciones ya obtenidas.
+Solo verifica que el proceso responde, no la base de datos. Los cambios de respuesta requieren actualizar el contrato, las pruebas y los consumidores.

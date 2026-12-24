@@ -8,9 +8,9 @@
 
 ## Requisitos previos
 
-1. Tener Docker y Node.js instalados.
+1. Tener Node.js y acceso a PostgreSQL; Docker es opcional.
 2. Levantar la base PostgreSQL aislada de integración y cargar los datos ficticios del proyecto.
-3. Iniciar el backend apuntando al archivo local `.env.integracion.local`.
+3. Iniciar el backend apuntando al archivo local `.env.integracion.local`. Para ejecutar los logins de la colección sin CAPTCHA, configurar `RECAPTCHA_ENABLED=false` y `EMAIL_VERIFICATION_REQUIRED=false` en ese entorno aislado.
 4. No utilizar esta colección contra producción ni contra el entorno desplegado.
 
 ## Configuración local
@@ -59,4 +59,4 @@ El environment contiene variables para credenciales y tokens, pero sus valores s
 
 ## Evidencia y entrega
 
-Las pruebas de respuestas, permisos y persistencia se documentaron en la tarea Jira **PGSI-40**. Compartir con Priscila los dos archivos JSON importables junto con este README.
+Las pruebas de respuestas, permisos y persistencia se documentaron en la tarea Jira **PGSI-40**. Los dos archivos JSON importables están junto a este README.

@@ -18,16 +18,16 @@ El sistema contempla dos perfiles de ejecución que deben distinguirse durante l
 
 La evidencia existente de navegación y demostración de agenda corresponde al perfil mock. No debe interpretarse como una prueba de persistencia PostgreSQL, concurrencia real ni despliegue público.
 
-La validación definitiva de la versión persistente deberá realizarse sobre la versión integrada por el equipo.
+Las comprobaciones de PostgreSQL y del despliegue deben identificarse por separado de esa evidencia histórica.
 
 ### Preparación reproducible con datos de integración
 
 Para repetir el guion con persistencia, usar una base PostgreSQL **local, aislada y vacía**, con datos exclusivamente ficticios. El backend integra cuatro cuentas, dos profesionales visibles, horarios de lunes a viernes de 09:00 a 12:00, una zona y especialidad ficticias, y una ficha con turno atendido y nota ficticios por profesional. Los horarios empiezan el `2025-01-01` y no tienen fecha final; los turnos atendidos presembrados son históricos y sirven para mostrar la ficha, no para demostrar una reserva próxima.
 
-1. En el `.env` local, no versionado, de la raíz, configurar `NODE_ENV=development`, `API_MODE=database`, `DATABASE_URL` apuntando a la base aislada, `JWT_SECRET` aleatorio propio de ese entorno, `INTEGRATION_DEMO_PASSWORD` de entre 10 y 128 caracteres, `PORT=3417` y `CORS_ORIGIN=http://127.0.0.1:5175`. No sobrescribir un `.env` existente sin revisarlo; no copiar secretos a este documento, a `frontend/.env` ni a una captura. La contraseña elegida se comparte entre las cuatro cuentas demo solo por un canal seguro.
+1. En `.env.compartida.local`, no versionado, de la raíz, configurar `NODE_ENV=development`, `API_MODE=database`, `DATABASE_URL` apuntando a la base aislada, `JWT_SECRET` aleatorio propio de ese entorno, `INTEGRATION_DEMO_PASSWORD` de entre 10 y 128 caracteres, `PORT=3417` y `CORS_ORIGIN=http://127.0.0.1:5175`. No sobrescribir un archivo existente sin revisarlo; no copiar secretos a este documento, a `frontend/.env` ni a una captura. La contraseña elegida se comparte entre las cuatro cuentas demo solo por un canal seguro.
 2. Desde `backend/`, revisar la URL y preparar esa base con `npm run db:check`, `npm run db:migrate` y `npm run db:seed:integracion`; luego iniciar la API con `npm run dev`. La carga escribe datos reales en PostgreSQL y el seed exige `NODE_ENV=development` o `test`; no usar una base compartida con datos reales ni producción.
 3. En `frontend/.env.integracion.local`, definir `VITE_API_BASE_URL=http://127.0.0.1:3417/api/v1` y `VITE_API_MODE=database`. Desde `frontend/`, ejecutar `npm run dev -- --mode integracion --host 127.0.0.1 --port 5175 --strictPort`. El origen debe coincidir con `CORS_ORIGIN`.
-4. Iniciar sesión con una de estas cuentas ficticias; la contraseña es el valor local de `INTEGRATION_DEMO_PASSWORD`, no se imprime ni se documenta aquí:
+4. Iniciar sesión con una de estas cuentas ficticias; su contraseña inicial es el valor usado en `INTEGRATION_DEMO_PASSWORD` al ejecutar el seed, salvo que se haya cambiado después. No se imprime ni se documenta aquí:
 
 | Uso en la demo | Cuenta |
 |---|---|

@@ -5,9 +5,9 @@
 
 ## Preparación
 
-1. Seguir las instrucciones de modo mock del [backend](../backend/README.md); configurar `API_MODE=mock` y dejar `DATABASE_URL` vacía en el `.env` de la raíz.
-2. Iniciar la API desde `backend/` con `npm ci` y `npm run dev` (puerto 3000).
-3. Configurar `frontend/.env` con `VITE_API_BASE_URL=http://localhost:3000/api/v1` y `VITE_API_MODE=mock`; desde `frontend/`, ejecutar `npm ci` y `npm run dev`.
+1. Seguir las instrucciones de modo mock del [backend](../backend/README.md); configurar `API_MODE=mock`, `PORT=3417` y `CORS_ORIGIN=http://127.0.0.1:5175`, y dejar `DATABASE_URL` vacía en el archivo local seleccionado.
+2. Iniciar la API desde `backend/` con `npm ci` y `npm run dev`.
+3. Configurar `frontend/.env` con `VITE_API_BASE_URL=http://127.0.0.1:3417/api/v1` y `VITE_API_MODE=mock`; desde `frontend/`, ejecutar `npm ci` y `npm run dev -- --host 127.0.0.1 --port 5175 --strictPort`.
 4. Usar únicamente las cuentas y datos ficticios `@ejemplo.invalid` documentados en el backend. El estado escrito por la API mock es temporal y se reinicia al reiniciar el proceso.
 
 ## Recorrido de navegación y evidencia observada
