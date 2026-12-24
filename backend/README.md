@@ -2,7 +2,7 @@
 
 API con Node.js, TypeScript, Express y Sequelize. Incluye persistencia PostgreSQL, autenticación, recursos de dominio y un seed demo opcional. El prototipo dispone de un perfil mock aislado sin escrituras en PostgreSQL.
 
-## Arquitectura inicial
+## Arquitectura
 
 ```text
 backend/
@@ -34,10 +34,19 @@ Las migraciones son la fuente de verdad del esquema; los modelos deben reflejarl
 
 ## Instalación y ejecución
 
-Requiere Node.js 22.18 o superior dentro de la versión 22, o Node.js 24 o superior, y npm. Desde la raíz del repositorio, copiar `sample.env` a `.env` y, si es necesario, ajustar los valores. Por ejemplo, en PowerShell:
+Requiere Node.js 22.18 o superior dentro de la versión 22, o Node.js 24 o superior, y npm. Desde la raíz, crear el archivo local solo si todavía no existe; el ejemplo habilita el perfil mock:
 
 ```powershell
-Copy-Item sample.env .env
+if (-not (Test-Path .env.compartida.local)) {
+    Copy-Item sample.env .env.compartida.local
+} else {
+    Write-Output 'El archivo ya existe; revisalo antes de cambiarlo.'
+}
+```
+
+Antes de continuar, revisar el archivo existente y las variables del entorno: si apuntan a PostgreSQL, el backend usará esa base. Para ejecutar el mock, confirmar `API_MODE=mock` y `DATABASE_URL` vacía. Luego, desde la raíz:
+
+```powershell
 cd backend
 npm ci
 npm run dev
@@ -53,7 +62,7 @@ El `sample.env` de la raíz configura `API_MODE=mock` y deja `DATABASE_URL` vac�
 
 Para publicar el prototipo, compilar con `npm run build` e iniciar con `npm run start:mock`: este comando exige explícitamente `API_MODE=mock` y rechaza una base configurada. Consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
 
-Por ahora funcionan registro, inicio de sesión, solicitud de recuperación, restablecimiento, consulta/edición del perfil y las rutas de usuarios, pacientes, catálogos, profesionales con sus trabajos, agenda, disponibilidad, turnos, fichas con notas y métricas. Ausentismo y ocupación se calculan sobre el estado ficticio en memoria; tráfico usa dos eventos ficticios fechados al iniciar cada instancia y no registra visitas reales. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
+El mock ofrece registro, inicio de sesión, recuperación, perfil y rutas de usuarios, pacientes, catálogos, profesionales con sus trabajos, agenda, disponibilidad, turnos, fichas con notas y métricas. Ausentismo y ocupación se calculan sobre el estado ficticio en memoria; tráfico usa dos eventos ficticios fechados al iniciar cada instancia y no registra visitas reales. Las cuentas ficticias son `paciente@ejemplo.invalid`, `profesional@ejemplo.invalid` y `admin@ejemplo.invalid`; la contraseña de las tres es `Demo123456`. Son exclusivamente para el mock, no deben utilizarse como cuentas reales.
 
 Las cuentas registradas, el perfil, las sesiones, los tokens de recuperación y el buzón simulado se guardan solo en memoria y se pierden al reiniciar el proceso; las sesiones del mock no sirven en el modo persistente. No envía correos reales. Tras solicitar recuperación, `GET /api/v1/mock/buzon/recuperacion?email=...` permite consultar el token temporal únicamente para cuentas ficticias cuyo correo termina en `@ejemplo.invalid`; la respuesta estándar de `POST /auth/recuperacion` sigue siendo genérica y nunca incluye el token. El buzón y su ruta solo existen en `API_MODE=mock`; cada solicitud nueva invalida instrucciones previas, el token vence a los 30 minutos y desaparece del buzón al usarlo. Para volver al perfil de aplicación final, configurar `API_MODE=database`, `DATABASE_URL` y `JWT_SECRET` propios de ese entorno.
 
@@ -65,9 +74,9 @@ El profesional demo tiene horarios de lunes a viernes de 09:00 a 13:00 y puede a
 
 El paciente y el profesional demo comparten un turno atendido ficticio del 30/11/2026, una ficha y una nota para mostrar el historial sin esperar una nueva atención. Solo el profesional dueño accede a sus fichas y notas; crear una ficha requiere un turno atendido y las notas no se editan ni eliminan. Usar exclusivamente contenido ficticio.
 
-La configuración se lee del `.env` en la raíz, independientemente del directorio desde donde se inicie el proceso. Las variables del entorno tienen prioridad sobre el archivo. No compartir `.env` ni incluir datos reales.
+Por defecto, el backend lee `.env.compartida.local` en la raíz, independientemente del directorio desde donde se inicie. Para elegir otro archivo, establecer `DOTENV_CONFIG_PATH` en el entorno antes de iniciar el comando; una ruta relativa se interpreta desde el directorio de ejecución. Las variables ya presentes en el entorno tienen prioridad. El backend no carga automáticamente un segundo archivo `.env` como respaldo. No compartir archivos de entorno ni incluir datos reales.
 
-La prueba `tests/integration/mock-aislamiento.test.ts`, incluida en `npm test`, ejercita POST, PATCH, PUT y DELETE con dos instancias mock y verifica que no se llamen los métodos de consulta y autenticación de Sequelize. Junto con el rechazo de `DATABASE_URL` en modo mock, comprueba el aislamiento de estos flujos; la verificación del perfil PostgreSQL y el despliegue final corresponde a PGSI-22.
+La prueba `tests/integration/mock-aislamiento.test.ts`, incluida en `npm test`, ejercita POST, PATCH, PUT y DELETE con dos instancias mock y verifica que no se llamen los métodos de consulta y autenticación de Sequelize. Junto con el rechazo de `DATABASE_URL` en modo mock, comprueba el aislamiento de estos flujos, no el despliegue persistente.
 
 | Variable | Descripción |
 | --- | --- |
@@ -77,6 +86,15 @@ La prueba `tests/integration/mock-aislamiento.test.ts`, incluida en `npm test`, 
 | `API_MODE` | `database` por defecto o `mock` para el prototipo; mock exige `DATABASE_URL` vacía. |
 | `DATABASE_URL` | URL PostgreSQL para el modo `database`, migraciones y seeds; en modo `mock` debe estar vacía. |
 | `JWT_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar JWT. Se exige al arrancar en modo `database` con `DATABASE_URL`; el mock no lo necesita. |
+| `RECAPTCHA_ENABLED` | `true` o `false`; por defecto `false`. |
+| `RECAPTCHA_SECRET_KEY`, `RECAPTCHA_EXPECTED_HOSTNAME` | Clave privada y hostname del frontend, requeridos al habilitar reCAPTCHA. |
+| `EMAIL_PROVIDER` | `mock` por defecto o `resend` para correo real. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Clave privada y remitente autorizado, requeridos con Resend. |
+| `EMAIL_VERIFICATION_REQUIRED` | `true` o `false`; por defecto `false`. Para `true` se necesitan Resend y reCAPTCHA. |
+| `NOTIFICATIONS_ENABLED` | `true` o `false`; por defecto `false`. Para `true` se necesitan PostgreSQL y Resend. |
+| `DOTENV_CONFIG_PATH` | Opcional; seleccionar el archivo de entorno desde la terminal antes de iniciar el comando. |
+| `INTEGRATION_DEMO_PASSWORD` | Solo para cargar el seed de integración en una base aislada. |
+| `TEST_DATABASE_URL` | Solo para las pruebas de PostgreSQL, con una base exclusiva de pruebas. |
 
 CORS controla qué respuestas puede leer un navegador desde otro origen; no sustituye autenticación ni autorización.
 
@@ -86,11 +104,11 @@ Generar un secreto local para autenticación desde PowerShell:
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Guardar el resultado solo en `.env` como `JWT_SECRET`; no usar el valor vacío de `sample.env`, una contraseña humana ni el mismo secreto en distintos entornos.
+Guardar el resultado solo en el archivo local seleccionado o en el entorno privado como `JWT_SECRET`; no usar el valor vacío de `sample.env`, una contraseña humana ni el mismo secreto en distintos entornos.
 
-## Conexión a PostgreSQL (en desarrollo para entrega final)
+## Conexión a PostgreSQL
 
-Instalar PostgreSQL 13 o superior con soporte ICU y la extensión `btree_gist` disponible, y crear una base local vacía con un usuario autorizado para crear tablas, índices y la extensión. La migración de catálogos requiere la intercalación `und-x-icu`, disponible en instalaciones PostgreSQL con ICU. En el `.env` de la raíz, completar `DATABASE_URL` con una URL `postgres://` o `postgresql://` que incluya host y nombre de base. Ejemplo de formato, con marcadores que deben reemplazarse localmente:
+Instalar PostgreSQL 13 o superior con soporte ICU y la extensión `btree_gist` disponible, y crear una base local vacía con un usuario autorizado para crear tablas, índices y la extensión. La migración de catálogos requiere la intercalación `und-x-icu`, disponible en instalaciones PostgreSQL con ICU. En el archivo local seleccionado, completar `DATABASE_URL` con una URL `postgres://` o `postgresql://` que incluya host y nombre de base. Ejemplo de formato, con marcadores que deben reemplazarse localmente:
 
 ```text
 DATABASE_URL=postgres://USUARIO:CONTRASENA@localhost:5432/portal_salud
@@ -128,7 +146,7 @@ La octava migración crea `eventos_visita`: admite visitas anónimas y distingue
 
 La novena migración crea `turnos` y la extensión `btree_gist` si no existe. Una restricción impide solapar turnos reservados del mismo profesional y permite intervalos contiguos `[inicio, fin)`; los demás estados no ocupan la franja. Esto no sustituye los servicios de PGSI-8 y PGSI-9, que coordinan horarios, bloqueos y turnos y controlan permisos, disponibilidad, transiciones y versiones.
 
-La décima migración crea `notificaciones`, asociadas a un turno y su versión, con tipos y estados restringidos. La unicidad por turno, versión y tipo evita registros duplicados, pero no garantiza entrega exactamente una vez. PGSI-12 sigue en desarrollo.
+La décima migración crea `notificaciones`, asociadas a un turno y su versión, con tipos y estados restringidos. La unicidad por turno, versión y tipo evita registros duplicados, pero no garantiza entrega exactamente una vez.
 
 La undécima migración crea `fichas_clinicas`, con una ficha por paciente y profesional y referencias que restringen el borrado de ambos perfiles.
 
@@ -136,15 +154,49 @@ La duodécima migración crea `notas_clinicas`. Sus columnas técnicas `paciente
 
 Agregar futuras migraciones a `src/database/migrations/` y registrarlas al final de la lista en `src/database/migrator.ts`, con nombres crecientes y únicos. No modificar ni renombrar migraciones ya aplicadas: agregar otra. No usar `sequelize.sync()` para crear el esquema de la aplicación. `defineModels` inicializa los modelos y sus asociaciones para una conexión Sequelize; las respuestas nunca deben exponer `password_hash`.
 
-## Autenticación con PostgreSQL (en desarrollo para entrega final)
+## Autenticación con PostgreSQL
 
 PGSI-5 implementa `POST /api/v1/auth/registro`, `POST /api/v1/auth/login`, `POST /api/v1/auth/recuperacion`, `POST /api/v1/auth/restablecimiento`, `GET /api/v1/me` y `PATCH /api/v1/me`, según el contrato. El registro público crea solo el rol paciente y el perfil correspondiente dentro de una transacción; no puede autoasignarse roles profesionales o administrador. Los cuerpos rechazan campos desconocidos.
 
 Las contraseñas se guardan mediante `scrypt` con sal aleatoria; nunca se devuelven. Los JWT HS256 duran una hora, requieren `JWT_SECRET` y contienen solo el ID del usuario; cada solicitud autenticada vuelve a comprobar usuario activo y roles vigentes en PostgreSQL. Usar `Authorization: Bearer <access_token>`. Los endpoints futuros deben aplicar `requireAuth` y `requireRoles(...)`; el perfil de paciente o profesional por sí solo no concede permisos.
 
-La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens previos y consume el token y actualiza la contraseña en una transacción; vence en 30 minutos. Se usa un correo mock que no entrega correo ni imprime email o token. En pruebas, el adaptador se inyecta para verificar el flujo. La entrega final requiere conectar un proveedor real para recuperación, independientemente de completar las notificaciones de turnos. La recuperación no distingue cuentas existentes en su respuesta. El cierre de sesión de v1 es del lado del cliente: descartar el access token; no revoca uno ya emitido.
+La recuperación guarda únicamente SHA-256 del token aleatorio, invalida tokens previos y consume el token y actualiza la contraseña en una transacción; vence en 30 minutos. Puede usar Resend o el adaptador mock, que no entrega correo. La recuperación no distingue cuentas existentes en su respuesta. El cierre de sesión de v1 es del lado del cliente: descartar el access token; no revoca uno ya emitido.
 
 En modo `database`, si `DATABASE_URL` no está configurada, las rutas de auth devuelven `503` explícito, sin simular registro o login. Con DB configurada se requiere migrar el esquema y establecer `JWT_SECRET` antes de iniciar la API.
+
+### reCAPTCHA (PGSI-31)
+
+El backend persistente admite verificación de Google reCAPTCHA v2 en `POST /auth/registro` y `POST /auth/login`. Por compatibilidad, está desactivada por defecto y no afecta al perfil mock del prototipo. El frontend persistente incluye el widget; configurar ambos lados de forma coordinada según el [README del frontend](../frontend/README.md#recaptcha-de-registro-e-inicio-de-sesión). Esta configuración parcial no completa la seguridad para producción.
+
+Para probar la API de forma aislada, configurar `RECAPTCHA_ENABLED=true`, `RECAPTCHA_SECRET_KEY` con la clave privada y `RECAPTCHA_EXPECTED_HOSTNAME` con el hostname exacto del frontend, sin esquema ni puerto. Guardar la clave privada solo en variables de entorno o `.env` ignorado, nunca en Git ni en el frontend. Si falta o es inválida la configuración, el backend no arranca. El cliente debe enviar `captcha_token` en cada registro y login: falta o token inválido/expirado devuelve `400`; un fallo de Google o una respuesta inesperada devuelve `503`, sin exponer claves ni tokens. La verificación usa HTTPS, timeout y exige el hostname configurado. Cada token es de un solo uso y debe renovarse tras un intento.
+
+El verificador, las rutas y el widget se prueban con dobles, sin llamar a Google ni necesitar claves reales. El reenvío del código de registro también requiere un CAPTCHA nuevo.
+
+### Correo de recuperación (PGSI-31)
+
+En el perfil persistente, el correo usa `EMAIL_PROVIDER=mock` por defecto y muestra una advertencia al iniciar: **no se entrega ningún mensaje**. Para habilitar Resend, configurar variables privadas del backend:
+
+```env
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=CLAVE_PRIVADA
+EMAIL_FROM=remitente@dominio-verificado.example
+```
+
+`CORS_ORIGIN` debe ser el origen exacto del frontend: también se usa para formar el enlace a `/restablecer` del correo. Se exige HTTPS salvo `http://localhost` o `http://127.0.0.1` para desarrollo. Reiniciar el backend después de cambiar la configuración. Crear la clave en Resend y guardar secretos solo en el entorno privado; nunca en Git, `VITE_`, logs o capturas. No configurar el proveedor real con datos demo ni enviar correos sin autorización.
+
+Para una prueba limitada, Resend permite usar `onboarding@resend.dev` solo hacia la dirección asociada a la cuenta de Resend. Para enviar a otros destinatarios es necesario [verificar un dominio propio](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) y usar un remitente de ese dominio. La aceptación por Resend no garantiza la entrega final.
+
+El correo contiene el código y un enlace sin código en la URL; el usuario lo copia en la pantalla de restablecimiento. Las solicitudes nuevas invalidan códigos anteriores, incluso si falla el envío. El backend registra el fallo sin destinatario, token ni respuesta del proveedor, pero mantiene `202` y el mismo mensaje para no revelar si la cuenta existe; no significa que el correo haya sido entregado. El adaptador usa HTTPS con timeout, sin reintentos automáticos para recuperación. Las pruebas automatizadas usan dobles y PostgreSQL aislado; también se comprobó manualmente la recuperación local con Resend, lo que no garantiza la entrega en otros entornos.
+
+### Verificación de registro (PGSI-31)
+
+Después de aplicar la migración `013_create_verificacion_email`, se puede habilitar en el perfil persistente con `EMAIL_VERIFICATION_REQUIRED=true`, además de `EMAIL_PROVIDER=resend` y `RECAPTCHA_ENABLED=true` con sus claves. El backend rechaza el arranque si se activa sin Resend o reCAPTCHA. Configurar también el widget en el frontend. Por compatibilidad, la opción está desactivada por defecto y el perfil mock no cambia.
+
+En un despliegue existente, publicar primero el frontend compatible y mantener la opción desactivada hasta verificar su configuración y el proveedor. Antes de volver a un frontend anterior, desactivar la opción; las cuentas ya pendientes seguirán requiriendo verificación con un frontend compatible.
+
+Con la opción activa, el registro crea la cuenta pendiente y un código en una transacción, luego solicita su envío por Resend. El login, JWT y recuperación no autorizan la cuenta hasta verificarla. El código vence en 30 minutos, se guarda como hash y se consume una sola vez. El correo enlaza a `/verificar-correo` sin incluir el código en la URL. Si el proveedor falla, la cuenta queda pendiente y la pantalla lo informa; se puede solicitar un código nuevo usando CAPTCHA. El reenvío responde de forma genérica aunque la cuenta no exista o falle el proveedor; la respuesta no garantiza entrega. Un reenvío invalida el código anterior aunque falle el envío.
+
+La migración trata como verificadas las cuentas existentes para preservar el acceso; **esto no demuestra que sus direcciones se hayan comprobado realmente**. Desactivar la opción no activa cuentas pendientes: para reenviar sus códigos siguen siendo necesarios Resend y reCAPTCHA. Las pruebas automatizadas usan dobles; la entrega real debe verificarse en cada entorno.
 
 ## Pacientes (PGSI-6)
 
@@ -154,15 +206,21 @@ Solo un administrador puede dar de alta un perfil para un usuario activo existen
 
 La baja lógica solo puede realizarla un administrador: conserva el perfil y su historial, retira el rol paciente y desactiva al usuario únicamente si no quedan otros roles. Se rechaza con `409` si hay turnos reservados cuyo fin aún no pasó. El campo y filtro `activo` indican que el usuario está activo **y** mantiene el rol paciente. Para coordinar la reserva con la baja, ambas bloquean usuario y perfil de paciente en ese orden; la reserva vuelve a comprobar estado y rol dentro de la transacción.
 
-Para producción, configurar una conexión cifrada y certificados verificados de acuerdo con el proveedor PostgreSQL antes de desplegar; no desactivar la verificación de certificados. La configuración de despliegue se completará en PGSI-20.
+Para una base remota, configurar una conexión cifrada y certificados verificados de acuerdo con el proveedor PostgreSQL; no desactivar la verificación de certificados.
 
-## Notificaciones (en desarrollo para entrega final)
+## Notificaciones
 
-Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio 24 horas antes. Por ahora se omite el recordatorio cuando restan 24 horas o menos; esta política es provisional. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
+Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio al paciente 24 horas antes. Si restan 24 horas o menos se omite el recordatorio al paciente. También se programa un aviso al profesional 24 horas antes; si restan 24 horas o menos, se programa inmediatamente. Esta política está expresada en tiempo transcurrido, independientemente de la zona horaria. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
+
+El aviso profesional se programa para reservas nuevas o reprogramadas a partir de esta versión: no se crean trabajos retroactivos para turnos anteriores. El tipo histórico `resumen_profesional` representa un **aviso sin resumen clínico**. El correo no incluye identidad del paciente, ficha ni notas; enlaza a agenda e historial protegidos, donde el profesional consulta únicamente lo que sus permisos permitan. Se comprueba que la cuenta esté activa y conserve el rol profesional antes de enviar. Para compartir contenido clínico por correo se necesitarían consentimiento y un canal seguro; esta implementación no lo hace.
 
 La cola interna permite reclamar trabajos vencidos de forma atómica, recuperar reclamaciones que llevan cinco minutos sin finalizar y registrar hasta tres intentos con una espera de cinco minutos entre fallos. Solo guarda errores genéricos, sin datos del proveedor. El número de intento impide que una reclamación antigua cambie el estado de otra más reciente.
 
-Existe un consumidor invocable con un adaptador de correo inyectado: verifica la reclamación y el estado y versión del turno inmediatamente antes del envío, descarta avisos cuyo turno ya comenzó y registra el resultado sin exponer errores del proveedor. Todavía no se ejecuta automáticamente ni hay proveedor configurable conectado. Como el envío externo ocurre después de la verificación, un cambio concurrente aún podría ocurrir entre ambos; una reclamación vencida también puede haber llegado al proveedor antes de una interrupción. La clave de idempotencia se pasa al adaptador, pero solo evita duplicados si el proveedor la admite. Los fallos de envío no revierten una reserva ya confirmada. No se programa ni envía el aviso profesional mientras se define su horario y el tratamiento seguro del contenido clínico.
+El consumidor automático está desactivado por defecto. Para habilitarlo, configurar `API_MODE=database`, `DATABASE_URL`, `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` y `NOTIFICATIONS_ENABLED=true` en el entorno privado. El servidor rechaza la activación sin PostgreSQL o con el proveedor mock; este último no debe marcar mensajes como entregados. No activar envíos reales sin autorización ni usar datos reales en pruebas.
+
+Con la opción activa, el servidor procesa hasta 25 trabajos por ciclo y vuelve a consultar cada 30 segundos, sin ciclos simultáneos en el mismo proceso. El consumidor verifica la reclamación y el estado y versión del turno antes del envío, descarta avisos cuyo turno ya comenzó y registra errores genéricos. Resend recibe una clave de idempotencia por notificación y un mensaje sin datos clínicos, con fecha UTC y enlace autenticado a Mis turnos. La aceptación del proveedor no confirma la entrega al destinatario.
+
+Como el envío externo ocurre después de la verificación, un cambio concurrente de turno o permisos aún podría ocurrir entre ambos; una reclamación vencida también puede haber llegado al proveedor antes de una interrupción. La idempotencia de Resend está limitada por las condiciones y el plazo del proveedor, por lo que no se garantiza entrega exactamente una vez. Los fallos de envío no revierten una reserva ya confirmada. Antes de activar envíos, revisar la cola y los destinatarios autorizados, comprobar la entrega en el entorno y asegurar la disponibilidad del proceso: si el servicio se duerme, los recordatorios pueden demorarse.
 
 ## Profesionales, catálogos y trabajos (PGSI-7)
 
@@ -273,6 +331,51 @@ La carga es transaccional y registra `demo_v1` en `schema_seeds`. Repetirla, inc
 
 Incluye usuarios y roles, catálogos, perfiles, un trabajo, un horario, un bloqueo, un turno atendido, una ficha y una nota con texto ficticio. Las cuentas están inactivas y tienen un marcador que no es una contraseña ni un hash válido: **no permiten iniciar sesión**. El profesional y su trabajo no están publicados. No crea tokens, visitas ni notificaciones pendientes, y no envía mensajes. El seed escribe en PostgreSQL y no implementa el modo mock del prototipo.
 
+### Datos para integración final
+
+En una base aislada sin datos reales y con acceso restringido, configurar `NODE_ENV=development` o `test`, `DATABASE_URL` y `INTEGRATION_DEMO_PASSWORD` en el archivo local seleccionado, nunca en Git. La contraseña debe tener entre 10 y 128 caracteres y se usa para las cuatro cuentas demo; compartirla por un canal seguro y no reutilizar credenciales reales. Estas cuentas no son para producción ni para un entorno público.
+
+Desde `backend/`:
+
+```sh
+npm run db:migrate
+npm run db:seed:integracion
+```
+
+Las cuentas son `integracion.paciente@ejemplo.invalid`, `integracion.admin@ejemplo.invalid`, `integracion.profesional1@ejemplo.invalid` e `integracion.profesional2@ejemplo.invalid`. Cada profesional tiene zona, especialidad, trabajo visible, horarios de lunes a viernes y una ficha con turno atendido y nota ficticia para el paciente demo.
+
+El seed es independiente de `demo_v1`, transaccional y registra `integracion_v1`: repetirlo no duplica ni modifica datos, cambia contraseñas ni restaura registros borrados. Si hay conflictos, la carga se revierte. Comprobar la URL de la base antes de ejecutarlo: `NODE_ENV` no garantiza aislamiento.
+
+Estas direcciones `.invalid` no reciben correos reales. Para una demostración pública, preparar cuentas ficticias con direcciones controladas y credenciales diferentes por canal privado. El proyecto no incluye un procedimiento automatizado para crear el primer administrador en producción; el alta debe coordinarse de forma segura sin reutilizar el seed de integración.
+
+### Inicio local de integración persistente
+
+1. Crear una base vacía y aislada para integración, distinta de la base exclusiva de pruebas, y configurar en `.env.compartida.local` de la raíz `NODE_ENV=development`, `API_MODE=database`, `DATABASE_URL`, `JWT_SECRET`, `INTEGRATION_DEMO_PASSWORD`, `PORT=3417` y `CORS_ORIGIN=http://127.0.0.1:5175`. Revisar el archivo existente antes de modificarlo. Generar un `JWT_SECRET` distinto para cada entorno según las instrucciones anteriores. La contraseña demo no es el secreto JWT ni la contraseña de PostgreSQL.
+2. Desde `backend/`, ejecutar `npm run db:check`, `npm run db:migrate`, `npm run db:seed:integracion` y `npm run dev`. La API local responde en `http://127.0.0.1:3417/api/v1`; health está en `/api/v1/health`. Al reiniciar, PostgreSQL conserva los cambios.
+3. En `frontend/.env`, configurar `VITE_API_BASE_URL=http://127.0.0.1:3417/api/v1` y `VITE_API_MODE=database`. Iniciar Vite como indica el [README del frontend](../frontend/README.md). El origen exacto del frontend debe coincidir con `CORS_ORIGIN`; reiniciar Vite después de cambiar sus variables.
+
+No sobrescribir archivos `.env` existentes sin revisar su contenido. No versionar ni compartir contraseñas, tokens o URLs con credenciales; el frontend nunca debe recibir `DATABASE_URL` ni `JWT_SECRET`. Estas URLs son locales, no un entorno compartido publicado. Usar solo datos ficticios y restringir el acceso de red: las cuentas de integración tienen permisos reales sobre la base.
+
+Si se quiere conservar la configuración predeterminada, se puede usar un archivo ignorado `.env.integracion.local` en la raíz con todas las variables del paso 1. Desde `backend/`, seleccionarlo al ejecutar los comandos:
+
+```powershell
+$env:DOTENV_CONFIG_PATH = '..\.env.integracion.local'
+node -r dotenv/config src/database/check.ts
+node -r dotenv/config src/database/migrate.ts
+node -r dotenv/config src/database/seed-integracion.ts
+node -r dotenv/config --watch src/server.ts
+```
+
+Las variables ya presentes en el entorno tienen prioridad; el backend no completa valores desde otro archivo. Revisar la configuración efectiva antes de ejecutar migraciones o el seed. Para el frontend, usar `frontend/.env.integracion.local` con las dos variables del paso 3 y ejecutar desde `frontend/`:
+
+```powershell
+npm run dev -- --mode integracion --host 127.0.0.1 --port 5175 --strictPort
+```
+
+Vite combina ese archivo con los demás archivos `.env`; las variables exportadas en el entorno tienen prioridad. No compartir el secreto JWT. La contraseña demo y, si se usa una base compartida, su URL con credenciales se entregan únicamente al equipo por un canal seguro. Ver la [guía de base compartida](../docs/integracion-base-compartida.md).
+
+La prueba `tests/database/entorno-integracion.test.ts` inicia el proceso real de la API con PostgreSQL aislado, comprueba el contrato de identidad, JWT y CORS, escribe un perfil y confirma la lectura tras reiniciar. La prueba se incluye en `npm run test:db` y en CI.
+
 ## Comprobaciones
 
 Desde `backend/`:
@@ -292,11 +395,11 @@ npm run test:db
 
 El comando exige `TEST_DATABASE_URL` explícita y no usa `DATABASE_URL` como alternativa. La CI ejecuta estas comprobaciones con Node.js 22.18 y 24 contra un PostgreSQL temporal. `typecheck` también verifica los tipos de las pruebas; `build` genera la aplicación en `dist/`.
 
-## Respuestas iniciales
+## Respuestas
 
-Estas formas coinciden con la propuesta del [contrato API v1](../docs/contrato-api.md).
+Estas formas coinciden con el [contrato API v1](../docs/contrato-api.md).
 
 - `GET /api/v1/health`: `200` y `{"data":{"status":"ok"}}`. Verifica que el proceso responde, no la conexión a una base de datos.
 - Rutas inexistentes y errores: `{"error":{"code":"NOT_FOUND","message":"Recurso no encontrado"}}`, con el estado HTTP correspondiente. Los errores internos no exponen detalles al cliente y se registran en el servidor.
 
-El cuerpo JSON está limitado a 100 KB. El perfil mock de evaluación sin escrituras persistentes está implementado parcialmente.
+El cuerpo JSON está limitado a 100 KB. El perfil mock no escribe en PostgreSQL.

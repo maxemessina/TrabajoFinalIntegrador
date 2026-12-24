@@ -31,7 +31,9 @@ after(async () => {
 test('health responde correctamente', async () => {
   const response = await fetch(`${baseUrl}/api/v1/health`);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { data: { status: 'ok' } });
+  assert.deepEqual(await response.json(), {
+    data: { status: 'ok', mode: 'database' },
+  });
 });
 
 test('sin base configurada auth devuelve 503 y health sigue disponible', async () => {

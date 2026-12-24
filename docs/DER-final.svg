@@ -1,0 +1,279 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1191pt" height="842pt" viewBox="0 0 1191 842">
+<title>DER final - esquema PostgreSQL (migraciones 001-013)</title>
+<desc>18 entidades y 21 relaciones FK, A3 horizontal.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#617d98"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g transform="translate(153.52 24.00) scale(0.391133)">
+<text x="70" y="39" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">DER final - esquema PostgreSQL (migraciones 001-013)</text>
+<rect x="70" y="55" width="2120" height="90" fill="#f3f6fa" stroke="#99aabb"/>
+<text x="86" y="72" font-family="Arial" font-size="14" fill="#1f2937">Keys: PK primary key; FK foreign key; NN = NOT NULL; NULL = nullable; UNIQUE = ordinary UNIQUE constraint.</text><text x="86" y="90" font-family="Arial" font-size="14" fill="#1f2937">Expression indexes, not column UNIQUE constraints: exact SQL appears in USUARIOS, ZONAS and ESPECIALIDADES.</text><text x="86" y="108" font-family="Arial" font-size="14" fill="#1f2937">Cardinality: required FK child has 1 parent; nullable FK child has 0..1 parent. Parent has 0..N children; UNIQUE FK caps at 0..1.</text><text x="86" y="126" font-family="Arial" font-size="14" fill="#1f2937">Arrows show references, not crow-foot. notas.turno uses composite MATCH SIMPLE; NULL turno_id bypasses match, owner IDs remain NOT NULL.</text><text x="86" y="144" font-family="Arial" font-size="14" fill="#1f2937">eventos_visita CHECKs are listed on the table; usuario_id is not part of the tipo/profesional_id CHECK.</text>
+<path d="M 570.0 304.0 L 605.0 304.0 L 605.0 207.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 320.0 515.0 L 320.0 476.0 L 588.0 476.0 L 588.0 402.0 L 605.0 402.0 L 605.0 207.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 70.0 304.0 L 52.0 304.0 L 52.0 402.0 L 52.0 497.0 L 52.0 701.0 L 70.0 701.0 L 70.0 862.0 L 52.0 862.0 L 52.0 973.0 L 70.0 973.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 70.0 304.0 L 52.0 304.0 L 52.0 769.0 L 605.0 769.0 L 605.0 1045.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 70.0 304.0 L 52.0 304.0 L 52.0 1245.0 L 320.0 1245.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 70.0 304.0 L 52.0 304.0 L 52.0 1610.0 L 320.0 1610.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 70.0 304.0 L 52.0 304.0 L 52.0 1481.0 L 588.0 1481.0 L 605.0 1481.0 L 605.0 1753.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 855.0 751.0 L 855.0 880.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 855.0 880.0 L 855.0 769.0 L 1123.0 769.0 L 1123.0 701.0 L 1140.0 701.0 L 1140.0 572.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1390.0 384.0 L 1390.0 515.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1105.0 1045.0 L 1140.0 1045.0 L 1140.0 970.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 855.0 1210.0 L 855.0 1227.0 L 1140.0 1227.0 L 1140.0 1353.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 855.0 1210.0 L 855.0 1479.0 L 1123.0 1479.0 L 1140.0 1479.0 L 1140.0 1703.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 320.0 880.0 L 320.0 811.0 L 1675.0 811.0 L 1675.0 1042.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 855.0 1210.0 L 855.0 1078.0 L 1123.0 1078.0 L 1658.0 1078.0 L 1675.0 1078.0 L 1675.0 1042.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1925.0 880.0 L 1925.0 793.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 70.0 973.0 L 52.0 973.0 L 52.0 1469.0 L 588.0 1469.0 L 588.0 1479.0 L 1123.0 1479.0 L 1658.0 1479.0 L 1658.0 1469.0 L 1675.0 1469.0 L 1675.0 1354.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 855.0 1210.0 L 855.0 1227.0 L 1123.0 1227.0 L 1658.0 1227.0 L 1658.0 1228.0 L 1675.0 1228.0 L 1675.0 1354.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1925.0 1463.0 L 1925.0 1610.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 2175.0 1042.0 L 2193.0 1042.0 L 2193.0 1610.0 L 1925.0 1610.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 855.0 1210.0 L 855.0 1610.0" fill="none" stroke="#71879d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="70.0" y="150.0" width="500.0" height="308.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="70.0" y="150.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="82.0" y="174.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">USUARIOS</text>
+<text x="82.0" y="204.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="82.0" y="222.0" font-family="Arial" font-size="17" fill="#1f2937">nombre : varchar(100)</text>
+<text x="82.0" y="240.0" font-family="Arial" font-size="17" fill="#1f2937">apellido : varchar(100)</text>
+<text x="82.0" y="258.0" font-family="Arial" font-size="17" fill="#1f2937">email : varchar(254)  [NN; expression-index key]</text>
+<text x="82.0" y="276.0" font-family="Arial" font-size="17" fill="#1f2937">password_hash : text</text>
+<text x="82.0" y="294.0" font-family="Arial" font-size="17" fill="#1f2937">telefono : varchar(30)  NULL</text>
+<text x="82.0" y="312.0" font-family="Arial" font-size="17" fill="#1f2937">estado : varchar(20)</text>
+<text x="82.0" y="330.0" font-family="Arial" font-size="17" fill="#1f2937">email_verificado : boolean</text>
+<text x="82.0" y="348.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="82.0" y="366.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="78.0" y1="384.0" x2="562.0" y2="384.0" stroke="#d5dce3"/>
+<text x="82.0" y="400.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE INDEX usuarios_email_unico ON usuarios</text>
+<text x="82.0" y="416.0" font-family="Arial" font-size="15" fill="#334155">(lower(email));</text>
+<text x="82.0" y="432.0" font-family="Arial" font-size="15" fill="#334155">Expression index, not a column UNIQUE constraint.</text>
+<text x="82.0" y="448.0" font-family="Arial" font-size="15" fill="#334155">email_verificado DEFAULT true.</text>
+<rect x="70.0" y="515.0" width="500.0" height="168.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="70.0" y="515.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="82.0" y="539.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">ROLES</text>
+<text x="82.0" y="569.0" font-family="Arial" font-size="17" fill="#1f2937">id : smallint  [PK]</text>
+<text x="82.0" y="587.0" font-family="Arial" font-size="17" fill="#1f2937">codigo : varchar(30)  [NN; UNIQUE constraint]</text>
+<text x="82.0" y="605.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="82.0" y="623.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="78.0" y1="641.0" x2="562.0" y2="641.0" stroke="#d5dce3"/>
+<text x="82.0" y="657.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (codigo). CHECK codigo IN</text>
+<text x="82.0" y="673.0" font-family="Arial" font-size="15" fill="#334155">(&#x27;paciente&#x27;,&#x27;profesional&#x27;,&#x27;administrador&#x27;).</text>
+<rect x="605.0" y="150.0" width="500.0" height="130.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="605.0" y="150.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="617.0" y="174.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">USUARIO_ROLES</text>
+<text x="617.0" y="204.0" font-family="Arial" font-size="17" fill="#1f2937">usuario_id : uuid  [PK; FK usuarios.id; NN]</text>
+<text x="617.0" y="222.0" font-family="Arial" font-size="17" fill="#1f2937">rol_id : smallint  [PK; FK roles.id; NN]</text>
+<text x="617.0" y="240.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<line x1="613.0" y1="258.0" x2="1097.0" y2="258.0" stroke="#d5dce3"/>
+<text x="617.0" y="274.0" font-family="Arial" font-size="15" fill="#334155">Composite PK (usuario_id, rol_id)</text>
+<rect x="70.0" y="880.0" width="500.0" height="186.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="70.0" y="880.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="82.0" y="904.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">PACIENTES</text>
+<text x="82.0" y="934.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="82.0" y="952.0" font-family="Arial" font-size="17" fill="#1f2937">usuario_id : uuid  [FK usuarios.id; NN; UNIQUE constraint]</text>
+<text x="82.0" y="970.0" font-family="Arial" font-size="17" fill="#1f2937">fecha_nacimiento : date  NULL</text>
+<text x="82.0" y="988.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="82.0" y="1006.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="78.0" y1="1024.0" x2="562.0" y2="1024.0" stroke="#d5dce3"/>
+<text x="82.0" y="1040.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (usuario_id). CHECK fecha_nacimiento</text>
+<text x="82.0" y="1056.0" font-family="Arial" font-size="15" fill="#334155">&lt;= CURRENT_DATE when not NULL.</text>
+<rect x="605.0" y="880.0" width="500.0" height="330.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="605.0" y="880.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="617.0" y="904.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">PROFESIONALES</text>
+<text x="617.0" y="934.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="617.0" y="952.0" font-family="Arial" font-size="17" fill="#1f2937">usuario_id : uuid  [FK usuarios.id; NN; UNIQUE constraint]</text>
+<text x="617.0" y="970.0" font-family="Arial" font-size="17" fill="#1f2937">zona_id : uuid  [FK zonas.id; NN]</text>
+<text x="617.0" y="988.0" font-family="Arial" font-size="17" fill="#1f2937">matricula : varchar(100)  [NN; UNIQUE constraint]</text>
+<text x="617.0" y="1006.0" font-family="Arial" font-size="17" fill="#1f2937">descripcion : text  NULL</text>
+<text x="617.0" y="1024.0" font-family="Arial" font-size="17" fill="#1f2937">direccion_atencion : varchar(255)</text>
+<text x="617.0" y="1042.0" font-family="Arial" font-size="17" fill="#1f2937">foto_url : text  NULL</text>
+<text x="617.0" y="1060.0" font-family="Arial" font-size="17" fill="#1f2937">contacto_publico : varchar(255)  NULL</text>
+<text x="617.0" y="1078.0" font-family="Arial" font-size="17" fill="#1f2937">zona_horaria : varchar(64)</text>
+<text x="617.0" y="1096.0" font-family="Arial" font-size="17" fill="#1f2937">duracion_consulta_min : integer</text>
+<text x="617.0" y="1114.0" font-family="Arial" font-size="17" fill="#1f2937">visible : boolean</text>
+<text x="617.0" y="1132.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="617.0" y="1150.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="613.0" y1="1168.0" x2="1097.0" y2="1168.0" stroke="#d5dce3"/>
+<text x="617.0" y="1184.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraints: (usuario_id), (matricula). CHECK</text>
+<text x="617.0" y="1200.0" font-family="Arial" font-size="15" fill="#334155">duracion_consulta_min &gt; 0.</text>
+<rect x="605.0" y="515.0" width="500.0" height="236.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="605.0" y="515.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="617.0" y="539.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">ZONAS</text>
+<text x="617.0" y="569.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="617.0" y="587.0" font-family="Arial" font-size="17" fill="#1f2937">nombre : varchar(100)</text>
+<text x="617.0" y="605.0" font-family="Arial" font-size="17" fill="#1f2937">provincia : varchar(100)</text>
+<text x="617.0" y="623.0" font-family="Arial" font-size="17" fill="#1f2937">activa : boolean</text>
+<text x="617.0" y="641.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="617.0" y="659.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="613.0" y1="677.0" x2="1097.0" y2="677.0" stroke="#d5dce3"/>
+<text x="617.0" y="693.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE INDEX zonas_provincia_nombre_unico ON zonas (</text>
+<text x="617.0" y="709.0" font-family="Arial" font-size="15" fill="#334155">lower(provincia COLLATE pg_catalog.&quot;und-x-icu&quot;),</text>
+<text x="617.0" y="725.0" font-family="Arial" font-size="15" fill="#334155">lower(nombre COLLATE pg_catalog.&quot;und-x-icu&quot;)).</text>
+<text x="617.0" y="741.0" font-family="Arial" font-size="15" fill="#334155">Expression index.</text>
+<rect x="1140.0" y="150.0" width="500.0" height="234.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1140.0" y="150.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1152.0" y="174.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">ESPECIALIDADES</text>
+<text x="1152.0" y="204.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1152.0" y="222.0" font-family="Arial" font-size="17" fill="#1f2937">nombre : varchar(100)  [expression-index key]</text>
+<text x="1152.0" y="240.0" font-family="Arial" font-size="17" fill="#1f2937">activa : boolean</text>
+<text x="1152.0" y="258.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1152.0" y="276.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="1148.0" y1="294.0" x2="1632.0" y2="294.0" stroke="#d5dce3"/>
+<text x="1152.0" y="310.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE INDEX especialidades_nombre_unico ON</text>
+<text x="1152.0" y="326.0" font-family="Arial" font-size="15" fill="#334155">especialidades (</text>
+<text x="1152.0" y="342.0" font-family="Arial" font-size="15" fill="#334155">lower(nombre COLLATE pg_catalog.&quot;und-x-icu&quot;)).</text>
+<text x="1152.0" y="358.0" font-family="Arial" font-size="15" fill="#334155">Expression index,</text>
+<text x="1152.0" y="374.0" font-family="Arial" font-size="15" fill="#334155">not a column UNIQUE constraint.</text>
+<rect x="1140.0" y="515.0" width="500.0" height="130.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1140.0" y="515.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1152.0" y="539.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">PROFESIONAL_ESPECIALIDADES</text>
+<text x="1152.0" y="569.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [PK; FK profesionales.id; NN]</text>
+<text x="1152.0" y="587.0" font-family="Arial" font-size="17" fill="#1f2937">especialidad_id : uuid  [PK; FK especialidades.id; NN]</text>
+<text x="1152.0" y="605.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<line x1="1148.0" y1="623.0" x2="1632.0" y2="623.0" stroke="#d5dce3"/>
+<text x="1152.0" y="639.0" font-family="Arial" font-size="15" fill="#334155">Composite PK (profesional_id, especialidad_id)</text>
+<rect x="1140.0" y="880.0" width="500.0" height="192.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1140.0" y="880.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1152.0" y="904.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">TRABAJOS_PROFESIONAL</text>
+<text x="1152.0" y="934.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1152.0" y="952.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [FK profesionales.id; NN]</text>
+<text x="1152.0" y="970.0" font-family="Arial" font-size="17" fill="#1f2937">titulo : varchar(150)</text>
+<text x="1152.0" y="988.0" font-family="Arial" font-size="17" fill="#1f2937">descripcion : text  NULL</text>
+<text x="1152.0" y="1006.0" font-family="Arial" font-size="17" fill="#1f2937">imagen_url : text  NULL</text>
+<text x="1152.0" y="1024.0" font-family="Arial" font-size="17" fill="#1f2937">visible : boolean</text>
+<text x="1152.0" y="1042.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1152.0" y="1060.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<rect x="1140.0" y="1245.0" width="500.0" height="306.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1140.0" y="1245.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1152.0" y="1269.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">HORARIOS_ATENCION</text>
+<text x="1152.0" y="1299.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1152.0" y="1317.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [FK profesionales.id; NN]</text>
+<text x="1152.0" y="1335.0" font-family="Arial" font-size="17" fill="#1f2937">dia_semana : smallint</text>
+<text x="1152.0" y="1353.0" font-family="Arial" font-size="17" fill="#1f2937">hora_inicio : time</text>
+<text x="1152.0" y="1371.0" font-family="Arial" font-size="17" fill="#1f2937">hora_fin : time</text>
+<text x="1152.0" y="1389.0" font-family="Arial" font-size="17" fill="#1f2937">vigente_desde : date</text>
+<text x="1152.0" y="1407.0" font-family="Arial" font-size="17" fill="#1f2937">vigente_hasta : date  NULL</text>
+<text x="1152.0" y="1425.0" font-family="Arial" font-size="17" fill="#1f2937">activo : boolean</text>
+<text x="1152.0" y="1443.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1152.0" y="1461.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<rect x="1140.0" y="1610.0" width="500.0" height="202.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1140.0" y="1610.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1152.0" y="1634.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">BLOQUEOS_AGENDA</text>
+<text x="1152.0" y="1664.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1152.0" y="1682.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [FK profesionales.id; NN]</text>
+<text x="1152.0" y="1700.0" font-family="Arial" font-size="17" fill="#1f2937">inicio : timestamptz</text>
+<text x="1152.0" y="1718.0" font-family="Arial" font-size="17" fill="#1f2937">fin : timestamptz</text>
+<text x="1152.0" y="1736.0" font-family="Arial" font-size="17" fill="#1f2937">motivo : varchar(255)  NULL</text>
+<text x="1152.0" y="1754.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1152.0" y="1772.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="1148.0" y1="1790.0" x2="1632.0" y2="1790.0" stroke="#d5dce3"/>
+<text x="1152.0" y="1806.0" font-family="Arial" font-size="15" fill="#334155">CHECK inicio &lt; fin</text>
+<rect x="1675.0" y="880.0" width="500.0" height="324.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1675.0" y="880.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1687.0" y="904.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">TURNOS</text>
+<text x="1687.0" y="934.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1687.0" y="952.0" font-family="Arial" font-size="17" fill="#1f2937">paciente_id : uuid  [FK pacientes.id; NN]</text>
+<text x="1687.0" y="970.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [FK profesionales.id; NN]</text>
+<text x="1687.0" y="988.0" font-family="Arial" font-size="17" fill="#1f2937">inicio : timestamptz</text>
+<text x="1687.0" y="1006.0" font-family="Arial" font-size="17" fill="#1f2937">fin : timestamptz</text>
+<text x="1687.0" y="1024.0" font-family="Arial" font-size="17" fill="#1f2937">estado : varchar(20)</text>
+<text x="1687.0" y="1042.0" font-family="Arial" font-size="17" fill="#1f2937">version : integer</text>
+<text x="1687.0" y="1060.0" font-family="Arial" font-size="17" fill="#1f2937">cancelado_en : timestamptz  NULL</text>
+<text x="1687.0" y="1078.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1687.0" y="1096.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="1683.0" y1="1114.0" x2="2167.0" y2="1114.0" stroke="#d5dce3"/>
+<text x="1687.0" y="1130.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (id, paciente_id, profesional_id)</text>
+<text x="1687.0" y="1146.0" font-family="Arial" font-size="15" fill="#334155">supports notes FK.</text>
+<text x="1687.0" y="1162.0" font-family="Arial" font-size="15" fill="#334155">EXCLUDE USING gist (profesional_id WITH =,</text>
+<text x="1687.0" y="1178.0" font-family="Arial" font-size="15" fill="#334155">tstzrange(inicio, fin, &#x27;[)&#x27;) WITH &amp;&amp;) WHERE (estado =</text>
+<text x="1687.0" y="1194.0" font-family="Arial" font-size="15" fill="#334155">&#x27;reservado&#x27;).</text>
+<rect x="1675.0" y="1245.0" width="500.0" height="218.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1675.0" y="1245.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1687.0" y="1269.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">FICHAS_CLINICAS</text>
+<text x="1687.0" y="1299.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1687.0" y="1317.0" font-family="Arial" font-size="17" fill="#1f2937">paciente_id : uuid  [FK pacientes.id; NN]</text>
+<text x="1687.0" y="1335.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [FK profesionales.id; NN]</text>
+<text x="1687.0" y="1353.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1687.0" y="1371.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="1683.0" y1="1389.0" x2="2167.0" y2="1389.0" stroke="#d5dce3"/>
+<text x="1687.0" y="1405.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (paciente_id, profesional_id): one</text>
+<text x="1687.0" y="1421.0" font-family="Arial" font-size="15" fill="#334155">ficha per pair.</text>
+<text x="1687.0" y="1437.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (id, paciente_id, profesional_id)</text>
+<text x="1687.0" y="1453.0" font-family="Arial" font-size="15" fill="#334155">supports notes FK.</text>
+<rect x="1675.0" y="1610.0" width="500.0" height="352.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1675.0" y="1610.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1687.0" y="1634.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">NOTAS_CLINICAS</text>
+<text x="1687.0" y="1664.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1687.0" y="1682.0" font-family="Arial" font-size="17" fill="#1f2937">ficha_id : uuid  [composite FK only; NN]</text>
+<text x="1687.0" y="1700.0" font-family="Arial" font-size="17" fill="#1f2937">turno_id : uuid  [nullable composite FK only] NULL</text>
+<text x="1687.0" y="1718.0" font-family="Arial" font-size="17" fill="#1f2937">paciente_id : uuid  [composite FK; NN]</text>
+<text x="1687.0" y="1736.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [composite FK; NN]</text>
+<text x="1687.0" y="1754.0" font-family="Arial" font-size="17" fill="#1f2937">contenido : text</text>
+<text x="1687.0" y="1772.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1687.0" y="1790.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="1683.0" y1="1808.0" x2="2167.0" y2="1808.0" stroke="#d5dce3"/>
+<text x="1687.0" y="1824.0" font-family="Arial" font-size="15" fill="#334155">FK notas_clinicas_ficha_titulares_fk: (ficha_id,</text>
+<text x="1687.0" y="1840.0" font-family="Arial" font-size="15" fill="#334155">paciente_id, profesional_id) -&gt;</text>
+<text x="1687.0" y="1856.0" font-family="Arial" font-size="15" fill="#334155">fichas_clinicas (id, paciente_id, profesional_id), NOT</text>
+<text x="1687.0" y="1872.0" font-family="Arial" font-size="15" fill="#334155">NULL.</text>
+<text x="1687.0" y="1888.0" font-family="Arial" font-size="15" fill="#334155">FK notas_clinicas_turno_titulares_fk: (turno_id,</text>
+<text x="1687.0" y="1904.0" font-family="Arial" font-size="15" fill="#334155">paciente_id, profesional_id) -&gt;</text>
+<text x="1687.0" y="1920.0" font-family="Arial" font-size="15" fill="#334155">turnos (id, paciente_id, profesional_id); turno_id NULL,</text>
+<text x="1687.0" y="1936.0" font-family="Arial" font-size="15" fill="#334155">default MATCH SIMPLE.</text>
+<text x="1687.0" y="1952.0" font-family="Arial" font-size="15" fill="#334155">No independent single-column FK on ficha_id or turno_id.</text>
+<rect x="1675.0" y="515.0" width="500.0" height="278.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="1675.0" y="515.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="1687.0" y="539.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">NOTIFICACIONES</text>
+<text x="1687.0" y="569.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="1687.0" y="587.0" font-family="Arial" font-size="17" fill="#1f2937">turno_id : uuid  [FK turnos.id; NN]</text>
+<text x="1687.0" y="605.0" font-family="Arial" font-size="17" fill="#1f2937">turno_version : integer</text>
+<text x="1687.0" y="623.0" font-family="Arial" font-size="17" fill="#1f2937">tipo : varchar(40)</text>
+<text x="1687.0" y="641.0" font-family="Arial" font-size="17" fill="#1f2937">estado : varchar(20)</text>
+<text x="1687.0" y="659.0" font-family="Arial" font-size="17" fill="#1f2937">programada_para : timestamptz</text>
+<text x="1687.0" y="677.0" font-family="Arial" font-size="17" fill="#1f2937">enviada_en : timestamptz  NULL</text>
+<text x="1687.0" y="695.0" font-family="Arial" font-size="17" fill="#1f2937">intentos : integer</text>
+<text x="1687.0" y="713.0" font-family="Arial" font-size="17" fill="#1f2937">ultimo_error : varchar(500)  NULL</text>
+<text x="1687.0" y="731.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="1687.0" y="749.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="1683.0" y1="767.0" x2="2167.0" y2="767.0" stroke="#d5dce3"/>
+<text x="1687.0" y="783.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (turno_id, turno_version, tipo).</text>
+<rect x="70.0" y="1245.0" width="500.0" height="206.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="70.0" y="1245.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="82.0" y="1269.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">TOKENS_RECUPERACION</text>
+<text x="82.0" y="1299.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="82.0" y="1317.0" font-family="Arial" font-size="17" fill="#1f2937">usuario_id : uuid  [FK usuarios.id; NN]</text>
+<text x="82.0" y="1335.0" font-family="Arial" font-size="17" fill="#1f2937">token_hash : varchar(255)  [NN; UNIQUE constraint]</text>
+<text x="82.0" y="1353.0" font-family="Arial" font-size="17" fill="#1f2937">expira_en : timestamptz</text>
+<text x="82.0" y="1371.0" font-family="Arial" font-size="17" fill="#1f2937">usado_en : timestamptz  NULL</text>
+<text x="82.0" y="1389.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="82.0" y="1407.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="78.0" y1="1425.0" x2="562.0" y2="1425.0" stroke="#d5dce3"/>
+<text x="82.0" y="1441.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (token_hash).</text>
+<rect x="70.0" y="1610.0" width="500.0" height="206.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="70.0" y="1610.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="82.0" y="1634.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">TOKENS_VERIFICACION_EMAIL</text>
+<text x="82.0" y="1664.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="82.0" y="1682.0" font-family="Arial" font-size="17" fill="#1f2937">usuario_id : uuid  [FK usuarios.id; NN]</text>
+<text x="82.0" y="1700.0" font-family="Arial" font-size="17" fill="#1f2937">token_hash : varchar(255)  [NN; UNIQUE constraint]</text>
+<text x="82.0" y="1718.0" font-family="Arial" font-size="17" fill="#1f2937">expira_en : timestamptz</text>
+<text x="82.0" y="1736.0" font-family="Arial" font-size="17" fill="#1f2937">usado_en : timestamptz  NULL</text>
+<text x="82.0" y="1754.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="82.0" y="1772.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="78.0" y1="1790.0" x2="562.0" y2="1790.0" stroke="#d5dce3"/>
+<text x="82.0" y="1806.0" font-family="Arial" font-size="15" fill="#334155">UNIQUE constraint (token_hash).</text>
+<rect x="605.0" y="1610.0" width="500.0" height="286.0" fill="#fff" stroke="#64748b" stroke-width="1.7"/>
+<rect x="605.0" y="1610.0" width="500.0" height="36" fill="#dbeafe" stroke="#64748b" stroke-width="1.3"/>
+<text x="617.0" y="1634.0" font-family="Arial" font-size="19" font-weight="bold" fill="#172554">EVENTOS_VISITA</text>
+<text x="617.0" y="1664.0" font-family="Arial" font-size="17" fill="#1f2937">id : uuid  [PK]</text>
+<text x="617.0" y="1682.0" font-family="Arial" font-size="17" fill="#1f2937">usuario_id : uuid  [FK usuarios.id; NULL] NULL</text>
+<text x="617.0" y="1700.0" font-family="Arial" font-size="17" fill="#1f2937">profesional_id : uuid  [FK profesionales.id; NULL] NULL</text>
+<text x="617.0" y="1718.0" font-family="Arial" font-size="17" fill="#1f2937">tipo : varchar(30)</text>
+<text x="617.0" y="1736.0" font-family="Arial" font-size="17" fill="#1f2937">ocurrido_en : timestamptz</text>
+<text x="617.0" y="1754.0" font-family="Arial" font-size="17" fill="#1f2937">creado_en : timestamptz</text>
+<text x="617.0" y="1772.0" font-family="Arial" font-size="17" fill="#1f2937">actualizado_en : timestamptz</text>
+<line x1="613.0" y1="1790.0" x2="1097.0" y2="1790.0" stroke="#d5dce3"/>
+<text x="617.0" y="1806.0" font-family="Arial" font-size="15" fill="#334155">CHECK eventos_visita_tipo_check: tipo IN</text>
+<text x="617.0" y="1822.0" font-family="Arial" font-size="15" fill="#334155">(&#x27;visita_inicio&#x27;, &#x27;visita_perfil&#x27;).</text>
+<text x="617.0" y="1838.0" font-family="Arial" font-size="15" fill="#334155">CHECK eventos_visita_perfil_check: (tipo =</text>
+<text x="617.0" y="1854.0" font-family="Arial" font-size="15" fill="#334155">&#x27;visita_inicio&#x27; AND profesional_id IS NULL) OR</text>
+<text x="617.0" y="1870.0" font-family="Arial" font-size="15" fill="#334155">(tipo = &#x27;visita_perfil&#x27; AND profesional_id IS NOT NULL).</text>
+<text x="617.0" y="1886.0" font-family="Arial" font-size="15" fill="#334155">usuario_id is not part of this CHECK.</text>
+<line x1="1148" y1="1479" x2="1632" y2="1479" stroke="#d5dce3"/><g font-family="Arial" font-size="14" fill="#334155"><text x="1152" y="1495">CHECK horarios_atencion_dia_check: dia_semana BETWEEN 1 AND 7.</text><text x="1152" y="1511">CHECK horarios_atencion_horas_check: hora_inicio &lt; hora_fin.</text><text x="1152" y="1527">CHECK horarios_atencion_vigencia_check:</text><text x="1152" y="1543">vigente_hasta &gt;= vigente_desde; NULL vigente_hasta permitido.</text></g></g></svg>

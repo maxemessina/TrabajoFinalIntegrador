@@ -1,5 +1,5 @@
 
-import { api, isRecord } from './client'
+import { api, isRecord } from './client.ts'
 import type { Catalogo, Listado } from './profesionales'
 
 export type TipoCatalogo = 'zonas' | 'especialidades'

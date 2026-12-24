@@ -1,5 +1,5 @@
 
-import { api, isRecord } from './client'
+import { api, isRecord } from './client.ts'
 
 export type Trabajo = {
   id: string
@@ -123,6 +123,7 @@ export function obtenerProfesionales(
     }
   }
 
+
   const query = params.toString()
 
   return api.request(
@@ -133,6 +134,17 @@ export function obtenerProfesionales(
   )
 }
 
+export function obtenerMiProfesional(
+  token: string,
+  signal?: AbortSignal
+) {
+  return api.request(
+    '/profesionales/me',
+    (value): value is { data: Profesional } =>
+      isRecord(value) && esProfesional(value.data),
+    { token, signal }
+  )
+}
 export function obtenerProfesional(id: string, signal?: AbortSignal) {
   return api.request(
     `/profesionales/${encodeURIComponent(id)}`,

@@ -1,6 +1,6 @@
 
 import moment from 'moment-timezone';
-import { Op, Transaction } from 'sequelize';
+import { Op, Transaction, where as sequelizeWhere, cast, col } from 'sequelize';
 import type { Order } from 'sequelize';
 import { HttpError } from '../http-error.ts';
 import type { AuthIdentity } from '../middleware/auth.ts';
@@ -414,7 +414,7 @@ export function createTurnoService(models: ApplicationModels) {
           cancelado_en: null,
         }, { transaction });
 
-        await notifications.schedulePatient(turno, transaction);
+        await notifications.scheduleAppointment(turno, transaction);
         return serialize(turno);
       });
     },
@@ -445,7 +445,7 @@ export function createTurnoService(models: ApplicationModels) {
         [Op.or]: conditions,
       };
 
-      if (query.desde || query.hasta) {
+            if (query.desde || query.hasta) {
         where.inicio = {
           ...(query.desde ? { [Op.gte]: new Date(query.desde) } : {}),
           ...(query.hasta ? { [Op.lt]: new Date(query.hasta) } : {}),
@@ -454,6 +454,20 @@ export function createTurnoService(models: ApplicationModels) {
 
       if (query.estado) where.estado = query.estado;
 
+      if (query.q) {
+        where[Op.and] = [
+          {
+            [Op.or]: [
+              sequelizeWhere(cast(col('id'), 'text'), {
+                [Op.iLike]: `%${query.q}%`,
+              }),
+              sequelizeWhere(cast(col('paciente_id'), 'text'), {
+                [Op.iLike]: `%${query.q}%`,
+              }),
+            ],
+          },
+        ];
+      }
       // Los filtros por ID nunca amplían el acceso: se combinan
       // con la condición de pertenencia al paciente/profesional.
       if (query.paciente_id) {
@@ -531,7 +545,7 @@ export function createTurnoService(models: ApplicationModels) {
         await turno.save({ transaction });
         await turno.reload({ transaction });
         await notifications.cancelPending(turno.id, transaction);
-        await notifications.schedulePatient(turno, transaction);
+        await notifications.scheduleAppointment(turno, transaction);
 
         return serialize(turno);
       });

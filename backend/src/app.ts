@@ -1,7 +1,7 @@
 
 import express from 'express';
 import cors from 'cors';
-import healthRoutes from './routes/health.routes.ts';
+import { createHealthRouter } from './routes/health.routes.ts';
 import { notFound, errorHandler } from './middleware/errors.ts';
 import type { AppConfig } from './config.ts';
 import { createAuthRouter, createUnavailableAuthRouter } from './routes/auth.routes.ts';
@@ -10,6 +10,7 @@ import { createPacientesRouter, createUnavailablePacientesRouter } from './route
 import { createAuthService } from './services/auth.service.ts';
 import { createMockEmailService } from './services/email.service.ts';
 import { defineModels } from './models/index.ts';
+import type { ApplicationModels } from './services/auth.service.ts';
 
 import { createBloqueoRouter, createUnavailableBloqueoRouter } from './routes/bloqueo.routes.ts';
 import { createHorarioRouter, createUnavailableHorarioRouter } from './routes/horario.routes.ts';
@@ -54,6 +55,7 @@ export function createApp(
   config: Pick<AppConfig, 'corsOrigin'>,
   auth?: AuthRouteDependencies,
   mode: 'database' | 'mock' = 'database',
+  models?: ApplicationModels,
 ) {
   if (mode === 'mock' && auth) throw new Error('El perfil mock no admite conexión a base de datos');
   const app = express();
@@ -63,15 +65,17 @@ export function createApp(
     origin: (origin, callback) => callback(null, !origin || origin === config.corsOrigin),
   }));
   app.use(express.json({ limit: '100kb' }));
-  app.use('/api/v1', healthRoutes);
+  app.use('/api/v1', createHealthRouter(mode));
 
   if (auth) {
-    const models = defineModels(auth.database);
+    models ??= defineModels(auth.database);
     const authService = createAuthService(
       auth.database,
       auth.jwtSecret,
       auth.emailService ?? createMockEmailService(),
       models,
+      { ...(auth.verificationSender ? { sender: auth.verificationSender } : {}),
+        required: auth.requireEmailVerification ?? false },
     );
 
     app.use('/api/v1', createAuthRouter(auth, authService));

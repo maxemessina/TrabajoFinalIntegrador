@@ -7,6 +7,8 @@ import { runMigrations } from '../../src/database/migrator.ts';
 import { defineModels } from '../../src/models/index.ts';
 import { createNotificacionColaService } from '../../src/services/notificacion-cola.service.ts';
 import { createNotificacionWorker } from '../../src/services/notificacion-worker.service.ts';
+import { startNotificationRunner } from '../../src/services/notificacion-runner.service.ts';
+import { createResendEmailService } from '../../src/services/email.service.ts';
 import type { AppointmentEmail } from '../../src/services/email.service.ts';
 
 if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL debe apuntar a una base exclusiva para pruebas');
@@ -18,7 +20,7 @@ const database = new Sequelize(url, {
   dialectOptions: { options: `-c search_path=${schema},public` },
 });
 const models = defineModels(database);
-const { Usuario, Zona, Paciente, Profesional, Turno, Notificacion } = models;
+const { Usuario, Rol, UsuarioRol, Zona, Paciente, Profesional, Turno, Notificacion } = models;
 const queue = createNotificacionColaService(models);
 let schemaCreated = false;
 
@@ -48,10 +50,16 @@ async function fixture() {
   const user = await Usuario.create({
     nombre: 'Test', apellido: 'Ficticio', email: `${suffix}@example.invalid`, password_hash: 'hash-ficticio',
   });
+  const professionalUser = await Usuario.create({
+    nombre: 'Profesional', apellido: 'Ficticio', email: `profesional-${suffix}@example.invalid`, password_hash: 'hash-ficticio',
+  });
+  const role = await Rol.findOne({ where: { codigo: 'profesional' } });
+  assert.ok(role);
+  await UsuarioRol.create({ usuario_id: professionalUser.id, rol_id: role.id });
   const zone = await Zona.create({ nombre: suffix, provincia: 'Buenos Aires' });
   const patient = await Paciente.create({ usuario_id: user.id });
   const professional = await Profesional.create({
-    usuario_id: user.id, zona_id: zone.id, matricula: suffix, direccion_atencion: 'Ficticia', duracion_consulta_min: 30,
+    usuario_id: professionalUser.id, zona_id: zone.id, matricula: suffix, direccion_atencion: 'Ficticia', duracion_consulta_min: 30,
   });
   const start = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   const turno = await Turno.create({
@@ -62,7 +70,7 @@ async function fixture() {
     turno_id: turno.id, turno_version: 1, tipo: 'confirmacion_paciente',
     estado: 'pendiente', programada_para: new Date(Date.now() - 60_000),
   });
-  return { turno, notification, user };
+  return { turno, notification, user, professionalUser, role };
 }
 
 test('el consumidor entrega al adaptador datos mínimos y registra la confirmación', async () => {
@@ -83,6 +91,33 @@ test('el consumidor entrega al adaptador datos mínimos y registra la confirmaci
   assert.equal(await worker.processNext(), 'empty');
 });
 
+test('el ciclo automático entrega una confirmación usando el adaptador y registra el resultado', async () => {
+  const { notification, user } = await fixture();
+  let request: RequestInit | undefined;
+  let notify: (() => void) | undefined;
+  const received = new Promise<void>((resolve) => { notify = resolve; });
+  const sender = createResendEmailService({
+    apiKey: 'clave-ficticia', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async (_url, init) => {
+    request = init;
+    notify?.();
+    return Response.json({ id: 'mensaje-ficticio' });
+  });
+  const stop = startNotificationRunner(createNotificacionWorker(models, sender));
+  const timeout = setTimeout(() => notify?.(), 10_000);
+  try {
+    await received;
+  } finally {
+    clearTimeout(timeout);
+    await stop();
+  }
+  assert.ok(request);
+  assert.equal(new Headers(request.headers).get('Idempotency-Key'), `turno/${notification.id}`);
+  const body = JSON.parse(String(request.body)) as { to: string[] };
+  assert.deepEqual(body.to, [user.email]);
+  assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'enviada');
+});
+
 test('el consumidor entrega también los recordatorios pendientes', async () => {
   const { notification } = await fixture();
   await notification.update({ tipo: 'recordatorio_paciente' });
@@ -92,6 +127,66 @@ test('el consumidor entrega también los recordatorios pendientes', async () => 
   });
   assert.equal(await worker.processNext(), 'sent');
   assert.equal(messages[0]?.tipo, 'recordatorio_paciente');
+});
+
+test('el aviso profesional se entrega al profesional, no al paciente', async () => {
+  const { turno, notification, user, professionalUser } = await fixture();
+  await notification.update({ tipo: 'resumen_profesional' });
+  const messages: AppointmentEmail[] = [];
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async (message) => { messages.push(message); },
+  });
+  assert.equal(await worker.processNext(), 'sent');
+  assert.deepEqual(messages, [{
+    recipient: professionalUser.email, tipo: 'resumen_profesional',
+    inicio: turno.inicio, idempotencyKey: notification.id,
+  }]);
+  assert.notEqual(messages[0]?.recipient, user.email);
+  assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'enviada');
+});
+
+test('no se envía el aviso profesional si la cuenta está inactiva o perdió el rol', async () => {
+  for (const reason of ['inactive', 'role'] as const) {
+    const { notification, professionalUser, role } = await fixture();
+    await notification.update({ tipo: 'resumen_profesional' });
+    if (reason === 'inactive') await professionalUser.update({ estado: 'inactivo' });
+    else await UsuarioRol.destroy({ where: { usuario_id: professionalUser.id, rol_id: role.id } });
+    let sends = 0;
+    const worker = createNotificacionWorker(models, {
+      sendAppointment: async () => { sends++; },
+    });
+    assert.equal(await worker.processNext(), 'cancelled');
+    assert.equal(sends, 0);
+    assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'cancelada');
+  }
+});
+
+test('se descarta el aviso profesional de un turno reprogramado después de reclamarlo', async () => {
+  const { turno, notification } = await fixture();
+  await notification.update({ tipo: 'resumen_profesional' });
+  const result = await queue.claimNext();
+  assert.equal(result.status, 'claimed');
+  if (result.status !== 'claimed') throw new Error('Se esperaba una reclamación');
+  await turno.update({ version: 2 });
+  let sends = 0;
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async () => { sends++; },
+  });
+  assert.equal(await worker.deliverClaim(result.claim), 'cancelled');
+  assert.equal(sends, 0);
+});
+
+test('el fallo del aviso profesional se reintenta sin afectar el turno ni guardar datos privados', async () => {
+  const { turno, notification } = await fixture();
+  await notification.update({ tipo: 'resumen_profesional' });
+  const worker = createNotificacionWorker(models, {
+    sendAppointment: async () => { throw new Error('dato privado del proveedor'); },
+  });
+  assert.equal(await worker.processNext(), 'failed');
+  const saved = await Notificacion.findByPk(notification.id);
+  assert.equal(saved?.estado, 'pendiente');
+  assert.equal(saved?.ultimo_error, 'No se pudo enviar la notificación');
+  assert.equal((await Turno.findByPk(turno.id))?.estado, 'reservado');
 });
 
 test('un fallo del adaptador queda sanitizado y no modifica la reserva', async () => {
@@ -228,7 +323,7 @@ test('una reclamación vencida se recupera y el trabajador anterior no puede con
   assert.equal(await queue.markSent(second.claim), true);
 });
 
-test('se cancelan trabajos de una versión obsoleta y no se reclaman trabajos futuros o clínicos', async () => {
+test('se cancelan trabajos de una versión obsoleta y no se reclaman trabajos futuros', async () => {
   const { turno, notification } = await fixture();
   await turno.update({ version: 2 });
   assert.equal((await queue.claimNext()).status, 'cancelled');
@@ -239,7 +334,7 @@ test('se cancelan trabajos de una versión obsoleta y no se reclaman trabajos fu
   });
   await Notificacion.create({
     turno_id: turno.id, turno_version: 2, tipo: 'resumen_profesional',
-    estado: 'pendiente', programada_para: new Date(Date.now() - 60_000),
+    estado: 'pendiente', programada_para: new Date(Date.now() + 60_000),
   });
   assert.equal((await queue.claimNext()).status, 'empty');
 });

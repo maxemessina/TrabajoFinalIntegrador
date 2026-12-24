@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base_url}}/admin/metricas/ocupacion?desde={{desde_iso}}&hasta={{hasta_iso}}"
+method: GET
+queryParams:
+  desde: "{{desde_iso}}"
+  hasta: "{{hasta_iso}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.expect(pm.response.json().data.segundos_disponibles).to.be.a('number');
+      pm.expect(pm.response.json().data.metodologia).to.eql('agenda_actual');
+    language: text/javascript
+order: 2000

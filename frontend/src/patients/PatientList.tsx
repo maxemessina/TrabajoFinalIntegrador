@@ -28,8 +28,20 @@ export function PatientList() {
   const [exportMessage, setExportMessage] = useState('')
   const exportRequest = useRef<AbortController | null>(null)
   const token = session?.token
+  const searchPending = search.trim() !== query.q
 
   useEffect(() => () => exportRequest.current?.abort(), [token])
+
+  useEffect(() => {
+    if (!searchPending || exporting) return
+    const timer = window.setTimeout(() => {
+      setExportError('')
+      setExportMessage('')
+      setState({ status: 'loading' })
+      setQuery((current) => ({ ...current, q: search.trim(), page: 1 }))
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [search, searchPending, exporting])
 
   useEffect(() => {
     if (!token) return
@@ -60,7 +72,7 @@ export function PatientList() {
   }
 
   function changePage(page: number) {
-    if (exportRequest.current) return
+    if (exportRequest.current || searchPending) return
     setExportError('')
     setExportMessage('')
     setState({ status: 'loading' })
@@ -68,7 +80,7 @@ export function PatientList() {
   }
 
   async function exportPatients(format: 'pdf' | 'xlsx') {
-    if (!token || state.status !== 'ready' || exportRequest.current) return
+    if (!token || state.status !== 'ready' || exportRequest.current || searchPending) return
     const controller = new AbortController()
     exportRequest.current = controller
     setExporting(true)
@@ -116,7 +128,8 @@ export function PatientList() {
       {session?.user.roles.includes('administrador') && <Link className="button" to="/pacientes/nuevo">Dar de alta paciente</Link>}
       <form className="form" onSubmit={applyFilters}>
         <label htmlFor="patient-search">Buscar por nombre o apellido</label>
-        <input id="patient-search" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input id="patient-search" maxLength={100} value={search} disabled={exporting} onChange={(event) => setSearch(event.target.value)} />
+        {searchPending && <p role="status">Actualizando búsqueda…</p>}
         <label htmlFor="patient-active">Estado</label>
         <select id="patient-active" value={active} onChange={(event) => {
           const value = event.target.value
@@ -145,18 +158,18 @@ export function PatientList() {
       {state.status === 'error' && (
         <div>
           <p className="error" role="alert">{state.message}</p>
-          <button className="button" onClick={() => { setState({ status: 'loading' }); setAttempt((value) => value + 1) }}>Reintentar</button>
+          <button className="button" disabled={searchPending} onClick={() => { setState({ status: 'loading' }); setAttempt((value) => value + 1) }}>Reintentar</button>
         </div>
       )}
       {state.status === 'ready' && (
         <div>
           <p role="status">Total de pacientes: {state.result.meta.total}</p>
           <p>La exportación incluye todos los resultados con los filtros aplicados, no solo esta página.</p>
-          <button type="button" className="button" disabled={exporting || state.result.meta.total === 0} onClick={() => void exportPatients('xlsx')}>
+          <button type="button" className="button" disabled={exporting || searchPending || state.result.meta.total === 0} onClick={() => void exportPatients('xlsx')}>
             {exporting ? 'Generando archivo…' : 'Exportar XLSX'}
           </button>
           {' '}
-          <button type="button" className="button button-secondary" disabled={exporting || state.result.meta.total === 0}
+          <button type="button" className="button button-secondary" disabled={exporting || searchPending || state.result.meta.total === 0}
             onClick={() => void exportPatients('pdf')}>
             {exporting ? 'Preparando…' : 'Imprimir / Guardar PDF'}
           </button>
@@ -175,9 +188,9 @@ export function PatientList() {
             </ul>
           )}
           <div className="pagination" aria-label="Paginación de pacientes">
-            <button type="button" disabled={exporting || query.page <= 1} onClick={() => changePage(query.page - 1)}>Anterior</button>
+            <button type="button" disabled={exporting || searchPending || query.page <= 1} onClick={() => changePage(query.page - 1)}>Anterior</button>
             <span>{state.result.meta.totalPages ? `Página ${state.result.meta.page} de ${state.result.meta.totalPages}` : 'Sin páginas de resultados'}</span>
-            <button type="button" disabled={exporting || query.page >= state.result.meta.totalPages} onClick={() => changePage(query.page + 1)}>Siguiente</button>
+            <button type="button" disabled={exporting || searchPending || query.page >= state.result.meta.totalPages} onClick={() => changePage(query.page + 1)}>Siguiente</button>
           </div>
         </div>
       )}

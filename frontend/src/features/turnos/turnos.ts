@@ -19,6 +19,7 @@ export type TurnoFilters = {
   desde?: string
   hasta?: string
   estado?: TurnoEstado
+  q?: string
   paciente_id?: string
   profesional_id?: string
   page?: number
@@ -108,6 +109,7 @@ export function createTurnosApi(client: ApiClient) {
       if (filters.desde) params.set('desde', filters.desde)
       if (filters.hasta) params.set('hasta', filters.hasta)
       if (filters.estado) params.set('estado', filters.estado)
+      if (filters.q?.trim()) params.set('q', filters.q.trim())
       if (filters.paciente_id) params.set('paciente_id', filters.paciente_id)
       if (filters.profesional_id) params.set('profesional_id', filters.profesional_id)
       params.set('page', String(filters.page ?? 1))

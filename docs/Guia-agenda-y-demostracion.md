@@ -1,0 +1,272 @@
+
+# PGSI-41 — Guía de agenda y demostración
+
+## 1. Objetivo
+
+Este documento describe el flujo funcional de agenda y turnos del sistema, los permisos asociados a cada rol y las consideraciones necesarias para realizar una demostración reproducible.
+
+La guía complementa el [DER](DER.md), el [contrato API v1](contrato-api.md) y la [evidencia del prototipo de agenda](evidencia-prototipo-agenda.md).
+
+El objetivo es mostrar el recorrido de un paciente y un profesional desde la configuración de horarios hasta la reserva y gestión de un turno, utilizando exclusivamente datos ficticios.
+
+## 2. Alcance y perfiles de ejecución
+
+El sistema contempla dos perfiles de ejecución que deben distinguirse durante las pruebas y la demostración:
+
+- **Prototipo (mock):** utiliza respuestas y datos ficticios en memoria. Las modificaciones no se conservan al reiniciar la API.
+- **Aplicación persistente (database):** utiliza PostgreSQL, migraciones y operaciones transaccionales. Los cambios se conservan en la base de datos.
+
+La evidencia existente de navegación y demostración de agenda corresponde al perfil mock. No debe interpretarse como una prueba de persistencia PostgreSQL, concurrencia real ni despliegue público.
+
+Las comprobaciones de PostgreSQL y del despliegue deben identificarse por separado de esa evidencia histórica.
+
+### Preparación reproducible con datos de integración
+
+Para repetir el guion con persistencia, usar una base PostgreSQL **local, aislada y vacía**, con datos exclusivamente ficticios. El backend integra cuatro cuentas, dos profesionales visibles, horarios de lunes a viernes de 09:00 a 12:00, una zona y especialidad ficticias, y una ficha con turno atendido y nota ficticios por profesional. Los horarios empiezan el `2025-01-01` y no tienen fecha final; los turnos atendidos presembrados son históricos y sirven para mostrar la ficha, no para demostrar una reserva próxima.
+
+1. En `.env.compartida.local`, no versionado, de la raíz, configurar `NODE_ENV=development`, `API_MODE=database`, `DATABASE_URL` apuntando a la base aislada, `JWT_SECRET` aleatorio propio de ese entorno, `INTEGRATION_DEMO_PASSWORD` de entre 10 y 128 caracteres, `PORT=3417` y `CORS_ORIGIN=http://127.0.0.1:5175`. No sobrescribir un archivo existente sin revisarlo; no copiar secretos a este documento, a `frontend/.env` ni a una captura. La contraseña elegida se comparte entre las cuatro cuentas demo solo por un canal seguro.
+2. Desde `backend/`, revisar la URL y preparar esa base con `npm run db:check`, `npm run db:migrate` y `npm run db:seed:integracion`; luego iniciar la API con `npm run dev`. La carga escribe datos reales en PostgreSQL y el seed exige `NODE_ENV=development` o `test`; no usar una base compartida con datos reales ni producción.
+3. En `frontend/.env.integracion.local`, definir `VITE_API_BASE_URL=http://127.0.0.1:3417/api/v1` y `VITE_API_MODE=database`. Desde `frontend/`, ejecutar `npm run dev -- --mode integracion --host 127.0.0.1 --port 5175 --strictPort`. El origen debe coincidir con `CORS_ORIGIN`.
+4. Iniciar sesión con una de estas cuentas ficticias; su contraseña inicial es el valor usado en `INTEGRATION_DEMO_PASSWORD` al ejecutar el seed, salvo que se haya cambiado después. No se imprime ni se documenta aquí:
+
+| Uso en la demo | Cuenta |
+|---|---|
+| Paciente para consultar y reservar | `integracion.paciente@ejemplo.invalid` |
+| Administración e identidad | `integracion.admin@ejemplo.invalid` |
+| Profesional que presenta el directorio | `integracion.profesional2@ejemplo.invalid` |
+| Profesional que presenta agenda e historia clínica | `integracion.profesional1@ejemplo.invalid` |
+
+El seed registra `integracion_v1` y es de una sola carga: repetirlo no restaura los registros alterados ni elimina cambios. Para repetir desde un estado limpio, recrear explícitamente la base aislada, aplicar las migraciones y volver a cargar el seed. La disponibilidad futura se calcula al momento de la demo a partir del horario; no se debe depender de una fecha de cita fija.
+
+Para el recorrido de **mock**, seguir por separado la configuración de `API_MODE=mock` del [README del backend](../backend/README.md): dejar `DATABASE_URL` vacía, usar las cuentas `@ejemplo.invalid` descritas allí y señalar que altas y cambios existen solo en memoria. No ejecutar el seed PostgreSQL para esta modalidad. La evidencia de navegador ya escrita en [evidencia del prototipo](evidencia-prototipo-agenda.md) corresponde a una ejecución previa del mock; esta guía no afirma que se haya repetido en esta revisión.
+
+## 3. Roles y permisos
+
+| Funcionalidad | Paciente | Profesional | Administrador |
+|---|---|---|---|
+| Consultar disponibilidad pública | Sí | Sí | Sí |
+| Consultar sus propios turnos | Sí | Sí | No por defecto |
+| Reservar un turno | Sí | No | No |
+| Reprogramar un turno propio | Sí | Sí, si es titular | No |
+| Cancelar un turno propio | Sí | Sí, si es titular | No |
+| Configurar horarios propios | No | Sí | No |
+| Crear y administrar bloqueos propios | No | Sí | No |
+| Consultar fichas clínicas propias como profesional responsable | No | Sí | No |
+| Crear notas clínicas | No | Sí | No |
+
+La autorización se realiza en el backend. Ocultar una opción en el frontend no reemplaza la validación de permisos de la API.
+
+El administrador no obtiene acceso automático a turnos individuales ni a información clínica por tener el rol administrativo.
+
+## 4. Configuración de horarios de atención
+
+El profesional autenticado administra sus propios horarios.
+
+Cada horario representa una franja semanal recurrente y contiene:
+
+- Día de la semana (`dia_semana`), donde 1 representa lunes y 7 domingo.
+- Hora de inicio (`hora_inicio`).
+- Hora de finalización (`hora_fin`).
+- Fecha desde la que está vigente (`vigente_desde`).
+- Fecha hasta la que está vigente (`vigente_hasta`), opcional.
+- Estado de actividad (`activo`).
+
+Las horas corresponden a la zona horaria configurada para el profesional.
+
+Las franjas no cruzan la medianoche. Si se necesita cubrir dos días, deben definirse como horarios separados.
+
+No se permiten horarios activos solapados para el mismo día y períodos de vigencia superpuestos.
+
+La modificación o desactivación de un horario no debe dejar turnos reservados fuera de la disponibilidad. En ese caso, el servicio debe rechazar la operación con un conflicto (`409`).
+
+## 5. Consulta de disponibilidad
+
+La disponibilidad se calcula a partir de:
+
+1. Los horarios activos y vigentes del profesional.
+2. La duración configurada para cada consulta.
+3. La zona horaria del profesional.
+4. Los bloqueos de agenda existentes.
+5. Los turnos que se encuentran reservados.
+
+Las franjas ofrecidas deben tener la duración completa de la consulta y encontrarse en el futuro.
+
+La consulta de disponibilidad no reserva una franja. La API debe volver a validar la disponibilidad al momento de crear el turno para evitar reservas duplicadas o sobre horarios que hayan cambiado.
+
+Los instantes se almacenan y transmiten con referencia horaria explícita. Las respuestas normalizan los instantes a UTC.
+
+## 6. Bloqueos de agenda
+
+El profesional puede crear bloqueos para impedir reservas durante determinados períodos.
+
+Cada bloqueo contiene:
+
+- Fecha y hora de inicio (`inicio`).
+- Fecha y hora de finalización (`fin`).
+- Motivo opcional (`motivo`), de carácter privado.
+
+Los intervalos utilizan el formato semiabierto `[inicio, fin)`: incluyen el inicio y excluyen el final.
+
+El motivo del bloqueo no debe mostrarse al paciente.
+
+No se permite crear o modificar un bloqueo que se superponga con turnos reservados. La operación debe responder con `409 CONFLICT`.
+
+Las operaciones de horarios, bloqueos y turnos se coordinan mediante transacciones y bloqueos de la fila del profesional para evitar conflictos entre escrituras concurrentes.
+
+## 7. Reserva de turnos
+
+El paciente autenticado puede reservar una franja disponible para un profesional visible y elegible.
+
+La solicitud de reserva informa:
+
+- Identificador del profesional (`profesional_id`).
+- Instante de inicio (`inicio`).
+
+El paciente se obtiene de la identidad autenticada. No debe permitirse que el cliente indique libremente el `paciente_id` de la reserva.
+
+Al crear un turno, el backend verifica:
+
+- Que el usuario esté activo y tenga el rol de paciente.
+- Que el profesional esté visible y habilitado.
+- Que exista un horario vigente.
+- Que la franja respete la duración configurada.
+- Que no exista un bloqueo que se superponga.
+- Que no exista otro turno reservado en el mismo intervalo.
+- Que el inicio sea futuro.
+
+Si la operación es válida, se crea el turno con estado `reservado` y versión inicial `1`.
+
+Si la franja dejó de estar disponible, la API debe responder con un conflicto (`409`) sin generar una reserva duplicada.
+
+## 8. Reprogramación y cancelación
+
+### Reprogramación
+
+El paciente o profesional titular puede reprogramar un turno reservado.
+
+La solicitud debe incluir el nuevo inicio y la versión actual del turno.
+
+El backend vuelve a validar la disponibilidad y aumenta la versión del turno al confirmar el cambio.
+
+Si la versión enviada está desactualizada, se devuelve `409 CONFLICT`.
+
+### Cancelación
+
+El paciente o profesional titular puede cancelar un turno.
+
+La cancelación modifica su estado a `cancelado`, registra `cancelado_en` e incrementa la versión.
+
+La cancelación no elimina físicamente el registro: se conserva el historial.
+
+### Estados posibles
+
+| Estado | Descripción |
+|---|---|
+| `reservado` | Turno confirmado y pendiente de atención. |
+| `cancelado` | Turno cancelado por un titular autorizado. |
+| `atendido` | Atención realizada; solo el profesional puede establecerlo. |
+| `ausente` | El paciente no asistió; solo el profesional puede establecerlo. |
+
+Las transiciones permitidas parten de `reservado`. Un turno finalizado no puede volver a reservarse mediante una modificación de estado.
+
+## 9. Atención e información clínica
+
+La gestión clínica está restringida al profesional responsable de la relación de atención.
+
+Una ficha clínica corresponde a una pareja paciente-profesional. No se considera una historia clínica compartida entre todos los profesionales del sistema.
+
+Para crear una ficha debe existir una relación de atención válida, según las reglas del servicio.
+
+Las notas clínicas:
+
+- Pertenecen a una ficha.
+- Pueden asociarse opcionalmente a un turno atendido de la misma pareja.
+- Contienen información privada.
+- Solo pueden consultarse por el profesional titular autorizado.
+
+En esta versión del contrato no se ofrecen operaciones de edición o eliminación de notas clínicas.
+
+### Limitaciones y cuidados
+
+- La demostración debe utilizar exclusivamente información ficticia.
+- No utilizar nombres, documentos, teléfonos ni antecedentes médicos reales.
+- No mostrar notas clínicas en listados públicos.
+- No incluir información clínica en logs, métricas ni correos.
+- El administrador no tiene acceso clínico automático.
+- La auditoría de modificaciones clínicas y las políticas de retención deben revisarse antes de habilitar un uso productivo.
+
+## 10. Respuestas y conflictos esperados
+
+| Situación | Resultado esperado |
+|---|---|
+| Usuario sin autenticación intenta operar sobre recursos protegidos | `401 UNAUTHENTICATED` |
+| Usuario autenticado sin permiso suficiente | `403 FORBIDDEN` |
+| Recurso inexistente o ajeno | `404 NOT_FOUND` |
+| Franja ocupada o bloqueo incompatible | `409 CONFLICT` |
+| Versión de turno desactualizada | `409 CONFLICT` |
+| API o servicio temporalmente no disponible | `503 SERVICE_UNAVAILABLE` |
+
+Los mensajes de error no deben exponer información privada de otros pacientes o profesionales.
+
+## 11. Guion de demostración del equipo
+
+La demostración debe realizarse con cuentas y datos ficticios preparados previamente.
+
+### Parte 1 — Máximo: identidad y pacientes
+
+1. Iniciar sesión con `integracion.admin@ejemplo.invalid` y explicar los roles y la administración de perfiles sin mostrar credenciales.
+2. Indicar que el acceso a datos se decide en el backend; no atribuir al administrador permisos automáticos sobre turnos ajenos o datos clínicos.
+3. Para la parte paciente, cambiar a `integracion.paciente@ejemplo.invalid` y mostrar solo su perfil y sus turnos.
+
+### Parte 2 — Priscila: profesionales y directorio
+
+1. Mostrar el directorio público con los profesionales demo visibles.
+2. Abrir `profesional2` y señalar zona, especialidad y trabajo ficticios.
+3. Explicar que la visibilidad y la elegibilidad dependen también del estado del usuario y de los catálogos activos.
+
+### Parte 3 — Valentina: agenda y turnos
+
+1. Iniciar sesión con `integracion.profesional1@ejemplo.invalid`; mostrar sus horarios y una franja futura calculada por la aplicación.
+2. Si se demuestra un bloqueo, elegir una franja futura sin turnos, crear un bloqueo ficticio, comprobar que deja de ofrecerse y eliminar ese bloqueo antes de continuar. No revelar el motivo al paciente.
+3. Iniciar sesión con `integracion.paciente@ejemplo.invalid`, consultar disponibilidad y reservar una franja futura libre de `profesional1`.
+4. Abrir el turno recién creado: mostrar estado `reservado` y versión `1`; reprogramarlo a otra franja libre y comprobar la versión `2`; cancelarlo y mostrar estado `cancelado` y versión `3`.
+5. Volver a `profesional1` y mostrar la ficha y la nota ficticias presembradas. El turno atendido histórico de la ficha no es el turno recién reservado; no confundirlos.
+
+La reserva, reprogramación, cancelación y cambios de bloqueo modifican la base aislada. Para repetir exactamente el guion, recrear esa base y cargar nuevamente el seed; volver a ejecutar el seed sobre la misma base no reinicia la agenda. No presentar esta demostración local como evidencia de pruebas de concurrencia, seguridad o despliegue.
+
+## 12. Preparación previa de la demostración
+
+Antes de exponer, comprobar:
+
+- [ ] API y frontend disponibles.
+- [ ] Perfil de ejecución identificado: mock o database.
+- [ ] Cuentas ficticias preparadas.
+- [ ] Profesional visible y elegible.
+- [ ] Horarios de atención vigentes.
+- [ ] Al menos una franja disponible.
+- [ ] Datos ficticios de paciente y profesional.
+- [ ] Turnos de prueba identificados.
+- [ ] Bloqueo de agenda preparado o disponible para crear.
+- [ ] Acceso clínico limitado al profesional titular.
+- [ ] No existen datos personales o clínicos reales en pantalla.
+
+En el perfil mock, aclarar que los cambios son temporales y se conservan solo mientras la instancia permanece activa.
+
+En el perfil persistente, verificar que la base utilizada sea aislada y contenga exclusivamente datos ficticios. La disponibilidad no reserva una franja hasta que la API confirma la operación; la creación de un turno tampoco garantiza la entrega de una notificación. La auditoría clínica, retención y condiciones de uso sanitario requieren definiciones adicionales antes de producción.
+
+## 13. Glosario
+
+| Término | Definición |
+|---|---|
+| Agenda | Organización de los horarios de atención de un profesional. |
+| Horario de atención | Regla recurrente que establece los días y las franjas en que un profesional atiende. |
+| Disponibilidad | Conjunto de franjas que pueden reservarse según la agenda vigente. |
+| Bloqueo | Período durante el cual un profesional no admite nuevas reservas. |
+| Turno | Reserva que relaciona a un paciente con un profesional en una fecha y horario determinados. |
+| Reprogramación | Modificación de la fecha u horario de un turno existente. |
+| Cancelación | Cambio del estado de un turno a cancelado, conservando su historial. |
+| Ficha clínica | Registro asociado a un paciente y a un profesional responsable. |
+| Nota clínica | Registro de información relacionada con una atención. |
+| Zona horaria | Referencia geográfica utilizada para interpretar los horarios locales de atención. |
+| Persistencia | Conservación de los datos en una base de datos, incluso después de reiniciar la aplicación. |
+| Transacción | Conjunto de operaciones que se ejecutan como una unidad para mantener la consistencia de los datos. |

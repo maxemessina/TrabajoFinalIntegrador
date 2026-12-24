@@ -2,30 +2,26 @@
 
 Trabajo Final Integrador — Grupo 28: Máximo Messina, Priscila Arrimada y Valentina Guerrieri.
 
-Portal para buscar profesionales por zona y especialidad, gestionar turnos y acompañar la atención de pacientes.
+Portal para buscar profesionales por zona y especialidad, gestionar turnos y acompañar la atención de pacientes. La aplicación persistente conecta un frontend React con una API y PostgreSQL.
 
 ## Estructura
 
-- `backend/`: base de la API con Node.js, TypeScript y Express; ver [instrucciones de instalación y ejecución](backend/README.md).
-- `frontend/`: base de la aplicación React y TypeScript; ver [instrucciones de instalación y ejecución](frontend/README.md).
-- `docs/`: documentación compartida y [contrato API v1 propuesto](docs/contrato-api.md).
-- `postman/`: solicitudes y colección exportada para probar la API mock del prototipo.
-- [DER.md](docs/DER.md): propuesta de modelo de datos para PostgreSQL.
+- `backend/`: API con Node.js, TypeScript y Express; ver su [guía](backend/README.md).
+- `frontend/`: aplicación React y TypeScript; ver su [guía](frontend/README.md).
+- `docs/`: [modelo de datos](docs/DER.md), diagrama editable [draw.io](docs/DER-final.drawio) y exportaciones [PDF](docs/DER-final.pdf) y [SVG](docs/DER-final.svg), [contrato API v1](docs/contrato-api.md) y [guía de demostración](docs/Guia-agenda-y-demostracion.md).
+- `postman/`: [colección y guía para la API persistente](postman/PGSI-40-README.md), y colecciones para el perfil mock.
 
-El backend incluye autenticación, pacientes, directorio, agenda, turnos, fichas, administración y parte de las notificaciones con PostgreSQL y Sequelize. El frontend es navegable y utiliza la API mock para identidad y los módulos del prototipo, incluido el restablecimiento de contraseña por el buzón ficticio. El backend persistente corresponde al desarrollo de la aplicación final: sus operaciones pueden escribir en PostgreSQL.
+El sistema incluye autenticación con roles, pacientes, directorio, agenda, turnos, fichas, administración, métricas y notificaciones. El backend persistente escribe en PostgreSQL. Existe además un perfil mock aislado con datos ficticios en memoria.
 
-## Alcance por entrega
+## Alcance y seguridad
 
-- **Prototipo (30/11):** frontend navegable y API con datos ficticios y respuestas mock, sin movimientos en la base. El perfil aislado de [PGSI-29](https://messinamaximo.atlassian.net/browse/PGSI-29) simula identidad, usuarios, pacientes, catálogos, profesionales, agenda, turnos, fichas y métricas. Activarlo como indica el [README del backend](backend/README.md). Dejar `DATABASE_URL` vacía sin activar ese perfil solo ofrece health, no es un modo mock. El frontend debe consumir el mismo contrato de respuestas que se utilizará para la aplicación final.
-- **Entrega final (antes del 08/02/2027 para aprobación directa):** frontend conectado al backend con lectura y escritura en PostgreSQL, JWT y roles. Además quedan pendientes, entre otros, reCAPTCHA en login y registro, correo de registro y recuperación, búsquedas con debounce, exportación PDF y XLSX/CSV por entidad, pruebas de componentes/E2E, gráfico estadístico y despliegue desde `main`.
+La autenticación persistente usa JWT y roles; reCAPTCHA, verificación de correo y notificaciones pueden habilitarse mediante configuración. Las búsquedas, exportaciones y métricas disponibles se describen en las guías de cada componente. Las capturas del prototipo identificadas como mock documentan recorridos históricos y no prueban el despliegue persistente.
 
-El trabajo de persistencia y lógica real ya realizado se conserva para la entrega final; no sustituye al perfil mock del prototipo. Hay que preservar la rama del prototipo antes de continuar con la versión productiva.
-
-El repositorio es público: utilizar únicamente datos ficticios y no versionar datos de pacientes ni credenciales.
+El repositorio es público: utilizar datos ficticios y no versionar datos de pacientes ni credenciales. El sistema no sustituye una revisión legal y de seguridad para uso sanitario real; se requieren políticas de auditoría clínica, retención y privacidad.
 
 ## Preparación local
 
-1. Instalar Git y Node.js con npm. PostgreSQL solo es necesario para el backend persistente, no para el prototipo mock.
+1. Instalar Git y Node.js `^22.18.0 || >=24` con npm. Para el perfil persistente se necesita una base PostgreSQL propia o autorizada.
 2. Clonar el repositorio y entrar en él:
 
    ```sh
@@ -33,13 +29,17 @@ El repositorio es público: utilizar únicamente datos ficticios y no versionar 
    cd TrabajoFinalIntegrador
    ```
 
-3. Copiar `sample.env` a `.env` y ajustar la configuración local si es necesario. En PowerShell:
+3. Crear el archivo local del backend sin sobrescribir una configuración existente. En PowerShell, desde la raíz:
 
    ```powershell
-   Copy-Item sample.env .env
+   if (-not (Test-Path .env.compartida.local)) {
+       Copy-Item sample.env .env.compartida.local
+   } else {
+       Write-Output 'El archivo ya existe; revisalo antes de cambiarlo.'
+   }
    ```
 
-   No subir `.env` ni credenciales al repositorio. Seguir las instrucciones del [backend](backend/README.md) y del [frontend](frontend/README.md) para instalarlos, iniciarlos y ejecutar sus comprobaciones. Para probar los flujos con datos ficticios es necesario iniciar ambos servicios con la configuración mock.
+4. El ejemplo usa el perfil mock. Para PostgreSQL, configurar `API_MODE=database`, `DATABASE_URL` y `JWT_SECRET` propios, aplicar las migraciones y configurar `frontend/.env` con `VITE_API_MODE=database`. Seguir el [inicio persistente](backend/README.md#inicio-local-de-integración-persistente) y la [guía del frontend](frontend/README.md). No subir archivos de entorno ni credenciales.
 
 ## Uso del prototipo
 
@@ -49,11 +49,26 @@ Las cuentas demo del mock son `paciente@ejemplo.invalid`, `profesional@ejemplo.i
 - **Administración:** con la cuenta administradora, el menú Gestionar permite administrar zonas, especialidades, profesionales, trabajos y usuarios. En Dashboard se seleccionan fechas y, opcionalmente, un profesional para consultar ocupación, ausentismo y tráfico, e imprimir o exportar los resultados. El tráfico del mock son eventos ficticios, no visitas reales ni canales de origen.
 - **Turnos y atención:** el paciente reserva desde el directorio y consulta, reprograma o cancela sus turnos en Mis turnos. El profesional gestiona horarios y bloqueos en Disponibilidad, atiende sus reservas en Mi agenda y consulta fichas y notas en Historial clínico. Las notas vinculadas a un turno requieren que esté atendido y corresponda al paciente y profesional de la ficha.
 
-Los cambios del mock se guardan solo en memoria y se pierden al reiniciar. La agenda y disponibilidad del frontend todavía utilizan el profesional demo fijo; no representan una integración general para múltiples profesionales. Para reglas, permisos, ejemplos y limitaciones, consultar el [README del frontend](frontend/README.md), el [README del backend](backend/README.md) y el [contrato API](docs/contrato-api.md).
+Los cambios del mock se guardan solo en memoria y se pierden al reiniciar. Para reglas, permisos, ejemplos y limitaciones, consultar el [README del frontend](frontend/README.md), el [README del backend](backend/README.md) y el [contrato API](docs/contrato-api.md).
 
-## Backend persistente para la entrega final
+## Aplicación persistente
 
-El backend con PostgreSQL está en desarrollo y **no es el perfil de evaluación del prototipo**. Su configuración local, migraciones y pruebas se describen en el [README del backend](backend/README.md#conexión-a-postgresql-en-desarrollo-para-entrega-final). Requiere `API_MODE=database`, una base PostgreSQL y un `JWT_SECRET` propios; nunca usar credenciales reales en el repositorio ni apuntar las pruebas a una base de producción. La integración completa con el frontend y el despliegue final se verificarán en PGSI-22.
+El [inicio local de integración](backend/README.md#inicio-local-de-integración-persistente) explica la configuración, migraciones y datos ficticios. Las pruebas automatizadas deben usar una base exclusiva, nunca la base compartida o de despliegue. Los datos se conservan al reiniciar mientras la base persista.
+
+Para conectar instancias locales a una base del equipo, consultar la [guía de base compartida](docs/integracion-base-compartida.md).
+
+## Despliegue de la aplicación persistente
+
+El frontend estático y la API son servicios separados. Sus URLs y credenciales de evaluación se proporcionan por los canales acordados; no se incluyen secretos en Git. La rama y el commit efectivos de cada servicio deben comprobarse en el proveedor y coincidir con la versión liberada.
+
+- **API:** raíz `backend`, Node.js `^22.18.0 || >=24`, build `npm ci --include=dev && npm run build` y arranque `npm run db:migrate && npm start`. Configurar `NODE_ENV=production`, `API_MODE=database`, `DATABASE_URL`, `JWT_SECRET` y `CORS_ORIGIN`; el proveedor asigna `PORT`. La URL PostgreSQL debe usar conexión cifrada y verificación de certificado conforme al proveedor. `/api/v1/health` comprueba el proceso, no la base.
+- **Frontend:** raíz `frontend`, build `npm ci --include=dev && npm run build`, publicar `dist`. Configurar `VITE_API_BASE_URL` con la URL HTTPS de la API y `/api/v1`, y `VITE_API_MODE=database` antes del build. Las rutas de navegación deben servir `index.html`.
+- `CORS_ORIGIN` debe coincidir con el origen HTTPS exacto del frontend, sin ruta ni barra final. Las variables `VITE_` son públicas y se incorporan al build.
+- Para registro y recuperación con correo real, configurar de forma coordinada reCAPTCHA y Resend según las guías de [backend](backend/README.md#recaptcha-pgsi-31) y [frontend](frontend/README.md#recaptcha-de-registro-e-inicio-de-sesión). El envío de notificaciones automáticas requiere configuración adicional y autorización previa.
+
+Antes de habilitar envíos automáticos, revisar la cola y sus destinatarios y asegurar que el proceso consumidor permanezca activo; una instancia que se duerme puede demorar recordatorios. Verificar conectividad, migraciones, acceso por rol, persistencia tras reinicio y entrega de correo en el entorno utilizado. Proteger los respaldos y comprobar su restauración en una base aislada antes de depender de ellos.
+
+Para revertir una publicación, identificar primero el commit estable y verificar su compatibilidad con el esquema y los datos actuales. Las migraciones no ofrecen reversión automática: no restaurar ni reemplazar la base sin evaluar la pérdida de escrituras posteriores, disponer de un respaldo comprobado y coordinar una ventana de mantenimiento. Si la verificación de correo está activa, considerar las cuentas pendientes antes de volver a un frontend anterior.
 
 ## Colección Postman del prototipo
 
@@ -63,7 +78,7 @@ La colección modifica datos simulados y al final oculta el profesional demo. No
 
 ## Preparación del despliegue del prototipo
 
-El frontend y la API mock del prototipo se despliegan como servicios separados en Render; las URLs públicas se informan en la plantilla de entrega. Verificar que la versión publicada coincida con la rama entregada y que la navegación y la conexión entre servicios funcionen. El despliegue de la aplicación persistente corresponde a la entrega final.
+El frontend y la API mock pueden desplegarse como servicios separados. Esta sección describe únicamente el perfil histórico en memoria; para PostgreSQL usar la sección de aplicación persistente.
 
 ### Alcance y precauciones
 
@@ -103,10 +118,10 @@ El origen exacto del sitio publicado debe coincidir con `CORS_ORIGIN` de la API,
 
 ## Ramas y contribuciones
 
-- `main` corresponde a producción; `dev`, a integración de desarrollo. Ambas están protegidas y requieren una aprobación de PR.
+- `main` es la rama prevista para la versión liberada; `dev`, para integración. Verificar la revisión efectiva del despliegue en el proveedor.
 - La integración de `dev` en `main` se realiza mediante PR para una liberación.
 - El trabajo se organiza en el [tablero de Jira](https://messinamaximo.atlassian.net/jira/software/projects/PGSI/boards/2/backlog).
 
 ## Integración continua
 
-GitHub Actions comprueba la estructura inicial, que los archivos `.env` estén ignorados y no versionados, y los errores de espacios del último commit en pushes y PR hacia `dev` o `main`. Ejecuta lint, compilación y pruebas del frontend, incluidas pruebas de integración con el mock; también ejecuta lint, compilación, verificación de tipos y pruebas del backend, además de migraciones y pruebas contra PostgreSQL temporal.
+GitHub Actions comprueba la estructura inicial, que los archivos `.env` estén ignorados y no versionados, y los errores de espacios del último commit en pushes y PR hacia `dev` o `main`. Ejecuta lint, compilación y pruebas del frontend, incluidas pruebas de integración con el mock y de sus clientes de identidad y pacientes contra PostgreSQL temporal; también ejecuta lint, compilación, verificación de tipos y pruebas del backend, además de migraciones y pruebas de base.

@@ -2,13 +2,13 @@
 
 ## 1. Alcance y estado
 
-Propuesta para PGSI-2, a revisar por Máximo, Priscila y Valentina en el PR a `dev`. Es el acuerdo para implementar frontend, mocks y API; **no indica que los endpoints ya existan**. El [DER](DER.md) es la referencia de persistencia y sus restricciones. Si una revisión cambia una decisión compartida, actualizar ambos documentos y los consumidores afectados.
+Contrato de la API v1 utilizado por el frontend y el backend. El [DER](DER.md) es la referencia de persistencia y sus restricciones. Si una revisión cambia el contrato, actualizar también las pruebas y los consumidores afectados.
 
-La implementación PostgreSQL ya incluye autenticación, modelos y operaciones de negocio; consultar el [README del backend](../backend/README.md) para su estado. El perfil de evaluación PGSI-29 está implementado parcialmente: usa datos ficticios y simula cambios en memoria, sin escribir en PostgreSQL. Ambos perfiles deben respetar los mismos métodos, permisos, estados y formas de respuesta.
+La implementación PostgreSQL incluye autenticación, modelos y operaciones de negocio; consultar el [README del backend](../backend/README.md) para configuración y limitaciones. El perfil mock usa datos ficticios y simula cambios en memoria sin escribir en PostgreSQL; dispone de algunas extensiones específicas que se señalan en este documento.
 
 ### Responsabilidades
 
-| Responsable | Alcance previsto |
+| Responsable | Área |
 |---|---|
 | Máximo | Identidad, pacientes, infraestructura compartida, persistencia y notificaciones. |
 | Priscila | Profesionales, zonas, especialidades, administración y métricas. |
@@ -91,7 +91,7 @@ Para no dejar turnos sin un titular habilitado, desactivar un usuario o retirar 
 
 ## 4. Entidades del DER y representación
 
-Las 17 entidades están definidas en el [diccionario del DER](DER.md#4-diccionario-de-datos). La siguiente tabla fija sus claves, relaciones y exposición para la API; las validaciones y restricciones de integridad del DER siguen aplicando.
+Las 18 entidades están definidas en el [diccionario del DER](DER.md#4-diccionario-de-datos). La siguiente tabla fija sus claves, relaciones y exposición para la API; las validaciones y restricciones de integridad del DER siguen aplicando.
 
 | Entidad | PK; FK principales | Exposición |
 |---|---|---|
@@ -110,6 +110,7 @@ Las 17 entidades están definidas en el [diccionario del DER](DER.md#4-diccionar
 | `fichas_clinicas` | UUID `id`; FK a paciente y profesional; par único | Solo el profesional dueño. |
 | `notas_clinicas` | UUID `id`; `ficha_id` → ficha, `turno_id?` → turno | Solo el profesional dueño de la ficha. |
 | `tokens_recuperacion` | UUID `id`; `usuario_id` → usuario | Interna; no se lista ni devuelve su hash. |
+| `tokens_verificacion_email` | UUID `id`; `usuario_id` → usuario | Interna; el hash no se lista ni devuelve. |
 | `notificaciones` | UUID `id`; `turno_id` → turno | Interna; no se ofrece un CRUD público. |
 | `eventos_visita` | UUID `id`; `usuario_id?` → usuario, `profesional_id?` → profesional | Interna; solo agregados administrativos, sujeto a privacidad. |
 
@@ -144,12 +145,20 @@ Los campos públicos derivados `nombre` y `apellido` provienen de `usuarios`; se
 | `POST /auth/login` | Público | `email`, `password`. `200`: `data.access_token`, `token_type` (`Bearer`), `expires_in` en segundos y `usuario`. Credenciales inválidas: `401`. |
 | `POST /auth/recuperacion` | Público | `email`. `202` con el mismo mensaje exista o no la cuenta; no devuelve token. |
 | `POST /auth/restablecimiento` | Público | `token`, `password`. `200` con `data.message` de confirmación; token inválido, usado o expirado: `400 VALIDATION_ERROR`. |
+| `POST /auth/verificar-correo` | Público | `token` de registro. `200` con `data.message`; código inválido, usado o expirado: `400 VALIDATION_ERROR`. |
+| `POST /auth/reenviar-verificacion` | Público | `email` y `captcha_token`. `202` genérico sin confirmar si existe la cuenta ni la entrega; CAPTCHA inválido: `400`; servicio no disponible: `503`. |
 | `GET /me` | Autenticado | `200` con el usuario propio. |
 | `PATCH /me` | Autenticado | Modifica `nombre`, `apellido`, `telefono`; `200` con usuario propio. No cambia email, roles, estado ni contraseña. |
 
 Se normaliza el email quitando espacios de extremos y usando minúsculas; máximo 254 caracteres y único sin distinguir mayúsculas. Nombre y apellido: cadenas no vacías, máximo 100; teléfono nullable de hasta 30 caracteres. Contraseña: cadena de 10 a 128 caracteres, sin recorte ni normalización silenciosa. La fecha de nacimiento no puede ser futura. Un email ya registrado en el alta devuelve `409 CONFLICT`; la recuperación siempre responde igual para evitar enumeración. El JWT de acceso dura 3600 segundos; `expires_in` indica su duración en segundos.
 
 El token de recuperación es aleatorio, de un solo uso, expira a los 30 minutos y se guarda únicamente como hash; su consumo y cambio de contraseña son atómicos. Si la cuenta existe y está activa, se solicita el correo por un servicio real o mock. No incluir el token en logs ni en la respuesta estándar de recuperación. Para el prototipo, solo `API_MODE=mock` ofrece la extensión no contractual `GET /api/v1/mock/buzon/recuperacion?email=...`, que entrega instrucciones ficticias únicamente a cuentas `@ejemplo.invalid`; no está montada en el perfil PostgreSQL. El JWT de acceso expira en 3600 segundos. El cierre de sesión de v1 consiste en eliminar el token del cliente; **no revoca** un JWT ya emitido.
+
+El proveedor persistente de recuperación puede configurarse con Resend; el correo contiene el código y un enlace sin token. Ante un fallo de entrega del proveedor se registra un error sanitizado y se mantiene la respuesta genérica `202`, que no confirma entrega. Los códigos previos se invalidan también si el envío falla. Por defecto el correo persistente es simulado y no entrega mensajes; ver [configuración](../backend/README.md#correo-de-recuperación-pgsi-31).
+
+Cuando se habilita reCAPTCHA en el backend persistente, registro y login requieren además `captcha_token`. Un token ausente, inválido o expirado devuelve `400 VALIDATION_ERROR`; si el proveedor no está disponible, `503 SERVICE_UNAVAILABLE`. Cada intento necesita un token nuevo. El perfil mock no aplica esta verificación. Para configurar el widget y el backend conjuntamente, consultar el [README del frontend](../frontend/README.md#recaptcha-de-registro-e-inicio-de-sesión).
+
+Si `EMAIL_VERIFICATION_REQUIRED=true`, el registro persistente devuelve además `data.verificacion.correo_aceptado` (booleano): indica si el proveedor aceptó la solicitud, no si entregó el mensaje. La cuenta no puede iniciar sesión ni recuperar contraseña hasta verificar su correo. Si el envío falla, queda pendiente y se puede solicitar un código nuevo. Los códigos de verificación son distintos de los de recuperación, vencen a los 30 minutos, se guardan como hash y son de un solo uso. Reenviar invalida los anteriores incluso ante fallo del proveedor. La opción exige Resend y reCAPTCHA y está desactivada por defecto; no modifica el registro mock. Las cuentas preexistentes se consideran verificadas por compatibilidad, sin demostrar la titularidad de su correo.
 
 Ejemplo de registro (`POST /api/v1/auth/registro`):
 
@@ -196,7 +205,7 @@ Solicitud de recuperación:
 Respuesta `202` para una cuenta existente o inexistente:
 
 ```json
-{"data":{"message":"Si la cuenta existe y está activa, recibirá instrucciones de recuperación."}}
+{"data":{"message":"Si la cuenta existe y está activa, intentaremos enviar instrucciones de recuperación."}}
 ```
 
 Ejemplo de login (`POST /api/v1/auth/login`), usando únicamente credenciales ficticias:
@@ -509,7 +518,9 @@ Ejemplo `GET /api/v1/admin/metricas/ausentismo?desde=2026-11-01T00:00:00Z&hasta=
 
 La captura real de visitas no se activa hasta definir consentimiento, retención y privacidad; mientras esté deshabilitada, tráfico devuelve `503 SERVICE_UNAVAILABLE`, no un cero que parezca real. El prototipo puede devolver datos ficticios. El canal de origen no forma parte de este contrato.
 
-Las notificaciones son internas, sin endpoint público en v1. Al reservar o reprogramar se programa confirmación y un recordatorio 24 horas antes; la clave (`turno_id`, `turno_version`, `tipo`) evita trabajos duplicados. Al cancelar o reprogramar se invalidan trabajos pendientes de versiones anteriores y se revisa el estado/versión antes del envío. Reclamación atómica, reintentos controlados y errores sanitizados son obligatorios; la clave no garantiza entrega exactamente una vez. Provisionalmente, cuando faltan 24 horas o menos se omite el recordatorio, sujeto a acuerdo del equipo; el horario del aviso al profesional sigue pendiente. No enviar contenido clínico por correo hasta acordar consentimiento y canal seguro.
+Las notificaciones son internas, sin endpoint público en v1. Al reservar o reprogramar se programa una confirmación al paciente; si faltan más de 24 horas, también se programa un recordatorio 24 horas antes. El aviso al profesional se programa 24 horas antes o inmediatamente si falta menos tiempo. Solo se generan avisos profesionales para reservas nuevas o reprogramadas, no retroactivamente. El correo profesional no contiene identidad del paciente ni datos clínicos: enlaza a agenda e historial protegidos.
+
+La clave (`turno_id`, `turno_version`, `tipo`) evita trabajos duplicados. Al cancelar o reprogramar se invalidan trabajos pendientes de versiones anteriores y se revisa el estado y la versión antes del envío. La cola usa reclamación atómica, reintentos controlados y errores sanitizados; la clave no garantiza entrega exactamente una vez. El consumidor está desactivado por defecto y necesita PostgreSQL, Resend y un proceso activo; consultar su [configuración y límites](../backend/README.md#notificaciones).
 
 ## 12. Health y evolución del contrato
 
@@ -519,4 +530,4 @@ Las notificaciones son internas, sin endpoint público en v1. Al reservar o repr
 {"data":{"status":"ok"}}
 ```
 
-Solo verifica que el proceso responde, no la base de datos. No cambiar las formas descritas sin actualizar el contrato, las pruebas y los consumidores en el PR. La aprobación del equipo en el PR a `dev` es la revisión de PGSI-2; hasta entonces las decisiones son propuestas, no aprobaciones ya obtenidas.
+Solo verifica que el proceso responde, no la base de datos. Los cambios de respuesta requieren actualizar el contrato, las pruebas y los consumidores.
