@@ -1,6 +1,6 @@
 # Frontend
 
-Base del portal con React, TypeScript, Vite y React Router. Incluye layout adaptable, navegación pública, cliente HTTP y flujos iniciales de sesión y consulta del perfil.
+Aplicación React con TypeScript, Vite y React Router. Incluye navegación pública, identidad, administración, pacientes, agenda, turnos e historial, conectados a la API configurada.
 
 ## Desarrollo local
 
@@ -9,7 +9,11 @@ Se requiere Node.js `^22.18.0 || >=24` y npm:
 ```powershell
 cd frontend
 npm ci
-Copy-Item sample.env .env
+if (-not (Test-Path .env)) {
+    Copy-Item sample.env .env
+} else {
+    Write-Output 'El archivo ya existe; revisalo antes de cambiarlo.'
+}
 npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
 ```
 
@@ -24,7 +28,16 @@ npm run test:component
 
 Para publicar con `BrowserRouter`, el servidor debe servir `index.html` para rutas de la aplicación que no correspondan a archivos estáticos. `npm run preview` permite revisar localmente el build.
 
-Para conectar la API persistente local, configurar el backend y `frontend/.env` como se indica en el [inicio de integración](../backend/README.md#inicio-local-de-integración-persistente). El modo `database` desactiva el buzón ficticio del mock. La agenda y disponibilidad todavía usan un profesional demo fijo, por lo que la integración general de múltiples profesionales sigue pendiente.
+Para conectar la API persistente local, configurar el backend y `frontend/.env` como se indica en el [inicio de integración](../backend/README.md#inicio-local-de-integración-persistente). El modo `database` desactiva el buzón ficticio del mock. Agenda y disponibilidad consultan el perfil profesional de la sesión autenticada.
+
+| Variable | Uso |
+| --- | --- |
+| `VITE_API_BASE_URL` | URL de la API con `/api/v1`. |
+| `VITE_API_MODE` | `database` para PostgreSQL o `mock` para el perfil en memoria. |
+| `VITE_RECAPTCHA_ENABLED` | `true` para habilitar el widget; `false` o ausente lo desactiva. |
+| `VITE_RECAPTCHA_SITE_KEY` | Clave pública de reCAPTCHA, necesaria cuando el widget está habilitado. |
+
+Las variables `VITE_` se incorporan al build y son públicas; nunca incluir secretos.
 
 ### reCAPTCHA de registro e inicio de sesión
 
@@ -36,15 +49,15 @@ VITE_RECAPTCHA_ENABLED=true
 VITE_RECAPTCHA_SITE_KEY=CLAVE_PUBLICA
 ```
 
-Configurar también `RECAPTCHA_ENABLED=true`, la clave privada correspondiente y el hostname exacto en el backend, como indica su [README](../backend/README.md#recaptcha-en-desarrollo-pgsi-31). Activar o desactivar ambos lados de forma coordinada; con el backend activo, un frontend sin CAPTCHA no podrá iniciar sesión ni registrar cuentas. Reiniciar Vite después de cambiar variables; en un despliegue estático deben estar disponibles durante el build. La clave pública es visible en el navegador; nunca poner la clave privada en variables `VITE_` ni subirla a Git.
+Configurar también `RECAPTCHA_ENABLED=true`, la clave privada correspondiente y el hostname exacto en el backend, como indica su [README](../backend/README.md#recaptcha-pgsi-31). Activar o desactivar ambos lados de forma coordinada; con el backend activo, un frontend sin CAPTCHA no podrá iniciar sesión ni registrar cuentas. Reiniciar Vite después de cambiar variables; en un despliegue estático deben estar disponibles durante el build. La clave pública es visible en el navegador; nunca poner la clave privada en variables `VITE_` ni subirla a Git.
 
 El botón se habilita al completar el desafío y se solicita uno nuevo después de cada intento. Una configuración inválida o un fallo de carga bloquea el envío; ante un fallo de carga, comprobar la conexión y recargar la página. El perfil mock no usa CAPTCHA y debe conservarlo desactivado. Las pruebas automatizadas simulan Google; las claves y el servicio real requieren configuración por entorno.
 
-Con la [verificación de registro](../backend/README.md#verificación-de-registro-pgsi-31) habilitada en el backend, el usuario debe ingresar el código recibido en `/verificar-correo` antes de iniciar sesión. Puede solicitar otro código con CAPTCHA; la respuesta no confirma la entrega. Si el proveedor falla durante el registro, la cuenta queda pendiente y se ofrece el reenvío. Con la opción desactivada se conserva el registro anterior. El envío real de registro todavía requiere comprobación.
+Con la [verificación de registro](../backend/README.md#verificación-de-registro-pgsi-31) habilitada en el backend, el usuario debe ingresar el código recibido en `/verificar-correo` antes de iniciar sesión. Puede solicitar otro código con CAPTCHA; la respuesta no confirma la entrega. Si el proveedor falla durante el registro, la cuenta queda pendiente y se ofrece el reenvío. Con la opción desactivada se conserva el registro anterior. La entrega real depende de la configuración de cada entorno.
 
 En el perfil persistente, la recuperación puede enviar un código por correo con el proveedor configurado en el [backend](../backend/README.md#correo-de-recuperación-pgsi-31). El enlace abre la pantalla de restablecimiento y el usuario copia allí el código; este no se incluye en la URL. La respuesta genérica de recuperación no garantiza entrega; esta debe comprobarse en cada entorno.
 
-Para configurar las variables de compilación y el servicio estático del prototipo, consultar la [preparación del despliegue](../README.md#preparación-del-despliegue-del-prototipo).
+Para configurar las variables de compilación y el servicio estático, consultar el [despliegue de la aplicación persistente](../README.md#despliegue-de-la-aplicación-persistente).
 
 ## Módulos disponibles y modo prototipo
 
@@ -60,7 +73,7 @@ Mis turnos muestra únicamente las reservas personales del perfil de paciente, i
 
 Para reservar, el paciente elige un profesional publicado y consulta sus horarios; los accesos del directorio y del perfil lo seleccionan automáticamente. Si no inició sesión, el acceso conserva la selección al iniciar sesión. Reprogramar consulta la disponibilidad del profesional del turno. El mock inicial incluye un solo profesional publicado; otros deben crearse y tener horarios para ofrecer turnos.
 
-En disponibilidad se pueden seleccionar varios días y una fecha final de vigencia inclusiva; cada día se guarda por separado y se informa cualquier resultado parcial. Los horarios inactivos se pueden reactivar si no se superponen con otro horario activo. Los bloqueos son intervalos continuos, no franjas repetidas, y sus horas se interpretan en Buenos Aires. En la agenda se muestra el tramo bloqueado correspondiente a cada día. En historial se listan las fichas y se permite crear una para un paciente con un turno atendido, o asociar una nota a un turno atendido por fecha. Con una cuenta de roles profesional y paciente sin fichas previas, el historial no puede identificar su perfil profesional y no ofrece la creación. La agenda y disponibilidad siguen usando el profesional demo fijo; no representan una integración general para múltiples profesionales.
+En disponibilidad se pueden seleccionar varios días y una fecha final de vigencia inclusiva; cada día se guarda por separado y se informa cualquier resultado parcial. Los horarios inactivos se pueden reactivar si no se superponen con otro horario activo. Los bloqueos son intervalos continuos, no franjas repetidas, y sus horas se interpretan en Buenos Aires. En la agenda se muestra el tramo bloqueado correspondiente a cada día. En historial se listan las fichas y se permite crear una para un paciente con un turno atendido, o asociar una nota a un turno atendido por fecha. Con una cuenta de roles profesional y paciente sin fichas previas, el historial no puede identificar su perfil profesional y no ofrece la creación.
 
 Agenda, disponibilidad e historial usan la API configurada. Con el perfil mock recomendado para el prototipo sus cambios quedan solo en memoria y no escriben en PostgreSQL. La autorización se valida también en la API: ocultar rutas o botones no sustituye los permisos del servidor.
 
@@ -79,7 +92,7 @@ Para repetir los flujos, iniciar frontend y backend con el perfil mock como se i
 
 El directorio consulta `GET /profesionales` y `GET /profesionales/{id}`; las operaciones administrativas usan `/admin/profesionales`, sus `/trabajos`, `/admin/zonas`, `/admin/especialidades` y `/usuarios`. Las rutas de administración requieren el rol administrador. Los filtros, respuestas, ejemplos ficticios, permisos y reglas de publicación se detallan en el [contrato API](../docs/contrato-api.md#7-directorio-catálogos-y-trabajos); las métricas se describen en su [sección del contrato](../docs/contrato-api.md#11-métricas-y-notificaciones).
 
-Se incorporaron [capturas y exportaciones del directorio y administración](../docs/evidencias-directorio-administracion/). Entre ellas se encuentran el [directorio](../docs/evidencias-directorio-administracion/01-listado-profesionales.png), el [dashboard](../docs/evidencias-directorio-administracion/dashboard.png) y una [respuesta de acceso denegado](../docs/evidencias-directorio-administracion/postman-permisos403.png). Son evidencia de los recorridos realizados y pueden mostrar una versión anterior de la interfaz. La documentación y estas evidencias describen el prototipo; la integración y los permisos reales con PostgreSQL deben verificarse para la entrega final.
+Se incorporaron [capturas y exportaciones del directorio y administración](../docs/evidencias-directorio-administracion/). Entre ellas se encuentran el [directorio](../docs/evidencias-directorio-administracion/01-listado-profesionales.png), el [dashboard](../docs/evidencias-directorio-administracion/dashboard.png) y una [respuesta de acceso denegado](../docs/evidencias-directorio-administracion/postman-permisos403.png). Son evidencia histórica de recorridos del prototipo y pueden mostrar una interfaz anterior; no prueban el despliegue persistente.
 
 ## Agenda, turnos e historial (prototipo)
 
@@ -95,7 +108,8 @@ Para repetir los recorridos, iniciar frontend y backend en modo mock como se exp
 - Los horarios usan la zona del profesional (el demo usa `America/Argentina/Buenos_Aires`); sus fechas de vigencia son inclusivas. Los intervalos son `[inicio, fin)`: se permiten franjas contiguas, pero no horarios activos superpuestos. Los bloqueos son continuos y descuentan disponibilidad. Un cambio de horario o bloqueo que afecte una reserva devuelve conflicto; no cancela el turno.
 - La disponibilidad no reserva por sí sola. Un turno comienza `reservado` y solo puede pasar a `cancelado`, `atendido` o `ausente`. Reprogramar y cambiar estado incrementa `version`; una versión desactualizada o una franja en conflicto produce `409`. Las validaciones inválidas pueden responder `400`; sin sesión se devuelve `401`, un rol no autorizado puede recibir `403` y un recurso ajeno o inexistente, `404`.
 - Cada paciente gestiona sus reservas personales y cada profesional su agenda. Un administrador sin rol profesional no obtiene acceso clínico automático. Solo el profesional dueño accede a sus fichas; una nota vinculada requiere un turno atendido de la misma pareja paciente-profesional. La corrección clínica requiere auditoría previa antes de habilitar edición en producción.
-- La agenda y disponibilidad del frontend todavía utilizan el profesional demo fijo. El historial de una cuenta profesional y paciente sin fichas previas puede no identificar su perfil profesional. Estas limitaciones no representan soporte completo para múltiples profesionales.
+- Agenda y disponibilidad identifican al profesional autenticado. El historial de una cuenta profesional y paciente sin fichas previas puede no identificar su perfil profesional.
+- Las pantallas de agenda y disponibilidad utilizan `America/Argentina/Buenos_Aires` para sus cálculos y presentación, aunque la API admite zonas horarias IANA por profesional.
 
 Los endpoints, cuerpos de ejemplo, filtros y reglas se detallan en el contrato de [horarios y bloqueos](../docs/contrato-api.md#8-horarios-disponibilidad-y-bloqueos), [turnos](../docs/contrato-api.md#9-turnos) y [fichas](../docs/contrato-api.md#10-fichas-y-notas-clínicas). Para probarlos en Postman, importar la [colección mock](../postman/Portal-Salud-Prototipo.postman_collection.json) y ejecutar las carpetas en orden contra una instancia local recién iniciada, siguiendo el [README principal](../README.md#colección-postman-del-prototipo). La colección modifica datos mock y no debe ejecutarse contra Render compartido ni PostgreSQL.
 
@@ -117,7 +131,7 @@ node --test tests/agenda-time.test.ts tests/integration/mock-turnos.test.ts
 node --test tests/integration/mock-agenda.test.ts tests/integration/mock-turnos.test.ts tests/integration/mock-fichas.test.ts
 ```
 
-La regresión con PostgreSQL, la serialización bajo concurrencia real, la seguridad clínica, la auditoría y la integración completa quedan para la entrega final.
+Esta evidencia mock no demuestra por sí sola el comportamiento de PostgreSQL, la seguridad clínica ni una auditoría para uso sanitario.
 
 ## Evidencia de pacientes e identidad (prototipo)
 
@@ -151,4 +165,4 @@ node --test tests/integration/mock-pacientes.test.ts tests/integration/mock-aisl
 
 Desde `frontend/`, ejecutar `npm run lint`, `npm run build`, `npm test` y `npm run test:mock`. Las pruebas de identidad y pacientes cubren, entre otros, registro e inicio de sesión, validación, normalización de correo, 401/403, 404 por ID inexistente o fuera del alcance, CRUD, roles y exportación. Desde `backend/`, `node --test tests/integration/mock-aislamiento.test.ts tests/integration/mock-fichas.test.ts` verifica el aislamiento de la instancia mock y los permisos simulados de fichas y notas.
 
-Esta evidencia corresponde al prototipo; no demuestra seguridad real, transacciones ni comportamiento con PostgreSQL. La regresión contra el backend persistente, el vencimiento y uso único de tokens reales y la integración de los módulos con ese backend quedan para la entrega final.
+Esta evidencia corresponde al prototipo; no demuestra por sí sola seguridad real, transacciones ni comportamiento con PostgreSQL. Las pruebas del backend persistente se describen en su [README](../backend/README.md#comprobaciones).

@@ -4,22 +4,18 @@
 
 Este documento describe el modelo PostgreSQL de esta revisión y mantiene su fuente editable en Markdown. Las migraciones `001`–`013` son la fuente de verdad del esquema; el diagrama contiene las 18 tablas que esas migraciones crean. Las reglas se identifican como restricciones de base o validaciones de servicio para no presentar propuestas como garantías del esquema.
 
-El [contrato API v1](contrato-api.md) documenta representaciones, permisos, operaciones y ejemplos; continúa marcado como propuesta, no como aprobación de equipo.
-
-Las páginas de requisitos compartidas como fotos cubren solo parte de `Prototipo_V1.1.pdf`; el documento completo y la plantilla oficial `Plantilla_entrega_prototipo_v3.docx` no están en este repositorio. Conservar la plantilla de entrega en DOCX y completarla en ese formato. El DER se adjunta por separado como archivo visual.
-
-La consigna del **prototipo** pide un sistema navegable con respuestas mock y sin generar movimientos en la base de datos. El modelo siguiente contempla la **aplicación final** con persistencia real. Para evaluar el prototipo, usar datos ficticios y un modo mock sin escrituras persistentes; altas, bajas y modificaciones pueden simularse en memoria o responder 2xx, aclarando el comportamiento. Mantener la misma forma de respuesta acordada para no obligar al frontend a cambiar al conectar PostgreSQL.
+El [contrato API v1](contrato-api.md) documenta representaciones, permisos, operaciones y ejemplos. El modelo describe la aplicación persistente; el perfil mock alternativo conserva los cambios únicamente en memoria.
 
 El Markdown es la fuente descriptiva y `DER-final.drawio` es la fuente editable del diagrama; `DER-final.svg` y `DER-final.pdf` son sus exportaciones. Las tres representan el mismo esquema, incluidas las claves compuestas y restricciones implementadas. El formato de la plantilla oficial no reemplaza ni debe convertirse a partir de estos archivos del DER.
 
-### Criterios de diseño propuestos
+### Criterios de diseño
 
 - Un usuario puede tener uno o más roles: paciente, profesional o administrador. Los datos específicos de paciente y profesional están en perfiles separados.
 - Un profesional tiene una zona principal y una dirección de atención; puede tener varias especialidades. Varios consultorios o zonas por profesional quedan fuera de esta primera versión.
 - El canal de contacto directo se resuelve inicialmente mostrando los datos de contacto autorizados del profesional; no se modela chat interno.
 - La ficha de un paciente para un profesional se identifica por el par paciente-profesional. Las notas son privadas de ese profesional. No se asume una historia clínica compartida entre profesionales.
-- Recordatorios, recuperación de contraseña y métricas se modelan para el producto final; en el prototipo pueden ser simulados.
-- Se propone usar una zona horaria IANA por profesional, inicialmente `America/Argentina/Buenos_Aires`, y almacenar fechas de eventos como `timestamptz`.
+- Recordatorios, recuperación de contraseña y métricas se modelan para el perfil persistente; el perfil mock simula los flujos que ofrece.
+- Cada profesional tiene una zona horaria IANA, con `America/Argentina/Buenos_Aires` como valor inicial; los instantes se almacenan como `timestamptz`.
 
 ## 2. Diagrama
 
@@ -168,7 +164,7 @@ erDiagram
 
 - PostgreSQL; nombres de tablas y columnas en `snake_case`. Las PK son UUID salvo `roles` y las tablas de unión, que tienen clave compuesta.
 - Cada PK UUID tiene un valor predeterminado `gen_random_uuid()` en PostgreSQL. `creado_en` y `actualizado_en` tienen `CURRENT_TIMESTAMP` como valor predeterminado al insertar; la actualización posterior de `actualizado_en` corresponde a la aplicación. Las tablas de unión tienen solo `creado_en`.
-- `Obligatorio` significa `NOT NULL`; `opcional` admite `NULL`. Las longitudes de cadenas son límites máximos propuestos, no validación suficiente por sí sola.
+- `Obligatorio` significa `NOT NULL`; `opcional` admite `NULL`. Las longitudes de cadenas indicadas no sustituyen las validaciones de las solicitudes.
 - Todas las FKs creadas por las migraciones `001`–`013` usan `RESTRICT`; no se configura borrado en cascada. Los catálogos y usuarios se desactivan en vez de eliminarse cuando tienen referencias.
 - Las migraciones son la fuente de verdad del esquema. Los modelos Sequelize describen las columnas y las asociaciones simples; algunas claves únicas de soporte y las dos FKs compuestas de `notas_clinicas` solo están declaradas por las migraciones. No depender de `sync({ force: true })` en producción.
 - Se indica cada identificador con `_id`; las fechas de nacimiento usan `date`, horarios recurrentes `time` y eventos concretos `timestamptz`.
@@ -394,7 +390,7 @@ El trabajador de envío reclama tareas de forma atómica y permite reintentos co
 | `tipo` | varchar(30) | Obligatorio: `visita_inicio` o `visita_perfil`. |
 | `ocurrido_en` | timestamptz | Obligatorio. |
 
-Es una propuesta mínima para contar **visitas de página**, no visitantes únicos ni una solución completa de analítica. No guardar IP, cookies ni información clínica en esta tabla. Definir retención, consentimiento y configuración de privacidad antes de activarla; el prototipo puede usar métricas mock.
+El modelo permite contar **visitas de página**, no visitantes únicos ni una solución completa de analítica. La captura real está deshabilitada. No guardar IP, cookies ni información clínica en esta tabla; definir retención, consentimiento y privacidad antes de activarla.
 
 ## 5. Relaciones, integridad y borrado
 
@@ -426,7 +422,7 @@ Las claves candidatas y foráneas compuestas implementadas son:
 
 No usar `ON DELETE CASCADE` desde usuarios, pacientes, profesionales, turnos o fichas hacia información clínica o transaccional. En la primera versión, desactivar usuarios/catálogos y cancelar turnos según corresponda; conservar el historial. La eliminación definitiva y sus plazos requieren definir obligaciones legales y una política específica antes de producción.
 
-## 6. Consultas y reportes previstos
+## 6. Consultas y reportes
 
 | Necesidad | Datos de referencia | Regla |
 |---|---|---|
@@ -438,7 +434,7 @@ No usar `ON DELETE CASCADE` desde usuarios, pacientes, profesionales, turnos o f
 | Ausentismo | `turnos` | Por ejemplo, ausentes / (`atendidos` + `ausentes`) por período, excluyendo cancelados; manejar denominador cero. |
 | Tráfico | `eventos_visita` | Conteo de visitas por tipo y período; no representa usuarios únicos. |
 
-Como criterio de evaluación acordado, los listados deben soportar orden, filtros, página, límite y total; el frontend debe ofrecer búsqueda, paginación, detalle y exportación PDF o XLSX. En el prototipo, las escrituras se simulan. Esto describe el criterio funcional, no certifica que cada entidad esté completa en la entrega final; consultar los README de backend y frontend para el alcance implementado en esta revisión.
+Los listados y reportes disponibles, con sus filtros, paginación y exportaciones, se describen en el [contrato](contrato-api.md) y en los README de backend y frontend.
 
 ### Índices y restricciones de acceso
 
@@ -453,29 +449,21 @@ Esta lista describe el esquema de las migraciones `001`–`013`; revisar el plan
 - Solo el dueño autorizado de una ficha accede a sus notas; un administrador del portal **no recibe acceso clínico automático**. Cualquier acceso del paciente a su historia requiere definir el alcance y las reglas por separado.
 - Validar autorización en cada endpoint usando la identidad autenticada, no IDs o roles enviados por el cliente. No devolver `password_hash`, hashes de tokens, motivos privados de bloqueo ni datos clínicos en el directorio o reportes públicos.
 - Usar HTTPS, contraseñas con hash resistente, secretos fuera del repositorio, datos demo ficticios, backups protegidos y logs sin contenido clínico ni credenciales.
-- Esta propuesta no sustituye una revisión legal y de seguridad sobre datos de salud, consentimiento, acceso, auditoría, retención y envío de información antes de una puesta en producción real.
+- Este modelo no sustituye una revisión legal y de seguridad sobre datos de salud, consentimiento, acceso, auditoría, retención y envío de información antes de una puesta en producción real.
 
-## 8. Guía de trabajo del equipo
+## 8. Aportes del equipo
 
-| Responsable previsto | Entidad evaluable y aporte | Coordinación |
+| Integrante | Entidad y aporte | Coordinación |
 |---|---|---|
 | Máximo | Pacientes: listado, detalle, formulario, exportación y CRUD API; usuarios, roles, arquitectura, migraciones e integración. | Define contratos y claves compartidas; revisa relaciones y combina cambios en `dev`. |
 | Priscila | Profesionales: listado, detalle, formulario, exportación y CRUD API; zonas, especialidades y directorio. | Coordina con Máximo los perfiles y con Valentina el ID y disponibilidad del profesional. |
 | Valentina | Turnos: listado, detalle, formulario, exportación y CRUD API; horarios, bloqueos y gestión clínica. | Coordina los IDs de paciente/profesional y las reglas transaccionales de agenda. |
 
-Cada integrante debe dejar trazabilidad propia en Git y cubrir frontend y backend de su entidad. Las responsabilidades anteriores siguen la planificación del tablero; no impiden colaborar en otros módulos. Antes de trabajar en paralelo:
-
-1. Máximo comparte la migración base y los contratos de IDs, roles, errores y paginación.
-2. Cada integrante acuerda sus migraciones y asociaciones antes de crear tablas que dependan de otras; documenta en el PR cualquier modificación del contrato.
-3. Cargar datos ficticios coherentes: usuarios/roles y catálogos primero; pacientes y profesionales después; relaciones, horarios, turnos, fichas y notas al final.
-4. Probar datos normales, búsqueda sin resultados, IDs inexistentes, permisos, límites de página, solapamientos, cancelación y correspondencia ficha/turno. No usar información clínica real.
-5. Para la entrega: revisar que el diagrama exportado sea legible y coincida con el modelo efectivamente implementado, y adjuntarlo o enlazarlo según la plantilla.
+Las áreas indicadas no impiden colaborar en otros módulos. Para reproducir las pruebas, utilizar datos ficticios coherentes y consultar las instrucciones de cada componente.
 
 ## 9. Decisiones abiertas antes de producción
 
 1. Confirmar con el equipo la unicidad y jurisdicción de matrículas, y si cada profesional necesita más de un consultorio o zona.
 2. Definir el acceso del paciente a su propia historia, auditoría clínica, retención y política de eliminación con asesoramiento apropiado.
-3. Acordar qué ocurre con recordatorios cuando se reserva con menos de 24 horas de anticipación y cuándo se avisa al profesional.
-4. Definir consentimiento y canal seguro antes de enviar cualquier resumen clínico; considerar una notificación sin datos sensibles.
-5. Precisar fórmula de ocupación, uso de analítica y política de privacidad; el modelo de visitas propuesto no mide usuarios únicos.
-6. Confirmar con el docente que el modo mock separado es válido si también se presenta una versión final con persistencia real.
+3. Definir consentimiento y canal seguro antes de enviar cualquier resumen clínico. El aviso implementado no contiene datos clínicos.
+4. Definir la política de privacidad antes de activar la captura de visitas; el modelo no mide usuarios únicos. La fórmula de ocupación implementada se describe en el contrato.
