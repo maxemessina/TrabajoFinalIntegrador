@@ -19,6 +19,17 @@ export type EmailConfig =
   | { provider: 'mock' }
   | { provider: 'resend'; apiKey: string; from: string };
 
+export function readNotificationWorkerEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.NOTIFICATIONS_ENABLED ?? 'false';
+  if (value !== 'true' && value !== 'false') {
+    throw new Error('NOTIFICATIONS_ENABLED debe ser true o false');
+  }
+  if (value === 'true' && (env.API_MODE === 'mock' || !env.DATABASE_URL || env.EMAIL_PROVIDER !== 'resend')) {
+    throw new Error('Las notificaciones requieren PostgreSQL y EMAIL_PROVIDER=resend');
+  }
+  return value === 'true';
+}
+
 export function readEmailVerificationRequired(env: NodeJS.ProcessEnv = process.env): boolean {
   const value = env.EMAIL_VERIFICATION_REQUIRED ?? 'false';
   if (value !== 'true' && value !== 'false') {

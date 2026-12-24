@@ -1,7 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readApiMode, readAuthConfig, readConfig, readEmailConfig, readEmailVerificationRequired, readRecaptchaConfig } from '../../src/config.ts';
+import { readApiMode, readAuthConfig, readConfig, readEmailConfig, readEmailVerificationRequired, readNotificationWorkerEnabled, readRecaptchaConfig } from '../../src/config.ts';
+
+test('el consumidor de notificaciones requiere activación explícita, PostgreSQL y Resend', () => {
+  assert.equal(readNotificationWorkerEnabled({}), false);
+  assert.equal(readNotificationWorkerEnabled({ NOTIFICATIONS_ENABLED: 'false' }), false);
+  assert.throws(() => readNotificationWorkerEnabled({ NOTIFICATIONS_ENABLED: 'si' }), /NOTIFICATIONS_ENABLED/);
+  assert.throws(() => readNotificationWorkerEnabled({ NOTIFICATIONS_ENABLED: 'true' }), /PostgreSQL/);
+  assert.throws(() => readNotificationWorkerEnabled({
+    NOTIFICATIONS_ENABLED: 'true', API_MODE: 'mock', DATABASE_URL: 'postgres://localhost/test', EMAIL_PROVIDER: 'resend',
+  }), /PostgreSQL/);
+  assert.throws(() => readNotificationWorkerEnabled({
+    NOTIFICATIONS_ENABLED: 'true', API_MODE: 'database', DATABASE_URL: 'postgres://localhost/test', EMAIL_PROVIDER: 'mock',
+  }), /EMAIL_PROVIDER=resend/);
+  assert.equal(readNotificationWorkerEnabled({
+    NOTIFICATIONS_ENABLED: 'true', API_MODE: 'database', DATABASE_URL: 'postgres://localhost/test', EMAIL_PROVIDER: 'resend',
+  }), true);
+});
 
 test('la verificación de registro requiere Resend y CAPTCHA configurados explícitamente', () => {
   assert.equal(readEmailVerificationRequired({}), false);
@@ -42,6 +58,20 @@ test('el servidor persistente rechaza Resend incompleto antes de conectar', () =
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /RESEND_API_KEY/);
+});
+
+test('el servidor rechaza activar notificaciones con proveedor simulado antes de conectar', () => {
+  const result = spawnSync(process.execPath, ['src/server.ts'], {
+    cwd: new URL('../..', import.meta.url),
+    env: {
+      ...process.env, API_MODE: 'database', DATABASE_URL: 'postgres://localhost:1/test',
+      NODE_ENV: 'development', NOTIFICATIONS_ENABLED: 'true', EMAIL_PROVIDER: 'mock',
+    },
+    encoding: 'utf8',
+    timeout: 10000,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /EMAIL_PROVIDER=resend/);
 });
 
 test('reCAPTCHA es explícito y exige clave y hostname válidos si se habilita', () => {

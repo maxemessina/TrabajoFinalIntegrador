@@ -380,9 +380,9 @@ Las FKs compuestas (`ficha_id`, `paciente_id`, `profesional_id`) y (`turno_id`, 
 | `intentos` | integer | Obligatorio, inicial 0; no negativo. |
 | `ultimo_error` | varchar(500) | Opcional; mensaje sanitizado, sin datos clínicos ni secretos. |
 
-Única (`turno_id`, `turno_version`, `tipo`) para evitar crear trabajos duplicados. Al reprogramar o cancelar, invalidar trabajos pendientes de versiones anteriores y comprobar estado/versión antes del envío. La confirmación se programa al reservar; el recordatorio del paciente, 24 horas antes; el momento del resumen al profesional es configurable y debe acordarse con el equipo. Si se reserva a menos de 24 horas, definir y documentar la política de envío, sin programar en el pasado.
+Única (`turno_id`, `turno_version`, `tipo`) para evitar crear trabajos duplicados. Al reprogramar o cancelar se invalidan trabajos pendientes de versiones anteriores y se comprueba estado/versión antes del envío. La confirmación se programa al reservar; el recordatorio del paciente y el aviso al profesional, 24 horas antes. Si restan 24 horas o menos se omite el recordatorio del paciente y se programa el aviso profesional inmediatamente. El tipo `resumen_profesional` es un aviso sin contenido clínico y no se genera retroactivamente para turnos anteriores.
 
-El trabajador de envío debe reclamar tareas de forma atómica y permitir reintentos controlados. La unicidad de la fila **no garantiza por sí sola entrega exactamente una vez**: usar idempotencia del proveedor cuando esté disponible. La ficha clínica y el resumen previo son sensibles; antes de enviar por email, definir consentimiento, protección del contenido y política de minimización. Preferir notificación sin detalles clínicos con enlace autenticado.
+El trabajador de envío reclama tareas de forma atómica y permite reintentos controlados. La unicidad de la fila **no garantiza por sí sola entrega exactamente una vez**: se usa idempotencia del proveedor con las limitaciones de este. La ficha clínica y el resumen previo son sensibles; el aviso profesional no incluye esos datos y enlaza a las áreas autenticadas. Antes de enviar contenido clínico por email deben definirse consentimiento y canal seguro.
 
 #### `eventos_visita`
 
