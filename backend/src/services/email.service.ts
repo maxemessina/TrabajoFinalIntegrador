@@ -23,7 +23,7 @@ export class EmailDeliveryError extends Error {
 
 export type AppointmentEmail = {
   recipient: string;
-  tipo: 'confirmacion_paciente' | 'recordatorio_paciente';
+  tipo: 'confirmacion_paciente' | 'recordatorio_paciente' | 'resumen_profesional';
   inicio: Date;
   idempotencyKey: string;
 };
@@ -90,6 +90,14 @@ export function createResendEmailService(
         `Solicitaste crear una cuenta. Abrí ${verificationUrl} e ingresá este código:\n\n${token}\n\nEl código vence en 30 minutos y puede usarse una sola vez. Si no solicitaste el registro, ignorá este correo.`);
     },
     async sendAppointment({ recipient, tipo, inicio, idempotencyKey }) {
+      if (tipo === 'resumen_profesional') {
+        const agendaUrl = new URL('/agenda', origin).toString();
+        const historyUrl = new URL('/historial', origin).toString();
+        await send(recipient, 'Aviso de agenda profesional',
+          `Tenés un turno para el ${inicio.toISOString()} (UTC). Consultá tu agenda en ${agendaUrl} y, si corresponde, el historial disponible en ${historyUrl}.`,
+          `turno/${idempotencyKey}`);
+        return;
+      }
       const appointmentsUrl = new URL('/mis-turnos', origin).toString();
       const subject = tipo === 'confirmacion_paciente' ? 'Confirmación de turno' : 'Recordatorio de turno';
       await send(recipient, subject,

@@ -414,7 +414,7 @@ export function createTurnoService(models: ApplicationModels) {
           cancelado_en: null,
         }, { transaction });
 
-        await notifications.schedulePatient(turno, transaction);
+        await notifications.scheduleAppointment(turno, transaction);
         return serialize(turno);
       });
     },
@@ -545,7 +545,7 @@ export function createTurnoService(models: ApplicationModels) {
         await turno.save({ transaction });
         await turno.reload({ transaction });
         await notifications.cancelPending(turno.id, transaction);
-        await notifications.schedulePatient(turno, transaction);
+        await notifications.scheduleAppointment(turno, transaction);
 
         return serialize(turno);
       });

@@ -192,7 +192,9 @@ Para producción, configurar una conexión cifrada y certificados verificados de
 
 ## Notificaciones (en desarrollo para entrega final)
 
-Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio 24 horas antes. Por ahora se omite el recordatorio cuando restan 24 horas o menos; esta política es provisional. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
+Al reservar o reprogramar se registran trabajos pendientes de confirmación y, si el turno comienza dentro de más de 24 horas, de recordatorio al paciente 24 horas antes. Si restan 24 horas o menos se omite el recordatorio al paciente. También se programa un aviso al profesional 24 horas antes; si restan 24 horas o menos, se programa inmediatamente. Esta política está expresada en tiempo transcurrido, independientemente de la zona horaria. Al reprogramar o cambiar el estado se cancelan los trabajos pendientes anteriores. Los trabajos se escriben en la misma transacción del turno: un error al registrarlos revierte esa operación para evitar perderlos.
+
+El aviso profesional se programa para reservas nuevas o reprogramadas a partir de esta versión: no se crean trabajos retroactivos para turnos anteriores. El tipo histórico `resumen_profesional` representa un **aviso sin resumen clínico**. El correo no incluye identidad del paciente, ficha ni notas; enlaza a agenda e historial protegidos, donde el profesional consulta únicamente lo que sus permisos permitan. Se comprueba que la cuenta esté activa y conserve el rol profesional antes de enviar. Para compartir contenido clínico por correo se necesitarían consentimiento y un canal seguro; esta implementación no lo hace.
 
 La cola interna permite reclamar trabajos vencidos de forma atómica, recuperar reclamaciones que llevan cinco minutos sin finalizar y registrar hasta tres intentos con una espera de cinco minutos entre fallos. Solo guarda errores genéricos, sin datos del proveedor. El número de intento impide que una reclamación antigua cambie el estado de otra más reciente.
 
@@ -200,7 +202,7 @@ El consumidor automático está desactivado por defecto. Para habilitarlo, confi
 
 Con la opción activa, el servidor procesa hasta 25 trabajos por ciclo y vuelve a consultar cada 30 segundos, sin ciclos simultáneos en el mismo proceso. El consumidor verifica la reclamación y el estado y versión del turno antes del envío, descarta avisos cuyo turno ya comenzó y registra errores genéricos. Resend recibe una clave de idempotencia por notificación y un mensaje sin datos clínicos, con fecha UTC y enlace autenticado a Mis turnos. La aceptación del proveedor no confirma la entrega al destinatario.
 
-Como el envío externo ocurre después de la verificación, un cambio concurrente aún podría ocurrir entre ambos; una reclamación vencida también puede haber llegado al proveedor antes de una interrupción. La idempotencia de Resend está limitada por las condiciones y el plazo del proveedor, por lo que no se garantiza entrega exactamente una vez. Los fallos de envío no revierten una reserva ya confirmada. El aviso profesional sigue pendiente, al igual que una comprobación controlada de entrega del entorno final.
+Como el envío externo ocurre después de la verificación, un cambio concurrente de turno o permisos aún podría ocurrir entre ambos; una reclamación vencida también puede haber llegado al proveedor antes de una interrupción. La idempotencia de Resend está limitada por las condiciones y el plazo del proveedor, por lo que no se garantiza entrega exactamente una vez. Los fallos de envío no revierten una reserva ya confirmada. Sigue pendiente una comprobación controlada de entrega del entorno final.
 
 ## Profesionales, catálogos y trabajos (PGSI-7)
 

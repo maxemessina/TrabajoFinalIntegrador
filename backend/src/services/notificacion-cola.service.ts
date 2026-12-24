@@ -8,7 +8,7 @@ export type NotificationClaim = {
   id: string;
   turnoId: string;
   turnoVersion: number;
-  tipo: 'confirmacion_paciente' | 'recordatorio_paciente';
+  tipo: AppointmentEmail['tipo'];
   attempt: number;
 };
 
@@ -17,7 +17,7 @@ export type ClaimResult =
   | { status: 'claimed'; claim: NotificationClaim };
 
 export function createNotificacionColaService(models: ApplicationModels) {
-  const { Notificacion, Turno, Paciente, Usuario } = models;
+  const { Notificacion, Turno, Paciente, Profesional, Usuario, Rol, UsuarioRol } = models;
   const database = Turno.sequelize;
   if (!database) throw new Error('El modelo de turnos no tiene conexión Sequelize');
 
@@ -28,7 +28,7 @@ export function createNotificacionColaService(models: ApplicationModels) {
           SELECT n.id, n.turno_id
           FROM turnos t
           JOIN notificaciones n ON n.turno_id = t.id
-          WHERE n.tipo IN ('confirmacion_paciente', 'recordatorio_paciente')
+          WHERE n.tipo IN ('confirmacion_paciente', 'recordatorio_paciente', 'resumen_profesional')
             AND ((n.estado = 'pendiente' AND n.programada_para <= CURRENT_TIMESTAMP)
               OR (n.estado = 'enviando' AND n.actualizado_en <= CURRENT_TIMESTAMP - INTERVAL '5 minutes'))
           ORDER BY n.programada_para, n.id
@@ -63,9 +63,6 @@ export function createNotificacionColaService(models: ApplicationModels) {
             ultimo_error: 'Se agotaron los intentos de envío',
           }, { transaction });
           return { status: 'exhausted' };
-        }
-        if (notification.tipo !== 'confirmacion_paciente' && notification.tipo !== 'recordatorio_paciente') {
-          throw new Error('Tipo de notificación no admitido por esta cola');
         }
         const attempt = notification.intentos + 1;
         await notification.update({ estado: 'enviando', intentos: attempt }, { transaction });
@@ -111,14 +108,24 @@ export function createNotificacionColaService(models: ApplicationModels) {
           await notification.update({ estado: 'cancelada' }, { transaction });
           return { status: 'cancelled' };
         }
-        const patient = await Paciente.findByPk(turno.paciente_id, {
-          attributes: ['usuario_id'], transaction,
+        const person = claim.tipo === 'resumen_profesional'
+          ? await Profesional.findByPk(turno.profesional_id, { attributes: ['usuario_id'], transaction })
+          : await Paciente.findByPk(turno.paciente_id, { attributes: ['usuario_id'], transaction });
+        if (!person) throw new Error('La notificación no tiene destinatario asociado');
+        const user = await Usuario.findByPk(person.usuario_id, {
+          attributes: ['email', 'estado'], transaction,
         });
-        if (!patient) throw new Error('El turno no tiene paciente asociado');
-        const user = await Usuario.findByPk(patient.usuario_id, {
-          attributes: ['email'], transaction,
-        });
-        if (!user) throw new Error('El paciente no tiene usuario asociado');
+        if (!user) throw new Error('La notificación no tiene usuario asociado');
+        if (claim.tipo === 'resumen_profesional') {
+          const role = await Rol.findOne({ where: { codigo: 'profesional' }, transaction });
+          const assignment = role && await UsuarioRol.findOne({
+            where: { usuario_id: person.usuario_id, rol_id: role.id }, transaction,
+          });
+          if (user.estado !== 'activo' || !assignment) {
+            await notification.update({ estado: 'cancelada' }, { transaction });
+            return { status: 'cancelled' };
+          }
+        }
         return {
           status: 'ready',
           message: {

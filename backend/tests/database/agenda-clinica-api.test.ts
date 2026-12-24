@@ -120,8 +120,10 @@ test('agenda y turnos: disponibilidad, permisos, reserva, reprogramación y canc
   assert.deepEqual(firstNotifications.map((item) => [item.tipo, item.turno_version, item.estado]), [
     ['confirmacion_paciente', 1, 'pendiente'],
     ['recordatorio_paciente', 1, 'pendiente'],
+    ['resumen_profesional', 1, 'pendiente'],
   ]);
   assert.equal(firstNotifications[1]?.programada_para.toISOString(), new Date(Date.parse(first) - 24 * 60 * 60 * 1000).toISOString());
+  assert.equal(firstNotifications[2]?.programada_para.toISOString(), new Date(Date.parse(first) - 24 * 60 * 60 * 1000).toISOString());
   assert.equal((await request('POST', `/profesionales/${f.professional.id}/bloqueos`, f.professionalUser.token, {
     inicio: first, fin: f.day.clone().hour(9).minute(30).toISOString(),
   })).status, 409);
@@ -131,15 +133,17 @@ test('agenda y turnos: disponibilidad, permisos, reserva, reprogramación y canc
   assert.equal((await data<{ version: number }>(changed)).version, 2);
   const rescheduledNotifications = await Notificacion.findAll({ where: { turno_id: appointment.id }, order: [['turno_version', 'ASC'], ['tipo', 'ASC']] });
   assert.deepEqual(rescheduledNotifications.map((item) => [item.turno_version, item.estado]), [
-    [1, 'cancelada'], [1, 'cancelada'], [2, 'pendiente'], [2, 'pendiente'],
+    [1, 'cancelada'], [1, 'cancelada'], [1, 'cancelada'],
+    [2, 'pendiente'], [2, 'pendiente'], [2, 'pendiente'],
   ]);
-  assert.equal(rescheduledNotifications[3]?.programada_para.toISOString(), new Date(Date.parse(second) - 24 * 60 * 60 * 1000).toISOString());
+  assert.equal(rescheduledNotifications[4]?.programada_para.toISOString(), new Date(Date.parse(second) - 24 * 60 * 60 * 1000).toISOString());
+  assert.equal(rescheduledNotifications[5]?.programada_para.toISOString(), new Date(Date.parse(second) - 24 * 60 * 60 * 1000).toISOString());
   assert.equal((await request('DELETE', `/turnos/${appointment.id}?version=1`, f.patientUser.token)).status, 409);
   const cancelled = await request('DELETE', `/turnos/${appointment.id}?version=2`, f.patientUser.token);
   assert.equal(cancelled.status, 200);
   assert.equal((await data<{ estado: string; version: number }>(cancelled)).estado, 'cancelado');
   assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'pendiente' } }), 0);
-  assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'cancelada' } }), 4);
+  assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'cancelada' } }), 6);
 });
 
 test('un fallo al registrar trabajos revierte el turno en la misma transacción', async () => {
@@ -169,14 +173,14 @@ test('un fallo al registrar trabajos revierte el turno en la misma transacción'
     const unchanged = await Turno.findByPk(appointment.id);
     assert.equal(unchanged?.version, 1);
     assert.equal(unchanged?.inicio.toISOString(), first);
-    assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'pendiente', turno_version: 1 } }), 2);
+    assert.equal(await Notificacion.count({ where: { turno_id: appointment.id, estado: 'pendiente', turno_version: 1 } }), 3);
   } finally {
     await database.query('DROP TRIGGER fail_notification_insert ON notificaciones');
     await database.query('DROP FUNCTION fail_notification_insert()');
   }
 });
 
-test('una reserva con menos de 24 horas solo registra confirmación', async () => {
+test('una reserva con menos de 24 horas programa el aviso profesional de inmediato y omite el recordatorio del paciente', async () => {
   const f = await fixture();
   const start = moment.tz(zone).add(2, 'hours').startOf('hour');
   const date = start.format('YYYY-MM-DD');
@@ -191,8 +195,9 @@ test('una reserva con menos de 24 horas solo registra confirmación', async () =
   });
   assert.equal(created.status, 201);
   const appointment = await data<{ id: string }>(created);
-  const notifications = await Notificacion.findAll({ where: { turno_id: appointment.id } });
-  assert.deepEqual(notifications.map((item) => item.tipo), ['confirmacion_paciente']);
+  const notifications = await Notificacion.findAll({ where: { turno_id: appointment.id }, order: [['tipo', 'ASC']] });
+  assert.deepEqual(notifications.map((item) => item.tipo), ['confirmacion_paciente', 'resumen_profesional']);
+  assert.equal(notifications[1]?.programada_para.getTime(), notifications[0]?.programada_para.getTime());
 });
 
 test('la cancelación conserva trabajos ya enviados y cancela solo los pendientes', async () => {
@@ -210,6 +215,7 @@ test('la cancelación conserva trabajos ya enviados y cancela solo los pendiente
   const notifications = await Notificacion.findAll({ where: { turno_id: appointment.id }, order: [['tipo', 'ASC']] });
   assert.deepEqual(notifications.map((item) => [item.tipo, item.estado]), [
     ['confirmacion_paciente', 'enviada'], ['recordatorio_paciente', 'cancelada'],
+    ['resumen_profesional', 'cancelada'],
   ]);
 });
 

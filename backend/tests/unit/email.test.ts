@@ -135,3 +135,27 @@ test('un fallo de correo de turno no expone la respuesta del proveedor', async (
   }), (error: unknown) => error instanceof EmailDeliveryError &&
     !/clave-ficticia|destinatario-privado|paciente@example/.test(error.message));
 });
+
+test('el aviso al profesional enlaza a áreas autenticadas sin datos del paciente ni contenido clínico', async () => {
+  let request: RequestInit | undefined;
+  const service = createResendEmailService({
+    apiKey: 'clave-ficticia', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async (_url, init) => {
+    request = init;
+    return Response.json({ id: 'mensaje-ficticio' });
+  });
+  await service.sendAppointment({
+    recipient: 'profesional@example.invalid', tipo: 'resumen_profesional',
+    inicio: new Date('2027-01-02T15:00:00Z'), idempotencyKey: 'aviso-ficticio',
+  });
+  assert.ok(request);
+  assert.equal(new Headers(request.headers).get('Idempotency-Key'), 'turno/aviso-ficticio');
+  const body: unknown = JSON.parse(String(request.body));
+  assert.ok(body && typeof body === 'object' && 'subject' in body && 'text' in body && 'to' in body);
+  assert.equal(body.subject, 'Aviso de agenda profesional');
+  assert.deepEqual(body.to, ['profesional@example.invalid']);
+  assert.equal(typeof body.text, 'string');
+  assert.match(String(body.text), /https:\/\/portal\.example\.invalid\/agenda/);
+  assert.match(String(body.text), /https:\/\/portal\.example\.invalid\/historial/);
+  assert.doesNotMatch(String(body.text), /paciente|diagnóstico|nota clínica/i);
+});
