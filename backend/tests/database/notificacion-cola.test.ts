@@ -7,6 +7,8 @@ import { runMigrations } from '../../src/database/migrator.ts';
 import { defineModels } from '../../src/models/index.ts';
 import { createNotificacionColaService } from '../../src/services/notificacion-cola.service.ts';
 import { createNotificacionWorker } from '../../src/services/notificacion-worker.service.ts';
+import { startNotificationRunner } from '../../src/services/notificacion-runner.service.ts';
+import { createResendEmailService } from '../../src/services/email.service.ts';
 import type { AppointmentEmail } from '../../src/services/email.service.ts';
 
 if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL debe apuntar a una base exclusiva para pruebas');
@@ -81,6 +83,33 @@ test('el consumidor entrega al adaptador datos mínimos y registra la confirmaci
   });
   assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'enviada');
   assert.equal(await worker.processNext(), 'empty');
+});
+
+test('el ciclo automático entrega una confirmación usando el adaptador y registra el resultado', async () => {
+  const { notification, user } = await fixture();
+  let request: RequestInit | undefined;
+  let notify: (() => void) | undefined;
+  const received = new Promise<void>((resolve) => { notify = resolve; });
+  const sender = createResendEmailService({
+    apiKey: 'clave-ficticia', from: 'portal@example.invalid', frontendOrigin: 'https://portal.example.invalid',
+  }, async (_url, init) => {
+    request = init;
+    notify?.();
+    return Response.json({ id: 'mensaje-ficticio' });
+  });
+  const stop = startNotificationRunner(createNotificacionWorker(models, sender));
+  const timeout = setTimeout(() => notify?.(), 10_000);
+  try {
+    await received;
+  } finally {
+    clearTimeout(timeout);
+    await stop();
+  }
+  assert.ok(request);
+  assert.equal(new Headers(request.headers).get('Idempotency-Key'), `turno/${notification.id}`);
+  const body = JSON.parse(String(request.body)) as { to: string[] };
+  assert.deepEqual(body.to, [user.email]);
+  assert.equal((await Notificacion.findByPk(notification.id))?.estado, 'enviada');
 });
 
 test('el consumidor entrega también los recordatorios pendientes', async () => {
